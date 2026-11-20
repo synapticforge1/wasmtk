@@ -29,7 +29,7 @@ Classified 2026-09-28 from each entry's own text; re-tally whenever an entry is 
 
 **Class:** per row · **Status:** OPEN unless struck · **Scope:** compiler and tools
 
-Four parallel auditors over a frozen worktree of `main` (`0976c052`), as round 2: fall-throughs
+Four parallel auditors over a frozen worktree of `main` (`1ca8a240`), as round 2: fall-throughs
 (252 probes), wasic codegen (148), wasic ↔ console (461 expressions × up to 5 forms = 1,677
 forms), and the other source files + CLI + dead code (~86 checks, two forks on wast.ts and on
 hybrid / jstyper / tsbundler). Every row RUN: `scripts/phase0/verify_repros.ts` on

@@ -37,7 +37,7 @@ without a `try`); integer `/` and float-to-integer stores are compile errors; `c
 whole objects as Deno does; compile errors carry their location; the backend is binaryang 2.2.0;
 the API-surface compatibility gate with Rule 4. Breaking items: README "Breaking Changes".
 **Released** (owner: "Publish 3.0.0 now") with `deno task publish` (the pre-2026-11-10 flow): tag
-`v3.0.0` at `4708daa4`, CI run 40083193079 green in every step; **JSR provenance: Rekor
+`v3.0.0` at `b59aac02`, CI run 40083193079 green in every step; **JSR provenance: Rekor
 3439121339** (re-read 2026-11-10); the first release from `synapticforge1/wasmtk`. Page:
 `https://github.com/synapticforge1/wasmtk/releases/tag/v3.0.0` (made then by `gh` in CI; 200 on
 the REST API 2026-11-10). Detail: roadmap.md § "Release status (2026-10-24) — v3.0.0".

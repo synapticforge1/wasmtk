@@ -257,7 +257,20 @@ async function watToOptimisedWasm(
     // already. See cmem/compiler-bugs.md.)
 
     // Step 2: Binaryen -Oz (shrinkLevel=2, optimizeLevel=2)
-    const binMod = binaryen.readBinary(rawBytes);
+    // The module is VALIDATED first (number model, step A, 2026-11-20): wasic never checked its own
+    // output, so a type-invalid module was optimized, written and reported "✅", and failed only
+    // when an engine compiled it (27 plain-number corpus programs; review round 7's B3 and RB2).
+    // Now it is a compile error in the validator's words (byte offsets; the .wat is kept to inspect).
+    let binMod: ReturnType<typeof binaryen.readBinary>;
+    try {
+      binMod = binaryen.readBinary(rawBytes, { validate: true });
+    } catch (e) {
+      const why = (e instanceof Error ? e.message : String(e)).split("\n").slice(0, 6).join("\n");
+      return {
+        success: false,
+        error: `wasic built an invalid module (a compiler bug, not your program's): ${why}`,
+      };
+    }
     // Enable all features (incl. exceptions) so the optimizer preserves them.
     const binAny = binaryen as unknown as Record<string, unknown>;
     const featFlags = binAny["Features"] as Record<string, number> | undefined;
@@ -3455,7 +3468,9 @@ class WasicTranspiler {
       if (captures.length > 0 || returnObj || returnedLocal) {
         // Inject captures as extra params on the anon (inner) function
         anonDef.closureCaptures = captures;
-        for (const cap of captures) anonDef.params.push({ name: cap, type: outerScope.get(cap)! });
+        for (const cap of captures) {
+          anonDef.params.push(this.captureParam(enclosingFn, cap, outerScope.get(cap)!));
+        }
         // Phase 5h: if any capture is a shared mutable capture in the enclosing fn, mark it as boxed
         if (enclosingFn?.sharedMutableCaptures) {
           const boxed = new Set(captures.filter((c) => enclosingFn.sharedMutableCaptures!.has(c)));
@@ -6803,6 +6818,48 @@ class WasicTranspiler {
    *  reading A's `get double()` was "Unsupported expression: b.double", ld74, 2026-10-22). */
   private getterFunc(className: string, name: string): string | null {
     return this.resolveMethodFunc(className, `get_${name}`);
+  }
+
+  /** The parameter a closure's capture `cap` becomes, with the outer variable's ARRAY metadata (its
+   *  element type, 2-D, struct elements): from the enclosing function's own parameter, or from the
+   *  variable's declared type in its body. Number model step B: a captured `number[][]` arrived as a
+   *  bare i32, so its rows were pushed and read as i32 (`42` printed `2.08e-322`); typed programs'
+   *  i32 arrays matched that default by luck. */
+  private captureParam(outer: FuncDef | undefined, cap: string, type: WatType): FuncParam {
+    const own = outer?.params.find((p) => p.name === cap);
+    if (own?.arrayElemType) return { ...own, name: cap, type };
+    const decl = outer?.bodyLines.map((l) =>
+      l.trim().match(new RegExp(`^(?:const|let|var)\\s+${cap}\\s*:\\s*([^=]+?)\\s*=`))?.[1]
+    ).find((t) => t !== undefined);
+    const arr = decl?.match(/^([\w.]+)\s*((?:\[\])+)$/);
+    if (!arr || arr[2]!.length > 4) return { name: cap, type };
+    const elem = mapType(arr[1]!);
+    const is2D = arr[2]!.length === 4;
+    const structElem = /^[A-Z]/.test(arr[1]!) && this.structDefs.has(arr[1]!) ? arr[1] : undefined;
+    return {
+      name: cap,
+      type,
+      arrayElemType: elem as WatType,
+      ...(is2D ? { is2DArray: true } : {}),
+      ...(structElem ? { arrayStructElemType: structElem } : {}),
+    };
+  }
+
+  /** The declared result of a class instance's method call, `a.describe()` (its own or an inherited
+   *  method), or undefined when `e` is not one. Number model step B: a `number` method's call was
+   *  typed by its receiver, a pointer (i32), so `a.describe() === 11` was an invalid module. */
+  private instanceMethodResult(e: string): WatType | undefined {
+    // `a.m(…)`, or an element of a class array, `shapes[0].area()`
+    const mc = e.trim().match(/^(\w+)(\[[^\[\]]*\])?\.(\w+)\s*\(([\s\S]*)\)$/);
+    if (!mc || !parenDepthNeverNegative(mc[4]!)) return undefined;
+    const className = mc[2]
+      ? this.arrayVars.get(mc[1]!)?.structTypeName
+      : this.classVars.get(mc[1]!)?.className;
+    const fnName = className && this.classDefs.has(className)
+      ? this.resolveMethodFunc(className, mc[3]!)
+      : null;
+    const res = fnName ? this.functions.find((f) => f.name === fnName)?.result : undefined;
+    return res && res !== "never" ? (res as WatType) : undefined;
   }
 
   private resolveMethodFunc(className: string, methodName: string): string | null {
@@ -10468,16 +10525,16 @@ ${arms.join("\n")}
             `string, is not supported; use for…of`,
         );
       }
-      const n2 = cl.params.filter((p) =>
-        !caps.includes(p.name) && p.name !== "__closure_ptr"
-      ).length;
+      const own = cl.params.filter((p) => !caps.includes(p.name) && p.name !== "__closure_ptr");
+      const n2 = own.length;
       if (n2 >= 3) {
         this.diagnostics.push(
           `'${method}' callback: a third parameter (the array itself) is not supported.`,
         );
       }
-      this.getOrCreateFuncType(n2 >= 2 ? [elemType, "i32"] : [elemType], result);
-      return `${method}_${elemType}${n2 >= 2 ? "_ix" : ""}_cl`;
+      const ixf2 = n2 >= 2 && watBaseType(own[1]!.type as WatType) === "f64"; // step B, as below
+      this.getOrCreateFuncType(n2 >= 2 ? [elemType, ixf2 ? "f64" : "i32"] : [elemType], result);
+      return `${method}_${elemType}${n2 >= 2 ? (ixf2 ? "_ixf" : "_ix") : ""}_cl`;
     }
     if (n >= 3) {
       this.diagnostics.push(
@@ -10485,8 +10542,10 @@ ${arms.join("\n")}
       );
     }
     const ix = n >= 2;
-    this.getOrCreateFuncType(ix ? [elemType, "i32"] : [elemType], result);
-    return ix ? `${method}_${elemType}_ix` : `${method}_${elemType}`;
+    // an index parameter declared `number` (f64) is passed converted: the `_ixf` helper (step B)
+    const ixf = ix && watBaseType((fn?.params[1]?.type ?? "i32") as WatType) === "f64";
+    this.getOrCreateFuncType(ix ? [elemType, ixf ? "f64" : "i32"] : [elemType], result);
+    return ix ? `${method}_${elemType}_ix${ixf ? "f" : ""}` : `${method}_${elemType}`;
   }
 
   /** The sortcmp helper key for comparator `fnName`: its result type rides as a third part when it
@@ -10567,6 +10626,13 @@ ${arms.join("\n")}
         if (a === "f64" || a === "f32" || b === "f64" || b === "f32") return "f64";
         if (a === b) return a;
       }
+    }
+    // A class instance's METHOD call, `a.describe()`: the method's declared result, its own or an
+    // inherited one (number model step B: a `number` method was typed i32, so `a.describe() === 11`
+    // compared an f64 with i32.eq, an invalid module)
+    {
+      const res = this.instanceMethodResult(e);
+      if (res) return res;
     }
     // An array FIELD's element / length: `b.vals[0]` is the field's element type (an f64 went to
     // the i32 printer: an invalid module), `b.items.length` an i32 (ld103, 2026-10-23)
@@ -11674,6 +11740,18 @@ ${prefixed}
     if (have === "i32" && want === "f64" && this.isI32Number(raw, locals)) {
       return `(f64.convert_i32_s ${wat})`;
     }
+    // The value is a NUMBER by its type (`number`, f64) but was emitted as an i32: an integer-valued
+    // helper (`xs.indexOf(v)`, `s.length` through a method, `xs.push(v)`). Number model step B: it
+    // went into an f64 slot as is, an invalid module. A pointer's type is never f64, so it is safe.
+    // Only a CALL's result (a method, a function, an await): inferExprType's default is f64, so an
+    // array or object literal (a pointer) would be converted too (`first([1, 2, 3])`).
+    if (
+      have === "i32" && want === "f64" &&
+      /^(?:await\s+)?[\w$]+(?:\s*\[[^\]]*\])?(?:\s*\.\s*[\w$]+)*\s*\(/.test(raw.trim()) &&
+      !this.isStringExpr(raw.trim(), locals) && this.inferExprType(raw, locals) === "f64"
+    ) {
+      return `(f64.convert_i32_s ${wat})`;
+    }
     if (!have || have === want || (have !== "f32" && want !== "f32")) return wat;
     const CONV: Record<string, string> = {
       "f32>f64": "f64.promote_f32",
@@ -11791,7 +11869,21 @@ ${prefixed}
     if ((op === "block" || op === "if") && resultAnn) return num(resultAnn);
     if (op === "local.get" && name) return num(locals.get(name));
     if (op === "global.get" && name) return num(this.moduleGlobals.get(name)?.type);
-    if (op === "call" && name) return num(this.functions.find((f) => f.name === name)?.result);
+    if (op === "call" && name) {
+      const fn = this.functions.find((f) => f.name === name);
+      if (fn) return num(fn.result);
+      // wasic's own search helpers give an integer index (or -1, or a comparison's sign); without
+      // their type here, `const i: number = xs.indexOf(v)` stored the i32 into an f64 (step B)
+      if (
+        /^__dynarr_(?:last)?(?:indexof|findindex|findlastindex)(?:_\w+)?$/.test(name) ||
+        /^__str_(?:index|indexof|indexof_from|lastindexof|cmp)$/.test(name)
+      ) {
+        return "i32";
+      }
+      // an await's value: `$__promise_await_i32` / `_f64` (step B: `await Promise.resolve(8)`)
+      const aw = name.match(/^__promise_await_(i32|f64)$/);
+      if (aw) return aw[1];
+    }
     return undefined;
   }
 
@@ -14623,7 +14715,9 @@ ${prefixed}
         }
         const lhsType: WatType = alwaysI32 || _boolEquality
           ? "i32"
+          // a class instance's method call is its result, not its receiver's pointer (step B)
           : (_lhsIsStrSlice ? "string" : (_lhsCastType ?? _lhsParenType ?? _dotFieldType ??
+            this.instanceMethodResult(lhs) ??
             (/^\w+$/.test(lhs) && locals.has(lhs)
               ? locals.get(lhs)!
               : /^\w+$/.test(lhs) && this.moduleGlobals.has(lhs)
@@ -16199,7 +16293,14 @@ ${prefixed}
       const retArrMatch = expr.match(/^\[([^\]]*)\]$/);
       if (retArrMatch && funcResult === "i32") {
         const elements = retArrMatch[1].split(",").map((e) => e.trim()).filter(Boolean);
-        const elemType: WatType = elements.some((e) => /[.]/.test(e) && !/^-?\d+n?$/.test(e))
+        // The DECLARED element type when it is a number type (number model step B): `number[]` is
+        // f64 elements, as every reader of it expects; the guess from the literals built
+        // `return [95, 88, 72]` as i32 and it printed `1.86e-312, 3.56e-322, 0`.
+        const declElem = this.currentFuncResultTsName?.trim().match(/^(?:(.+)\[\]|Array<(.+)>)$/);
+        const declType = declElem ? mapType((declElem[1] ?? declElem[2])!.trim()) : undefined;
+        const elemType: WatType = declType === "f64" || declType === "i32"
+          ? declType
+          : elements.some((e) => /[.]/.test(e) && !/^-?\d+n?$/.test(e))
           ? "f64"
           : "i32";
         const storeOp = elemType === "f64" ? "f64.store" : "i32.store";
@@ -18171,8 +18272,15 @@ ${prefixed}
         const chainedWat = this.quietEmit(() => this.emitExpr(logSingleArg, locals, "i32"));
         if (!chainedWat.startsWith("(;?") && chainedWat !== "(unreachable)") {
           this.needsNumericHelpers = true;
+          // the method's own result type (a closure field's call names it): a `number` method's
+          // f64 went to the i32 printer, an invalid module (number model step B)
+          const own = this.watResultType(chainedWat, locals);
           const chainedSegs: LogSegment[] = [
-            { kind: "i32expr" as const, wat: chainedWat },
+            own === "f64"
+              ? { kind: "f64expr" as const, wat: chainedWat }
+              : own === "i64"
+              ? { kind: "i64expr" as const, wat: chainedWat }
+              : { kind: "i32expr" as const, wat: chainedWat },
             { kind: "literal" as const, text: "\n" },
           ];
           const {
@@ -18425,6 +18533,13 @@ ${prefixed}
               wat: this.emitExpr(token, locals, watBaseType(ft) as WatType),
             };
           }
+        }
+        // A method of a call's result, `createCounter().inc()`: the emitted call's own result type
+        // (a closure field's call_indirect names it). It fell to the i32 default below, so an f64
+        // went into an i32 print temporary, an invalid module (number model step B).
+        if (/^\w+\s*\([^()]*\)\s*\.\s*\w+\s*\(/.test(token)) {
+          const t = this.watResultType(result, locals);
+          if (t === "f64" || t === "i64") return { type: t, wat: result };
         }
         // Phase 47: arr[idx].method(args) — resolve the element class's method return type
         // so console.log formats the result correctly (emitExpr already does vtable dispatch).
@@ -22513,10 +22628,13 @@ ${sum}
       const loadOp = `${valType}.load`;
       const storeOp = `${valType}.store`;
       // `<method>_<T>_ix`: the callback takes the index as well (ld75, see cbHelperKey)
-      const cbIx = key.endsWith("_ix");
-      const ixArg = cbIx ? " (local.get $i)" : "";
+      // `_ixf`: the callback declares its index a `number` (f64), so it is passed converted
+      // (number model step B: it was passed as the i32, a signature-mismatch trap)
+      const cbIxF = key.endsWith("_ixf");
+      const cbIx = key.endsWith("_ix") || cbIxF;
+      const ixArg = cbIxF ? " (f64.convert_i32_s (local.get $i))" : cbIx ? " (local.get $i)" : "";
       const cbType = (r: WatType | null) =>
-        this.getOrCreateFuncType(cbIx ? [elemType, "i32"] : [elemType], r);
+        this.getOrCreateFuncType(cbIx ? [elemType, cbIxF ? "f64" : "i32"] : [elemType], r);
       const name = `$__dynarr_${key}`;
       // (after this key's branch below has pushed its helper)
       if (isStrElem) {
@@ -26159,7 +26277,7 @@ ${sum}
       if (captures.length > 0) {
         af.closureCaptures = captures;
         for (const cap of captures) {
-          af.params.push({ name: cap, type: outerScope.get(cap)! });
+          af.params.push(this.captureParam(outer, cap, outerScope.get(cap)!));
         }
       }
     }

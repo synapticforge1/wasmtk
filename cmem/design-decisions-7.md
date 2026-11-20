@@ -128,7 +128,7 @@ Continues [design-decisions.md](design-decisions.md) (split by size on 2026-11-2
     was **empty** afterwards, confirming zero content change (git had been normalising them all
     along).
   - **`.wast` IS pinned: `*.wast text eol=lf`** (with `*.wat`, under a wildcard-first
-    `* text=auto eol=lf` default; commits `be89ce15316` and `d285086fe49`). It was flagged as a live
+    `* text=auto eol=lf` default; commits `9afb80a2c53` and `7ac7fbf5694`). It was flagged as a live
     trap on 2026-08-20: under `core.autocrlf=true` a CRLF checkout of the vendored corpus
     (`tests/module/wasm_wast/testsuite-main/`) would silently break the byte-for-byte diff against
     upstream that makes a corpus sync verifiable (see [testing.md](testing.md) § "Vendored spec
@@ -211,9 +211,9 @@ Continues [design-decisions.md](design-decisions.md) (split by size on 2026-11-2
     - History, for the reasoning only: `^1.3.5` let wabt-ts 1.4.0 (a stricter validator rejecting
       three malformations we emitted) in through a reload — the `wast` gate went 156 files
       off-baseline while `deno.json` still said 1.3.5 — so it was EXACT-pinned at 1.3.5
-      (`9ad2738abac`, 2026-08-25), then 1.4.1 once those were fixed (`cd272e46bd5`); binaryen-ts went
+      (`ce35457d6b4`, 2026-08-25), then 1.4.1 once those were fixed (`fd5907301d5`); binaryen-ts went
       `^1.4.3` → exact 1.5.0 by the same lesson (a caret is how 1.4.0 got in and regressed us). Both
-      merged into binaryang on 2026-08-27 (`8b881a9f56d`).
+      merged into binaryang on 2026-08-27 (`9bdedc21cd9`).
     - **The `try_table` emitter needs a backend that can encode it** (wabt-ts 1.3.5 could not: every
       handler form was an ENCODE-FAIL). Reverting the backend below that line means reverting the
       emitter too, or the compiler emits WAT its own assembler rejects.

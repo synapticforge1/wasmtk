@@ -254,6 +254,20 @@ try {
     /RangeError: the result of '\+' does not fit an i32/,
   );
 
+  console.log("── wasic validates the module it builds (number model, step A) ──");
+  await Deno.writeTextFile(
+    join(dir, "badtype.wat"),
+    `(module (func (export "f") (result i32) (f64.const 1.5)))\n`,
+  );
+  await expectExit(
+    "wasic: a type-invalid module is a compile error, not a ✅ (it was written and failed at load)",
+    ["wasic", "badtype.wat", "-o", "badtype.wasm"],
+    dir,
+    1,
+    /invalid module[\s\S]*type mismatch/,
+  );
+  check("…and no .wasm is written", !(await exists(join(dir, "badtype.wasm"))), "badtype.wasm exists");
+
   console.log("── a fraction from '**' into an i32 fails loudly (review RB1; it truncated 2 ** -1 to 0) ──");
   await Deno.writeTextFile(
     join(dir, "pw.ts"),

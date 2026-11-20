@@ -112,7 +112,7 @@ Continues [design-decisions.md](design-decisions.md) (split by size on 2026-11-2
   `percentageDocumentedSymbols >= 0.80`; every exported symbol (incl. **each interface field**
   individually) needs a `/** … */` JSDoc, every public function must not return a private type
   (`private-type-ref`), and computed exported consts need an explicit type (`missing-explicit-type`).
-  v1.7.0 brought this from 0.79 → 0.97 (commit `a8e9605`). As part of that, the producer result
+  v1.7.0 brought this from 0.79 → 0.97 (commit `ca6f979`). As part of that, the producer result
   types **`GoResult` / `ZigResult` / `RustResult` are now `export`ed** (they're returned by the
   public `compileGoWasi` / `scaffoldGoProject` / `compileZig` / `scaffoldZigProject` / `runRust`
   functions) — do not re-privatize them. Run `deno doc --lint <all 15 exports>` before publishing;
@@ -187,7 +187,7 @@ Continues [design-decisions.md](design-decisions.md) (split by size on 2026-11-2
   (`api.jsr.io/scopes/jrmarcum/packages/wasmtk/versions/<v>` → `rekorLogId`): **v1.11.2 (2026-07-03)
   is the last version with a Rekor entry** (`2053916008`); **v1.11.3 (2026-07-09) is the first
   without**, and every release since — including v1.11.12 — is `null`.
-  `.github/workflows/publish.yml` had not changed since 2026-06-15 (commit `a8e9605`), i.e. it was
+  `.github/workflows/publish.yml` had not changed since 2026-06-15 (commit `ca6f979`), i.e. it was
   byte-identical to what produced provenance for v1.11.2, `git diff v1.11.2..v1.11.3` touches only
   `deno.json` deps, and the JSR↔GitHub repo link is intact — so nothing in the repo explained it.
   **The workflow floated `deno-version: v2.x`, so every release picked up whatever Deno was newest

@@ -11,7 +11,7 @@
 > waits on the owner's word.
 >
 > **PAUSED 2026-10-09, end of day (owner).** `main` was clean at the integer-division commit
-> (`5fde9c0`). Decided later the
+> (`6cb6cf2`). Decided later the
 > same day (owner): `(a / b) | 0` STAYS refused, pointing at wasMath; **D6: a compile-stopping
 > issue is REPORTED with its location** (below); **D3: an implicit f64 → i32 conversion is
 > REFUSED**, naming `f64.toI32` (traps) / `f64.toI32Sat` (clamps) / `f64.toI32Wrap` (wraps).

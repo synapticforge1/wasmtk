@@ -54,7 +54,7 @@ size-capped `(module definition …)` verdict (§ "Open now", the wast item). No
   plain Markdown (review-process.md § 3); a bump over an unreleased version is refused; a later
   push reads the bump commit's own run instead of a time window.
 - **UNMEASURED until a push:** `is-release` reading the Actions API with `actions: read`.
-- Round 5 followed (above). The push of `eae9f1c9` ran green (run 43294546868); the Actions-API
+- Round 5 followed (above). The push of `01450ca0` ran green (run 43294546868); the Actions-API
   read was not reached (the version was released).
 
 ## 2026-11-12 — review round 3, the round-2 fixes + F (owner: "all and include F")
@@ -63,7 +63,7 @@ size-capped `(module definition …)` verdict (§ "Open now", the wast item). No
   (sw203–sw207, ld125–ld127). F: one run per commit, and only the bump commit's own push run
   releases (a re-run resumes; a later push warns for 60 min, then refuses "UNRELEASED VERSION").
   The stuck-release way out is in workflow.md § The release flow.
-- **MEASURED on GitHub** (run 43290071765, `21a54042`, green): the self-test step passed on
+- **MEASURED on GitHub** (run 43290071765, `bdf0a41c`, green): the self-test step passed on
   ubuntu-latest; `is-release` with `BEFORE` read a non-bump push as "not a release"; the
   per-commit group ran it. The F path end to end is unmeasured until the next release.
 - Round 4 followed (above).
@@ -74,7 +74,7 @@ size-capped `(module definition …)` verdict (§ "Open now", the wast item). No
   ld122–ld124, the worktree cold check, the tests). The record is now a STRICT form
   (review-process.md § 3); CI repeats the commit-level gate (`release.ts --verify-commit`), so a
   hand-pushed bump is refused rather than released unguarded.
-- **Round 1's `checks` half MEASURED on GitHub** (run 43283407126, `fb5aab64`): `setup-bun` with
+- **Round 1's `checks` half MEASURED on GitHub** (run 43283407126, `9d2620fb`): `setup-bun` with
   `token: ""` works; `is-release` read 3.0.0's tag and JSR as agreeing.
 - Round 3 followed (above); F was included there.
 
@@ -194,7 +194,7 @@ recorded here before. Measured the same day: `origin` = `jrmarcum/wasmtk`, `main
   pair by pair; 152 refs force-pushed with leases. Local `user.email` is now noreply. **Every hash
   changed** — the record, the branch decisions and the tag-by-tag map are in
   [history-purge-2026-10-23.md](history-purge-2026-10-23.md); the 100 hashes cited in this repo's
-  Markdown were rewritten through the map. The H7 stamp (old `f50c8e4`) is now `4a5c3cf668d`, on
+  Markdown were rewritten through the map. The H7 stamp (old `f50c8e4`) is now `5ea819768c2`, on
   the pushed `main`: loader-js can re-stamp from it (drift X8). Never push from the private
   pre-purge bundle or an old clone. **Open (owner): the GitHub Support request** — old commits are
   still served by hash (measured 2026-10-23: the old v2.0.3 commit returns 200); 0 forks, 0 pull
@@ -267,7 +267,7 @@ publishing works from `synapticforge1` (before 3.0.0), and the other repos' part
 - **2026-10-06 — wasm-math Phase 1** (wasm-math-plan.md; compiler-bugs.md): exact `Math.sign`,
   `Math.round`, n-ary `Math.hypot` (V8's algorithm, bit-identical) as shared helpers; every Math
   result at the declared type (ld15); console helper requests (ld04). Silent-wrong 23 → 21.
-- **2026-09-30 — the wasm-types ruling and the Math scope** (`dd5df73`): design-decisions.md,
+- **2026-09-30 — the wasm-types ruling and the Math scope** (`ea1777e`): design-decisions.md,
   wasm-math-plan.md; sw36 narrowed, sw37–sw40 and ld15 found.
 - **2026-09-30 — the `modc` / exit-code defect** found by H6.5a (compiler-bugs.md, FIXED):
   `modc` of a dynrt-merged library assembles again (`wasmmerge` resolves a copied import's
@@ -279,19 +279,51 @@ publishing works from `synapticforge1` (before 3.0.0), and the other repos' part
   reviewed exceptions (the floor since v2.0.3 is MINOR), the CLI surface. Self-test
   `scripts/check_compat_gate.ts` 15/15.
 - **2026-09-30 — the binaryang 1.8.1 round ("THE ORDER")**: the five-engine check of
-  `LowerCustomPageSizes` held on 1.8.1 (`55f3fa7`); `assert_trap` checks the trap KIND
-  (`abe1d94`, from 5,263 logged passes); pin 1.8.1 (`c689998`; compat `toText` re-laid-out,
+  `LowerCustomPageSizes` held on 1.8.1 (`529e7be`); `assert_trap` checks the trap KIND
+  (`ce2da17`, from 5,263 logged passes); pin 1.8.1 (`a7fc7d5`; compat `toText` re-laid-out,
   tokens identical, 60 golden entries layout-only); the lowering wired into the wast gate, skips
-  66 → 16 (`62b70ae`); reply SENT (`21460bf`). design-decisions.md and testing.md hold the rules.
-- **2026-09-29/30 — H12 fixes**: sw01 + sw33 (`c263f25`), sw02 (`3b903f4`), sw03 + sw34
-  (`a85f488`), the console fallback delegates or aborts: sw04 + sw27 fixed, 7 rows loud
-  (`8147f1b`); sw05 + sw35 found with it, sw21 (`a5d1ee5`); sw18 + sw22 + sw23, loud rows (2026-09-30,
+  66 → 16 (`5042976`); reply SENT (`cc5a6fb`). design-decisions.md and testing.md hold the rules.
+- **2026-09-29/30 — H12 fixes**: sw01 + sw33 (`8e5fa50`), sw02 (`91bae4e`), sw03 + sw34
+  (`ee66362`), the console fallback delegates or aborts: sw04 + sw27 fixed, 7 rows loud
+  (`78cdcfb`); sw05 + sw35 found with it, sw21 (`0ccd79e`); sw18 + sw22 + sw23, loud rows (2026-09-30,
   `fix/h12-sw18-sw22-sw23`). Open silent-wrong 31 → 18, then 19 with sw36 found.
-- **2026-09-29 — binaryang 1.7.1 and the validator oracle** (`1ad8728`): wast 64,434 / 105 →
+- **2026-09-29 — binaryang 1.7.1 and the validator oracle** (`2ba689e`): wast 64,434 / 105 →
   64,473 / 66, the guard at 0 valid modules rejected.
-- **2026-09-30 — stale-item sweep** (`4680925`): every open marker re-checked against code or a
+- **2026-09-30 — stale-item sweep** (`ab32877`): every open marker re-checked against code or a
   test; three closed, one sharpened.
 - Everything earlier (the binaryang 1.5.3 → 1.7.0 bumps, the false-pass audit, the wast census
   history, the EH migration, the runner fixes, the branch audit): `git show
-  2d151714025:cmem/next-work.md`.
+  56f96070efb:cmem/next-work.md`.
+
+
+## 2026-11-20 — H38, H43, H37 (owner: "commit. then work on H38, H43 and H37")
+
+On branch `refactor/host-ts-2026-11-20`, committed after `7605abf5` (local, not pushed).
+- **H38 (memory guide), all seven steps:** `STATE.md`; INDEX.md a 2 KB router (the old one verbatim
+  in `archive/INDEX-to-2026-11-20.md`), its rules in the new `working-rules.md`; root `CLAUDE.md`
+  names the two only; closed sections to `archive/` (compiler-bugs 68 sections, next-work 13,
+  roadmap 16, testing's 52 older count notes, the legacy archive and the two purge records);
+  15 files split under 25 KB; 33 wide tables to lists; `scripts/check-cmem.ts` (the workspace's,
+  identical), `deno task check-cmem`: all limits hold (was 746 problems). Checked by script: every
+  word of the old notes is still in `cmem/` (270,510; 20 rewritten-rule words aside, recorded in
+  design-decisions.md), all 212 links resolve. ★ copy → `best-practices-shared.md`, unchanged.
+  **Not done:** open and closed still share some files (the audit-round tables, next-work's
+  "Open now"): a finer pass, file by file.
+- **H43 (scratch):** rule 15, the end-of-session step and the sub-agent rule in `working-rules.md`;
+  measured: no wasmtk folder left in any temp root, the assistant memory folder empty, the suites
+  clean up their `wasmtk_*` folders; this session's scratchpad emptied at each commit.
+- **H37 (review standard):** (a) `review-process.md` rewritten (old one in `archive/`); (b)
+  `cmem/review-issues.md` gitignored, `scripts/check-privacy.ts` (from binaryang's) refuses it
+  tracked — clean on 1,925 files, self-test `scripts/check_privacy_gate.ts`; (c) round 6's open
+  findings moved there; (d) guard 0g = `scripts/review-gate.ts`, the release's first step (28
+  self-test cases, 4 mutants caught, rehearsed in a scratch repo), the record parser and
+  `--verify-commit` deleted; (e) `publish.yml` `checks` = `is-release` only (YAML parsed, outputs
+  consistent; UNMEASURED on GitHub until the next push); (f) the seven review words; (g)
+  `platforms.md` (H39) and six settings tagged `[win-x64, win-arm64]`.
+- **Owner, 2026-11-20:** round 6's findings already in history on GitHub (`b7b672d3`): "Leave it".
+  Licences: "We need to be compliant with licensing with dependencies, with wasmtk specifically we
+  are dual licenced as APACHE and MIT" → manifests `MIT OR Apache-2.0`, README § License,
+  `NOTICE.md` (fdlibm), `licences.json` + `deno task check-licences` (13 packages, all MIT).
+  Still missing: a dependency vulnerability check.
+- **Answers written at "commit"** in the workspace letters H37, H38, H43.
 
