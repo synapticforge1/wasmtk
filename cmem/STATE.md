@@ -15,17 +15,18 @@ Updated: 2026-11-20, at the end of the session
 
 ## Review
 - Run for: the next release ("review", five classes)
-- Position: COMPLETE (round 7, the first under the final standard); full gate green on 4.2.0
-- Open issues: none — RH2 closed on binaryang 4.2.0 (full gate green, 2026-11-27); C48 closed
-- `Review complete` written in `cmem/review-issues.md` (2026-11-27)
+- Position: every finding fixed; RH2 closed on 4.2.0. NOT complete: re-review 2 found two gaps
+  (`%=` unsigned, the orphaned-grandchild pipes), fixed with tests, NOT yet re-reviewed (round 3)
+- `Review complete: none` stays until re-review 3 is empty; scope it to those two fixes (on `main`)
 - Platforms passed: win-x64 (full gate 2026-11-27, binaryang 4.2.0)
 
 ## Next
-1. The platform checks: the drive goes to the test machines (workspace `machine-setup.md`)
-2. Resume step B: `next-work.md` § "the number model" (its "Next" list), then C–F
-3. A finer H38 pass: separate open and closed rows in the audit-round tables and "Open now"
-4. H12 audit round 3: open silent rows (23 compiler + 20 tool, counted 2026-10-26)
-5. `--self-check` on linux-x64 (WSL Ubuntu); a dependency vulnerability check
+1. Re-review 3 ("review" words): re-review 2's two fixes only; empty → `Review complete`
+2. The platform checks: the drive goes to the test machines (workspace `machine-setup.md`)
+3. Resume step B: `next-work.md` § "the number model" (its "Next" list), then C–F
+4. A finer H38 pass: separate open and closed rows in the audit-round tables and "Open now"
+5. H12 audit round 3: open silent rows (23 compiler + 20 tool, counted 2026-10-26)
+6. `--self-check` on linux-x64 (WSL Ubuntu); a dependency vulnerability check
 
 ## Waiting on owner
 - N3 (`undefined` in a number): the suggestion is in the plan's § "N3"; owner's answer pending
