@@ -4,7 +4,8 @@ Updated: 2026-11-20, at the end of the session
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Working branch: `feat/number-model-2026-11-20` (from `main` `8827e43b`, after the third purge)
+- Working branch: `feat/number-model-2026-11-20` (from `main` `8827e43b`); on GitHub as
+  `wip/feat/number-model-2026-11-20` (2026-11-27, for portability; every unmerged branch is there)
 - Licence: MIT OR Apache-2.0 (owner, 2026-11-20); `NOTICE.md`; `deno task check-licences`
 - Backend: `@jrmarcum/binaryang@4.2.0`, pinned 2026-11-27 (carries C48: RH2 closed)
 
