@@ -70,7 +70,7 @@ clone printed its revision; ledger C9 closed the workspace-wide `safe.directory`
 (heading continued) 1.15.0, 1.15.0 → 1.16.1, 1.16.1 → 2.2.0 — a MAJOR, whose one breaking change, a
 flag spelling, wasmtk never used; nothing moved, 2026-10-24 — and 2.2.0 → 4.0.0, two MAJORs at once,
 2026-11-18: only the predicted `try_delegate` pin moved, 1 → 0; 4.0.0 → 4.1.1, 2026-11-20: nothing
-moved)
+moved; 4.1.1 → 4.2.0, 2026-11-27: one merged library function moved, RH2 closed)
 
 (1.13.0, 2026-10-20, and 1.15.0, 2026-10-23: an optimizer release moves PIPELINE goldens that merge
 a `-Oz` library, 43 of them both times, only in the merged library's functions; check that no

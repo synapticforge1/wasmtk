@@ -6,6 +6,14 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
+> **2026-11-27: binaryang 4.1.1 → 4.2.0 pinned, full gate GREEN, as predicted.** Predicted: RH2's
+> chains compile (they do: N = 1000 / 8000 / 20000 in 1 / 5 / 14 s, = Deno's), only merged `-Oz`
+> library functions move in the golden. Measured: golden **572**, 35 entries moved, ONE function
+> (`dynrt_lib_modc__fn142`: its locals allocated differently), nothing outside functions, failed
+> compiles 11 before and after · wasi **513/513** · wast 64,506 / 0 / 16 ALL CLEAN · cross-check
+> **1386** on baseline · `-Oz` guard 42 / 42 · tool_rows 61 · host 15 · go 7 / 7 / 12 · every other
+> suite at its count. check-licences: the new version's licence read at tag v4.2.0 (unchanged).
+
 > **2026-11-20, latest: review round 7's fixes, full gate GREEN on `review/2026-11-20`.** wasi
 > **513/513** (+4: `4n_ModuleFloatUnaryOperators`, `22_PowerIntoI32Slot`,
 > `45_UnsignedShiftIsUnsigned`, `4n_RadixLiteralsInConsole`) · golden **572**, re-recorded: 85
