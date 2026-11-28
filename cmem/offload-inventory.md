@@ -158,4 +158,4 @@ the `wasm2js` verb uses it.
    row with a trigger (I10's instruction).
 
 Found while taking this inventory, and fixed: `wasmbundle`'s optimise step swallowed failures
-silently (`7235053`), the same hole as the Go/Zig producers (`d0e6c90`).
+silently (`35724a5`), the same hole as the Go/Zig producers (`7978a1b`).

@@ -12,18 +12,18 @@ Continues [next-work.md](next-work.md) (split by size on 2026-11-20, letter H38)
 > **2026-10-09, state.** binaryang shipped 1.9.0 (`./definitions`) and 1.10.0 (`wasm-bundle`,
 > `(@reloc data)`); the owner ordered the open compiler bugs FIRST, then those items (§ "binaryang
 > caught up" below). Five H12 batches merged locally today, each through the full gate:
-> `7528042` (string conversions, sw06–sw09, sw19, sw28, sw50, ld24, ld25), `93aa40a` (`&&` / `||`
-> operands, boxed parameters: sw48, sw49), `3fb3b27` (closure result types: sw52, ld21), `e657fff`
-> (boxed f64 captures: sw53), `c40c16d` (nullable fields carry a flag word, owner's option A:
+> `33ddff7` (string conversions, sw06–sw09, sw19, sw28, sw50, ld24, ld25), `e4e0d91` (`&&` / `||`
+> operands, boxed parameters: sw48, sw49), `96a8891` (closure result types: sw52, ld21), `9d6c071`
+> (boxed f64 captures: sw53), `81988d8` (nullable fields carry a flag word, owner's option A:
 > sw51, sw54–sw56, ld26). Suite 449/449. Nothing is pushed; nothing is half-done; `main` is
 > clean. Then the wasm number types were scoped (wasm-number-types.md); its `Math` scan found
 > sw57–sw61 and ld27–ld29 (and sw62, a console bug). wasMath L1, L2, L3 followed (L3 closed the
 > `Math` rows), then the owner's division decision (integer `/` is a compile error; sw36, sw37
 > closed). Open silent-wrong: sw62, sw64.
 
-- ⏳ **H6 (workspace letter, owner chose it 2026-09-30).** Done: H6.1 SemVer `3542840`, H6.2 the ★
-  block `f075a60`, H6.3 the compatibility gate `1348f60` + reviewed exceptions `66a3bfb`, H6.4 the
-  CLI surface `2d15171` (rules: design-decisions.md § Semantic Versioning and § The compatibility
+- ⏳ **H6 (workspace letter, owner chose it 2026-09-30).** Done: H6.1 SemVer `ca5992e`, H6.2 the ★
+  block `77c4294`, H6.3 the compatibility gate `0b2c68d` + reviewed exceptions `527ec35`, H6.4 the
+  CLI surface `56f9607` (rules: design-decisions.md § Semantic Versioning and § The compatibility
   gate). **Open:**
   - ✅ **H6.5a DONE 2026-09-30:** Rule 3, the previous release's `tests/` against the new `src/`,
     `scripts/check_prev_tests.ts` (fresh clone, v2.0.3's `tests/`, `--only` to re-run, red rows

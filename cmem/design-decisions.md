@@ -21,7 +21,7 @@ high-value subset.
   licenced as APACHE and MIT." `deno.json` had said `MIT` alone while `LICENSE-APACHE` shipped.
 - Third-party code copied INTO wasmtk keeps its notice in `NOTICE.md` (fdlibm today); a dependency
   resolved from a registry carries its own; `deno task check-licences` holds the inventory.
-- Round 6's findings, already in GitHub history (`8e627039`): left as they are (owner: "Leave it").
+- Round 6's findings, already in GitHub history (`b7b672d3`): left as they are (owner: "Leave it").
 
 ## 🔒 How the review and release rules changed on 2026-11-20 (H37, H38)
 

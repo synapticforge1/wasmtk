@@ -39,7 +39,7 @@ Continues [next-work.md](next-work.md) (split by size on 2026-11-20, letter H38)
 > `TranslateToExnref`; standalone runtimes measured at their maximum switches — wazero at its
 > defaults refuses exception handling, which is why sw119 traps without a try).
 > **2026-10-24: 3.0.0 PUBLISHED** (owner: "push", then "Publish 3.0.0 now"): `deno task publish`
-> tagged `v3.0.0` (at `4708daa4`) and pushed; CI run 40083193079 green in every step — the
+> tagged `v3.0.0` (at `b59aac02`) and pushed; CI run 40083193079 green in every step — the
 > compatibility gate on the tag, `deno publish`, the `release/v3.0.0` branch, the GitHub Release,
 > and **provenance RECORDED on JSR** (the verify step passed). JSR latest 3.0.0. **H20 DONE:** JSR's
 > `@jrmarcum/wasmtk` is linked to `synapticforge1/wasmtk` (api.jsr.io `githubRepository`), and the
@@ -114,7 +114,7 @@ Continues [next-work.md](next-work.md) (split by size on 2026-11-20, letter H38)
 > ld41–ld43, ld45, ld66–ld74, ld76–ld80, ld91–ld93), then the 9 tool rows (ld81–ld85, ld87,
 > ld89, ld90), then items 3–5.
 
-> **PAUSED 2026-10-19, end of day (owner).** `main` is clean at `6068e6d7b48` and green on
+> **PAUSED 2026-10-19, end of day (owner).** `main` is clean at `d8ebce9dc26` and green on
 > binaryang 1.12.1: wasi **480/480**, golden **537** (9 fail on purpose), typed_decl 45, wast
 > 64,506 / 0 / 16, cross-check 1152 on baseline, go 7 / 7 / 12, outpath 12, merge_layout 7,
 > tool_rows 16, wast_cli 4; api-surface unchanged since its last re-baseline. Nothing pushed,
@@ -144,7 +144,7 @@ Continues [next-work.md](next-work.md) (split by size on 2026-11-20, letter H38)
 > (`scripts/binaryang-report.md`).** Still pending from before: the 3.0.0
 > release, the Deno-exit plan P0.
 >
-> **PAUSED 2026-10-15, end of day (owner).** `main` is clean at `6a833d4` and green on binaryang
+> **PAUSED 2026-10-15, end of day (owner).** `main` is clean at `c2d9220` and green on binaryang
 > 1.12.1 (wasi 466/466, golden 523, typed_decl 45, wast 64,506 / 0 / 16, go 7 / 7 / 12; nothing
 > pushed, published or tagged). Done today: binaryang 1.12.1 pinned (`go_asyncify` 12 / 12, count
 > sent); the `wasmValidate` letter answered; all 21 loud rows of 2026-10-13 closed (two batches,

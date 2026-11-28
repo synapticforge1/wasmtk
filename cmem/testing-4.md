@@ -91,7 +91,7 @@ this gate compare against a compiler that no longer exists.
   `cp -r` over the directory, then **measure per file** — a refresh legitimately adds AND retires
   assertions, so a bare total is not enough to tell a corpus change from a regression.
 - **Line endings:** every `.wast` is LF in both the blob and the working tree, and `.gitattributes`
-  **pins `*.wast text eol=lf`** (commit `be89ce15316`), so this machine's `core.autocrlf=true` can no
+  **pins `*.wast text eol=lf`** (commit `9afb80a2c53`), so this machine's `core.autocrlf=true` can no
   longer hand out a CRLF corpus and break the byte-for-byte upstream diff above. Do not remove the
   pin (see design-decisions.md).
 

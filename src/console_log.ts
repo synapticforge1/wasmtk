@@ -707,21 +707,20 @@ function condToWat(
   structLookup?: StructFieldLookup,
   globals?: Map<string, string>,
 ): string {
-  if (isKnownFloat(cond, locals, globals)) {
-    const w = exprToWat(
-      cond,
-      locals,
-      "f64",
-      funcLookup,
-      allocString,
-      arrayLookup,
-      structLookup,
-      globals,
-    );
-    return `(f64.gt (f64.abs ${w}) (f64.const 0))`;
+  // `(z)`: the text test below knows a bare float name, not a parenthesised one (number model
+  // step B: `z && t` of a number z is rewritten to `(z) ? … : …`, and the f64 reached the `if`)
+  let c = cond.trim();
+  while (c.startsWith("(") && c.endsWith(")") && parenDepthNeverNegative(c.slice(1, -1))) {
+    c = c.slice(1, -1).trim();
   }
-  return exprToWat(
-    cond,
+  const truthy = (w: string) => `(f64.gt (f64.abs ${w}) (f64.const 0))`;
+  if (isKnownFloat(c, locals, globals)) {
+    return truthy(
+      exprToWat(c, locals, "f64", funcLookup, allocString, arrayLookup, structLookup, globals),
+    );
+  }
+  const w = exprToWat(
+    c,
     locals,
     "i32",
     funcLookup,
@@ -730,6 +729,8 @@ function condToWat(
     structLookup,
     globals,
   );
+  // whatever the text test missed, the value's own type decides: an f64 is tested by truthiness
+  return watOuterType(w, locals, globals) === "f64" ? truthy(w) : w;
 }
 
 /** Allocates ALREADY-DECODED text (a literal segment's `text`). The DataAllocator unescapes its
@@ -2451,19 +2452,23 @@ function parseSingleArg(
     (leadType === "i32" || leadType === "bool") && !hasKnownFloat && !isArithChain(token) &&
     !unsignedRem
   ) {
-    return [{
-      kind: "i32expr",
-      wat: exprToWat(
-        token,
-        locals,
-        "i32",
-        funcLookup,
-        allocString,
-        arrayLookup,
-        structLookup,
-        globals,
-      ),
-    }];
+    const wat = exprToWat(
+      token,
+      locals,
+      "i32",
+      funcLookup,
+      allocString,
+      arrayLookup,
+      structLookup,
+      globals,
+    );
+    // The value's own type wins over the lead's: `createCounter().inc()` is led by a call that
+    // returns a pointer, but the method's result is an f64 (number model step B: an f64 went into
+    // the i32 printer's temporary, an invalid module)
+    const own = watOuterType(wat, locals, globals);
+    if (own === "f64") return [{ kind: "f64expr", wat }];
+    if (own === "i64") return [{ kind: "i64expr", wat }];
+    return [{ kind: "i32expr", wat }];
   }
   return [{
     kind: "f64expr",
@@ -2570,6 +2575,13 @@ function watOuterType(
 ): string | undefined {
   const m = w.trimStart().match(/^\(([\w.]+)(?:\s+\$([\w.$]+))?/);
   const typed = m?.[1].match(/^(i32|i64|f32|f64)\.(\w+)/);
+  // a call through a table names its result in its type, `$ftype_…_r_<T>` (as wasic's twin reads)
+  if (m?.[1] === "call_indirect") {
+    const r = w.trimStart().match(
+      /^\(call_indirect\s+\(type\s+\$ftype_[\w]*?_?r_(i32|i64|f32|f64)\)/,
+    );
+    return r?.[1];
+  }
   return typed
     ? (/^(eqz?|ne|lt|gt|le|ge)(_[su])?$/.test(typed[2]) ? "i32" : typed[1])
     : m?.[1] === "local.get" && m[2]
@@ -4296,6 +4308,17 @@ export function parseConsoleLogArgs(
       enumStringLookup,
       closureVarLookup,
     );
+    // A segment labelled i32 whose code's OWN type is f64 / i64 is printed as that type: whichever
+    // branch typed it by its lead (`createCounter().inc()`: a call returning a pointer, then a
+    // method returning a number), the i32 printer of an f64 was an invalid module (step B).
+    for (let k = 0; k < argSegs.length; k++) {
+      const sg = argSegs[k]!;
+      if (sg.kind === "i32expr") {
+        const own = watOuterType(sg.wat, locals, globals);
+        if (own === "f64") argSegs[k] = { kind: "f64expr", wat: sg.wat };
+        else if (own === "i64") argSegs[k] = { kind: "i64expr", wat: sg.wat };
+      }
+    }
     markU64(argSegs, args[i], locals);
     // A whole numeric argument prints with console.log's formatting: −0 as `-0` (sw41). A
     // template or a top-level string concatenation is string conversion, where −0 is `0`.

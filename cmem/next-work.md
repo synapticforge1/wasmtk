@@ -9,9 +9,41 @@
 Only open items, each pointing at its record (workspace `memory-conventions.md`: working memory,
 not an archive; git is the archive). Completed work appears below only as dated summaries with
 commits. **The full text this file held before 2026-09-30 (1,240 lines: every census, bump log,
-branch audit and superseded plan):** `git show 2d151714025:cmem/next-work.md`.
+branch audit and superseded plan):** `git show 56f96070efb:cmem/next-work.md`.
 
 > Closed sections (13) moved verbatim to [archive/next-work-to-2026-11-20.md](archive/next-work-to-2026-11-20.md) on 2026-11-20 (H38).
+
+## 2026-11-20 — the number model, steps A and B (owner: "N1: yes, build"; PAUSED end of day)
+
+On branch `feat/number-model-2026-11-20`, ALL UNCOMMITTED (no "commit" given). Plan, scope and
+decisions: `number-model-and-runtime-plan.md`. Owner decisions 2026-11-20: N1 build (4.0.0), N4
+wasMath deprecated when the conversion completes, N5 aliases read as `number`, N6 exports `f64`;
+N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
+- **Step A DONE:** wasic validates its module before optimizing (`readBinary(…, { validate: true })`
+  in `watToOptimisedWasm`); tool_rows case "a type-invalid module is a compile error" (61).
+- **Step B IN PROGRESS.** The check: `deno run -A scripts/migr/pncheck.ts [regex]` (plain-number
+  copies vs Deno). Baseline 383 / 447 match, 64 not; ~14 of those are deliberate refusals or
+  feature gaps (both modes), 12 are step C's hint-only rules. Fixed so far (each probed vs Deno):
+  - returned array literal takes the declared element type (`return [95, 88, 72]` of `number[]`)
+  - `emitExpr`: an i32 call result in an f64 slot converts; `watResultType` knows the search
+    helpers (`__dynarr_*indexof*`, `__str_indexof…`) and `__promise_await_*`
+  - array-callback index declared `number`: the `_ixf` helper passes it as f64 (plain + `_cl`)
+  - a class instance's method result (`instanceMethodResult`, also for `arr[i].m()`) in
+    `inferExprType` and the comparison's `lhsType`
+  - a closure's capture keeps its ARRAY metadata (`captureParam`: element type, 2-D, structs)
+  - console: a parenthesised float condition gets truthiness (`condToWat`); `watOuterType` reads
+    `call_indirect`; an `i32expr` segment whose code is f64 / i64 is relabelled; wasic's
+    `factory().method()` print path uses the call's own type
+  - Checkpoints (the last after every fix above): typed wasi 513 / 513, golden 572 / 0 diverged,
+    tool_rows 61.
+- **Next, found and located, not yet edited:** `||=` / `&&=` on an f64 test the raw value (need
+  `|x| > 0`; wasic, the `logicalAssignMatch` block beside `**=`); `.then(cb)` passes the promise's
+  value at the promise's type (`Promise.resolve(5)` i32 into a `number` callback: convert in
+  `resolveCb`'s `build`, named and closure forms). Then the rest of the list: `f64.convert_i32_s` of
+  an f64 (29_FieldArraysAndCallResults, 9_ChainedNewAndMultiStmt), 26_NestedForOfMatrix (an f64
+  index into `i32.load`), 6a_NumericArrays, 29_StringArgumentsAndFieldMethods, the five
+  "undefined local" IR errors (11, 56, 63, 9_Local…, 9c), silent 6d_Array2DAliases,
+  7j_ConsoleObjectWriter, 28_TemplateHoles, 48_ObjectDestructDefault ×2.
 
 ## 2026-11-20 — review round 7, the first under the final standard (owner: "review", then "push")
 
@@ -34,42 +66,13 @@ finding, the owner's answers, each fix and its test) is the gitignored `cmem/rev
   refused (named), N = 20000 aborts V8 out of memory. `Review complete` waits on it.
 - **Owner's call (not changed):** `const u: i32 = x >>> 0` stores -1 (the hash idiom relies on it).
 - **Full gate:** GREEN, every suite (counts in `testing-2.md`); golden and cross-check re-recorded.
-- **P1 purge:** PURGE_RESULT
-
-## 2026-11-20 — H38, H43, H37 (owner: "commit. then work on H38, H43 and H37")
-
-On branch `refactor/host-ts-2026-11-20`, committed after `a3aee940` (local, not pushed).
-- **H38 (memory guide), all seven steps:** `STATE.md`; INDEX.md a 2 KB router (the old one verbatim
-  in `archive/INDEX-to-2026-11-20.md`), its rules in the new `working-rules.md`; root `CLAUDE.md`
-  names the two only; closed sections to `archive/` (compiler-bugs 68 sections, next-work 13,
-  roadmap 16, testing's 52 older count notes, the legacy archive and the two purge records);
-  15 files split under 25 KB; 33 wide tables to lists; `scripts/check-cmem.ts` (the workspace's,
-  identical), `deno task check-cmem`: all limits hold (was 746 problems). Checked by script: every
-  word of the old notes is still in `cmem/` (270,510; 20 rewritten-rule words aside, recorded in
-  design-decisions.md), all 212 links resolve. ★ copy → `best-practices-shared.md`, unchanged.
-  **Not done:** open and closed still share some files (the audit-round tables, next-work's
-  "Open now"): a finer pass, file by file.
-- **H43 (scratch):** rule 15, the end-of-session step and the sub-agent rule in `working-rules.md`;
-  measured: no wasmtk folder left in any temp root, the assistant memory folder empty, the suites
-  clean up their `wasmtk_*` folders; this session's scratchpad emptied at each commit.
-- **H37 (review standard):** (a) `review-process.md` rewritten (old one in `archive/`); (b)
-  `cmem/review-issues.md` gitignored, `scripts/check-privacy.ts` (from binaryang's) refuses it
-  tracked — clean on 1,925 files, self-test `scripts/check_privacy_gate.ts`; (c) round 6's open
-  findings moved there; (d) guard 0g = `scripts/review-gate.ts`, the release's first step (28
-  self-test cases, 4 mutants caught, rehearsed in a scratch repo), the record parser and
-  `--verify-commit` deleted; (e) `publish.yml` `checks` = `is-release` only (YAML parsed, outputs
-  consistent; UNMEASURED on GitHub until the next push); (f) the seven review words; (g)
-  `platforms.md` (H39) and six settings tagged `[win-x64, win-arm64]`.
-- **Owner, 2026-11-20:** round 6's findings already in history on GitHub (`8e627039`): "Leave it".
-  Licences: "We need to be compliant with licensing with dependencies, with wasmtk specifically we
-  are dual licenced as APACHE and MIT" → manifests `MIT OR Apache-2.0`, README § License,
-  `NOTICE.md` (fdlibm), `licences.json` + `deno task check-licences` (13 packages, all MIT).
-  Still missing: a dependency vulnerability check.
-- **Answers written at "commit"** in the workspace letters H37, H38, H43.
+- **P1 purge:** DONE 2026-11-20 — 545 commits rewritten (4 blobs redacted), every ref pushed with leases
+  (rulesets lifted by the owner for this action only, then reset); local refs rewritten the same way;
+  `--history` clean on GitHub and here. Record + map: `archive/history-purge-2026-11-20.md`; letter C49.
 
 ## ⏸ PAUSED 2026-11-12 (end of day) — review round 6 FOUND, NOT FIXED (owner: pause)
 
-Round 6's three reviewers ran on `bd69c99f` (local, unpushed; `origin/main` = `eae9f1c9`). Their
+Round 6's three reviewers ran on `6be27e5d` (local, unpushed; `origin/main` = `01450ca0`). Their
 findings are NOT fixed; since 2026-11-20 they are in the gitignored `cmem/review-issues.md` (H37 (c)).
 **Resume:** re-measure R6-L1 yourself, ask the owner which groups to fix (A–D) — H37 (d) / (e)
 replace part of what they concern — fix with a test + mutant each, rehearse, commit. The reviewers'
@@ -91,13 +94,13 @@ temp folders were gone when checked on 2026-11-20 (H43).
   re-derived on each `origin/main`.
 - **C46** (S3D → workspace) is H35's source, not addressed to wasmtk. H6 (H6.5b), H10, H12 as
   before; H19, H27, H28, H30–H34, C30, C34, C43, C44 answered, waiting on their creators.
-- **Pushed** `a44ed8a0` (CI run 43279478676 green, `checks` only). **Seen in the workspace the same
+- **Pushed** `8d37015a` (CI run 43279478676 green, `checks` only). **Seen in the workspace the same
   day (`projects.md`), re-read here:** binaryang 3.0.3 / 3.0.4 released 2026-11-11 in the owner's
   order — the bot-made tag published to JSR with provenance, which answers wasmtk's U6 caveat
   (publish.yml / workflow.md updated); 3.0.3 and 3.0.4 are the same package as 3.0.2, so the next
   binaryang bump targets **3.0.4** with C43's list unchanged (workflow.md § Bumping). The workspace's
   card for wasmtk in `release-process.md` § 7 still shows the pre-convergence state (measured before
-  `ff9cff07`) — the H33 answer has the per-slot status; the card is the workspace's to refresh.
+  `c15db785`) — the H33 answer has the per-slot status; the card is the workspace's to refresh.
 
 ## 2026-11-10 — workspace items for wasmtk (owner: "review workspace for items needing this project's attention and make the requested fixes")
 
@@ -130,7 +133,7 @@ Every open ledger row naming wasmtk, read; answers in each row's cell.
   `release.md` § "Release History"** (U11 / D3). Rehearsed: the jsr tree (37 files = a full
   clone's); `release.ts` + CI's `checks` decisions, 11 cases against a scratch bare origin; the
   CI steps 16 cases on a mock API, 6 mutants each caught by its own case. **Pushed 2026-11-10
-  (`origin/main` `35301d47`); the NON-release path MEASURED on GitHub:** run 42846020431 (event
+  (`origin/main` `69499c1d`); the NON-release path MEASURED on GitHub:** run 42846020431 (event
   push) — `checks` green (is-release, type check, the dry run on the jsr tree), the release-candidate
   gate skipped, `tag` / `release` / `jsr` skipped, as for a version already tagged (3.0.0).
   UNMEASURED until wasmtk's first release in this order: its own tag → page → publish half. **The
@@ -142,13 +145,13 @@ Every open ledger row naming wasmtk, read; answers in each row's cell.
   U5 no tests in CI (wasmtk's gate is local; Deno-exit P7); U9 Bun and Deno come through their
   setup actions by version, no sha256 (as binaryang); U11 the per-release logs before 2026-11-10
   stay in roadmap.md § Release status, indexed from release.md, not moved; H6.5b consumer suites
-  (🗓️ OWNER). Today's earlier steps (`ce8af1ef`, `c6ae6b27`) built the superseded order — tag
+  (🗓️ OWNER). Today's earlier steps (`9d4aa062`, `d36097c1`) built the superseded order — tag
   pushed locally, page after the publish; this replaces them.
 - **OPEN, found 2026-11-10: the compatibility gate's own self-test is stale.**
   `bun scripts/check_compat_gate.ts` (run because `api-surface.ts` changed): 15 / 19, red A1, A2
   (a level "below the MAJOR floor" — but the floor against the real last tag `v3.0.0` is PATCH
   now), D1 (the 2026-09-30 reviews match no change since v3.0.0) and F4 (`--verify-tag v3.1.0` "below
-  the floor" — a minor is allowed at a PATCH floor). The SAME four are red at `c6ae6b27`, before
+  the floor" — a minor is allowed at a PATCH floor). The SAME four are red at `d36097c1`, before
   this change (measured in a scratch clone), so they are expectations written against v2.0.3
   that went stale when 3.0.0 shipped, not a regression. Re-anchor A1 / A2 / D1 / F4 on a scratch
   tag with a KNOWN surface (as C already does), then invert. Must be green before the next bump
@@ -202,7 +205,7 @@ then, after round 3's size: "record + worst few", and "land" the switch.
   loaders' fixture suites and LeptonPad against the unpublished wasmtk, in temp copies (never
   writing into those repos), on nine toolchains (Dart, .NET, Go, Rust, Python, JVM, V, Zig, C);
   (2) the fixtures themselves: they are stamped from a wasmtk commit (H7 / drift X8); loader-js
-  re-stamps from the pushed post-purge `4a5c3cf668d` first, then the ports copy, so until that
+  re-stamps from the pushed post-purge `5ea819768c2` first, then the ports copy, so until that
   the suites test against old fixtures; (3) two loaders have NO suite to run (-v, -zig; H7);
   (4) the workspace rule (layout-and-packaging Rule 3) makes a red consumer suite a release
   BLOCKER for a patch or minor, so it will gate wasmtk's next 3.x release once it exists (3.0.0
@@ -258,13 +261,13 @@ closed in the ledger, H22's wasmtk ✅ in `handoffs.md`, W10 / W11 in `open-work
   every GitHub ref scanned (one leaking blob, older than the v1.2.x tags), 745 commits rewritten,
   148 refs force-pushed with leases, GitHub = the verified mirror; this checkout realigned and
   gc'd. **Every hash from v1.2.x to `main` changed again** — record and map in
-  [history-purge-2026-10-26.md](archive/history-purge-2026-10-26.md); the H7 stamp is now `4a5c3cf668d`.
+  [history-purge-2026-10-26.md](archive/history-purge-2026-10-26.md); the H7 stamp is now `5ea819768c2`.
   🗓️ OWNER: JSR (its provenance for 3.0.0 and earlier names the pre-purge commits) — the owner is
   handling it (2026-10-26: "I will fix the jsr").
 - **W8. Stale workspace cells (verified 2026-10-26):** H16 wasmtk done (gc strategy set, 1 pack);
   H17 / H19 force-push done 2026-10-23; H20 done (3.0.0 published from `synapticforge1` with
   provenance); H21 wasmtk's map is pushed (`history-purge-2026-10-23.md`); H7 / X8 stamp
-  `4a5c3cf668d` is on `origin/main`.
+  `5ea819768c2` is on `origin/main`.
 - **W9. H11 and H12 status for the table:** H11 — `wasmbundle` switched (this session's commits);
   H12 — round 3 not converged, Phase 1 gated.
 - **W10. The owner's number-type direction (2026-10-26)** touches the workspace's I11 / H12 bar

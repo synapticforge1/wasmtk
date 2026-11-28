@@ -70,7 +70,7 @@ clone printed its revision; ledger C9 closed the workspace-wide `safe.directory`
 (heading continued) 1.15.0, 1.15.0 → 1.16.1, 1.16.1 → 2.2.0 — a MAJOR, whose one breaking change, a
 flag spelling, wasmtk never used; nothing moved, 2026-10-24 — and 2.2.0 → 4.0.0, two MAJORs at once,
 2026-11-18: only the predicted `try_delegate` pin moved, 1 → 0; 4.0.0 → 4.1.1, 2026-11-20: nothing
-moved)
+moved; 4.1.1 → 4.2.0, 2026-11-27: one merged library function moved, RH2 closed)
 
 (1.13.0, 2026-10-20, and 1.15.0, 2026-10-23: an optimizer release moves PIPELINE goldens that merge
 a `-Oz` library, 43 of them both times, only in the merged library's functions; check that no
@@ -80,7 +80,7 @@ list the changed names — every one must carry a library's `_modc` prefix, and 
 functions must be identical.)
 
 Collected 2026-09-30 from the bumps recorded in next-work.md's history (its full text before the
-2026-09-30 rewrite: `git show 2d151714025:cmem/next-work.md`). Each step has cost time when skipped.
+2026-09-30 rewrite: `git show 56f96070efb:cmem/next-work.md`). Each step has cost time when skipped.
 
 1. **Read the changelog FIRST and write predictions down** (binaryang's `CHANGELOG.md` on GitHub;
    JSR does not serve it): which of our numbers each change should move, and by how much. Nothing

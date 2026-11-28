@@ -70,6 +70,107 @@ Deno 2.9.8, Bun 1.4.4, Node 24.21.0 (fnm), binaryang 2.2.0, wasmtk `main` after 
   sw145. Make float `%` exact (fmod: the dividend's sign, `-0` kept, `x % ±Infinity` = x) and both
   close.
 
+## Scope of the behaviour change (owner, 2026-11-20: "scope the number model behavior change")
+
+**Re-measured 2026-11-20** (binaryang 4.1.1, after review round 7; `corpus_matrix.ts`, both modes):
+typed 464 measured, 453 compile, 441 match Deno · plain numbers 447 measured (the 18 wasMath
+callers skipped), 417 compile, **375 match** · module identical on Deno / Bun / Node 417 / 417 ·
+size +16.3 % · run time not comparable (no compute-bound program). Right only as plain numbers: 2
+(the rule-4 overflow programs). **Right only typed: 51 = 27 invalid modules reported as success ·
+19 refused or failed compiles (the hint-only rules: float index, float-to-int; 3 IR "undefined
+local" errors; 2-D array printing) · 3 silent-wrong (`12_InterfaceTypes`, `6d_Array2DAliases`,
+`7j_ConsoleObjectWriter`) · 2 runtime failures (`13_SecureMatrixManagerIntegration`;
+`28_TemplateHoles`: a signature mismatch).** The same picture as 2026-10-26: the work list below
+stands; nothing found since has made it larger.
+
+**What a user sees change** (all of it at once, in one major release, 4.0.0):
+
+1. **The program:** `number`, `bigint`, `string` (and the rest of TypeScript) only. `type i32 =
+   number` and the other aliases stay legal TypeScript, so wasmtk reads them as what they are,
+   `number` — existing programs still compile (proposed, decision N5).
+2. **The result is JavaScript's, always:** no RangeError when `+ - * **` leave the i32 range
+   (sw119 retires), `/` gives a fraction (the integer-division refusal retires), `>>>` is unsigned
+   everywhere, float `%` exact (sw145 / sw146). The 2 rule-4 corpus programs flip to JavaScript's
+   output. The question "`const u: i32 = x >>> 0` stores -1" is gone with it.
+3. **Refusals that retire:** float string index, float-to-int (D3), integer `/`, the i32 range
+   checks on literals. Anything still refused is refused because wasm cannot do it, not because of
+   a declared type.
+4. **A library's interface changes (the ABI):** today `a: i32` exports `s32` in the `.wit` and the
+   core signature; under the model every exported `number` is `f64` (a caller's argument cannot be
+   proven integral), `bigint` stays `s64`. Every `modc` library built with hints changes its
+   signature; `bindgen` output, the WIT files, the merge / bundle pipelines and the loaders'
+   fixtures (built by wasmtk) move with it. The loaders need a letter and a fixtures re-stamp.
+5. **Size and speed:** +16 % module size until integer inference recovers it; speed unknown until a
+   benchmark set exists (work item 8, BEFORE inference is judged).
+6. **`./wasMath` (a published export):** marked `@deprecated` in 4.0.0, when the conversion is
+   complete, removed in a later major (decision N4); 18 corpus programs call it and are rewritten.
+7. **`undefined` in a number** (optional parameters, destructuring defaults): today a 0 sentinel;
+   the model must say (decision N3).
+
+**What does NOT change:** strings, arrays, classes, closures, async, exceptions, the CLI commands,
+the WASI host, the Go / Zig / Rust producers, `bigint` as i64, compiled `Math` (correctly rounded,
+wasmtk's mathlib).
+
+**Order, with the measured size of each step:**
+
+- **A. wasic validates its output** (item 2): independent, worth it today — 27 of the 51 are
+  invalid modules a validator turns into named compile errors; review round 7's B3 / RB2 were the
+  same class. Ships in 3.x.
+- **B. `number` is f64 on every path** (item 1): the 27 invalid modules, the 3 IR errors, the 3
+  silent-wrong, the 2 runtime failures — 35 programs, each a corpus test already.
+- **C. Retire the hint-only rules** (item 3) and read the aliases as `number` (N5): the 19 refusals
+  minus the 2-D printing gap (a feature, kept).
+- **D. Benchmarks** (item 8), then **integer inference** (item 4), each rule with an out-of-range
+  test; size and time measured against C.
+- **E. `undefined` (item 5), exact float `%` (item 6).**
+- **F. The corpus and the harnesses move once** (item 9, with the Bun transition's P6); README,
+  the WIT / bindgen docs, the loaders' letter; 4.0.0.
+
+**Decided 2026-11-20:** N1 (build), N4, N5, N6 — see § "Decisions for the owner". **Open:** N3, by
+research and tests first (step E needs it; A–D do not).
+
+## N3: `undefined` in a number (research and tests, 2026-11-20; owner: "research and test then suggest")
+
+**Tested** (hand-written modules, no optimizer; V8 via Deno, JavaScriptCore via Bun, wasmtime,
+wasmer; tag = `-nan:0x800000000dead`, sign bit set):
+- **Arithmetic keeps a NaN's bits on all three engines tested:** `tag + 1`, `1 + tag`, `* 2`, `/ 3`,
+  `sqrt`, `floor`, `trunc` return the tag unchanged (wasmtime also through `min`; V8 and wasmer
+  give the canonical NaN there: engines differ). So a reserved NaN ALONE is wrong: `undefined + 1`
+  would still test as `undefined` (JavaScript: `NaN`). `neg` / `abs` flip the sign bit, so a tag
+  with the sign set never survives them; `promote(demote(tag))` and `canonical NaN + tag` drop it.
+- **TypeScript strict refuses arithmetic on `number | undefined`** (`x?: number; x + 1` → TS18048);
+  narrowed code and `x ?? 0` are accepted. Well-typed programs therefore never do arithmetic on
+  the tag; `x!` and loose code can.
+- **Inside a module the tag survives every copy:** locals, globals, `f64.store` / `f64.load`.
+- **Across the host boundary it does NOT:** into JavaScript and back, Bun (JavaScriptCore) always
+  canonicalizes it; V8 keeps it through a call, an array and a `Float64Array` but not an object
+  field. A host cannot be trusted to carry it.
+
+**Options:** (a) a reserved NaN with a READ BARRIER; (b) a side flag (an i32 beside every
+optional local, parameter and field; today's nullable fields work this way); (c) refuse `undefined`
+for numbers (breaks optional parameters, common TypeScript).
+
+**Suggested application: (a) inside the module, an explicit option at the boundary.**
+- A slot whose declared type includes `undefined` (`x?: number`, `number | undefined`, an optional
+  field, a defaulted destructuring target, an array element that can be a hole) holds `undefined`
+  as the tag. Still 8 bytes, no extra local, parameter or flag word.
+- `=== undefined`, `== null`, `??`, `?.`, `typeof`, printing and `String()` test the bits (one
+  `i64.eq` on `i64.reinterpret_f64`).
+- **The read barrier:** wherever such a variable is READ INTO ARITHMETIC (or a comparison other
+  than the tests above), the read is `select(canonicalNaN, x, isTag(x))` — one compare and select,
+  only on optional-typed reads, never on plain `number`s. So `undefined + 1` is `NaN`, as in
+  JavaScript, whatever the engine does with payloads, and no narrowing analysis is needed.
+- **The boundary:** an exported `number | undefined` (parameter or result) is WIT `option<f64>`
+  (the component model's canonical ABI: a discriminant plus the f64, i.e. a flag at the boundary
+  only); bindgen and the loaders translate `undefined` ↔ the option. The tag never crosses raw.
+- Why not (b): equally correct, but every optional slot carries a second value through locals,
+  calls, fields and arrays (more code in every path the review rounds keep finding bugs in);
+  (a) keeps one value and confines the extra work to one barrier and one boundary rule.
+- **Tests to ship with it** (each against Deno): `undefined + 1` prints `NaN`; `x ?? 0`; an omitted
+  optional parameter; an optional field read and written; `[1, undefined]` and `new Array(3)`;
+  `NaN === undefined` false, `undefined == null` true, `typeof`; a value through `x!`; an export
+  taking and returning `number | undefined` from Deno, Bun and Node; the engine cross-check.
+
 ## What the build needs (a work list, not yet ordered)
 
 1. **`number` is f64 on every path** — the 27 invalid modules and 6 IR errors above are the list;
@@ -133,7 +234,11 @@ Deno 2.9.8, Bun 1.4.4, Node 24.21.0 (fnm), binaryang 2.2.0, wasmtk `main` after 
 
 ## Decisions for the owner
 
-- **N1.** Build the number model (this file's work list), in the order above?
+**Owner, 2026-11-20:** "I agree with the major version numbering. N1: yes, build. N3: research and
+test then suggest application. N4: the wasMath is deprecated when the number conversion is
+completed. N5: yes. N6: yes."
+
+- ~~**N1.**~~ **DECIDED 2026-11-20: build it**, in the order A–F above; it ships as 4.0.0.
 - ~~**N2.**~~ **DECIDED 2026-10-26 (owner): integers by INFERENCE ONLY.** Owner: "the only legal
   comment hint for javascript is the same for typescript 'number', so integer hints won't be
   legal" — TypeScript's type system (which JSDoc types use) has no integer type, so no legal hint
@@ -142,8 +247,15 @@ Deno 2.9.8, Bun 1.4.4, Node 24.21.0 (fnm), binaryang 2.2.0, wasmtk `main` after 
   the whole of the size / speed recovery: the benchmark set (item 8) comes first, and every
   inference rule ships with a test that drives the value out of range.
 - **N3.** `undefined` in a number slot: how it is represented (a NaN payload, a side flag as the
-  nullable fields have today, or refused for parameters).
-- **N4.** wasMath: deprecated in the next minor, removed in the major that ships the model?
+  nullable fields have today, or refused for parameters). **Owner, 2026-11-20: research and test,
+  then suggest** — the research is § "N3: `undefined` in a number" below.
+- ~~**N4.**~~ **DECIDED 2026-11-20: wasMath is marked deprecated when the number conversion is
+  completed** (in 4.0.0, the release that ships the model; not before). Its removal is a later
+  major. So item 3's "a release that marks it `@deprecated` first" is 4.0.0 itself.
+- ~~**N5.**~~ **DECIDED 2026-11-20: the aliases (`type i32 = number`, …) are read as `number`**:
+  programs keep compiling, with JavaScript's results.
+- ~~**N6.**~~ **DECIDED 2026-11-20: a library's exported `number` is always `f64`** (`bigint`
+  stays `s64`); the loaders get a letter with the 4.0.0 fixtures.
 - ~~**M2 / M4 (reopened)**~~ **DECIDED 2026-10-26 (owner: "i agree")** — option (c), with Bun
   KEPT as the reference: see § "Parity on the wasm side" below.
 
