@@ -1,6 +1,6 @@
 # STATE: wasmtk
 
-Updated: 2026-12-10, review round 7 finished (uncommitted)
+Updated: 2026-12-10, review round 7 finished and committed (`bc1e0c9e`)
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -10,7 +10,7 @@ Updated: 2026-12-10, review round 7 finished (uncommitted)
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5 (Node through fnm)
 
 ## Now
-- Review round 7: DONE in the working tree. Re-reviews 3–10; RB4–RB8 and F1 fixed and closed;
+- Review round 7: DONE (`bc1e0c9e`). Re-reviews 3–10; RB4–RB8 and F1 fixed and closed;
   RB7b by the owner's option A (README makes no exactness claim for float `%`, sw145 stays in step E)
 - Deno 2.9.9 (V8 15.8) renamed `--experimental-wasm-<name>` to `--wasm-<name>`: RB8 / F1 fixed
   `src/engine.ts` (V8's own wording only) and the wast gate's flags; 4 custom-descriptors files
@@ -22,12 +22,11 @@ Updated: 2026-12-10, review round 7 finished (uncommitted)
 - Run for: the next release ("review", five classes)
 - Position: every re-review empty; full gate GREEN on win-x64 2026-12-10 (Deno 2.9.9): wasi 514/514,
   golden 573 / 0 diverged, wast 64,506 / 0 / 22 ALL CLEAN, cross-check 1389, every suite at its count
-- `Review complete:` is set to the commit that records this tree (it is still `none` until then)
+- `Review complete: bc1e0c9e` (the reviewed tree, committed 2026-12-10; Bun pins 1.4.5 in it)
 - Platforms passed: win-x64
 
 ## Next
-1. Commit this tree; set `Review complete: <that commit>`; the Bun pins in `publish.yml`
-   1.4.4 → 1.4.5 (rule 4)
+1. Nothing pushed: the owner's "push" / "merge to main" when wanted
 2. Baseline the typed layout (owner, 2026-12-10): `corpus_matrix.ts` + `pncheck.ts` and
    `bun scripts/migr/bench.ts` on a quiet machine
 3. sw218 (a variable shared with a local closure is two copies; silent; in 3.0.0 too), then step B
