@@ -6,6 +6,10 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
+> **2026-12-10: RB4 (re-review 3), targeted run on `review/2026-12-10`.** wasi **513/513** (45 gained
+> 3 lines, no new file) · golden **572**, 1 diverged = 45 only (its new lines), re-recorded, then 0
+> diverged. The full gate is not yet re-run (it runs once after the empty re-review).
+
 > **2026-11-27: binaryang 4.1.1 → 4.2.0 pinned, full gate GREEN, as predicted.** Predicted: RH2's
 > chains compile (they do: N = 1000 / 8000 / 20000 in 1 / 5 / 14 s, = Deno's), only merged `-Oz`
 > library functions move in the golden. Measured: golden **572**, 35 entries moved, ONE function

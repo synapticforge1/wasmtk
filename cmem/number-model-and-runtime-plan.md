@@ -116,13 +116,16 @@ wasmtk's mathlib).
 - **A. wasic validates its output** (item 2): independent, worth it today — 27 of the 51 are
   invalid modules a validator turns into named compile errors; review round 7's B3 / RB2 were the
   same class. Ships in 3.x.
+- **Before B resumes (owner, 2026-12-10):** a fresh baseline (`corpus_matrix.ts`, `pncheck.ts`) and
+  item 8's benchmark set, measured on the typed layout (moved up from D; design-decisions-9.md).
 - **B. `number` is f64 on every path** (item 1): the 27 invalid modules, the 3 IR errors, the 3
   silent-wrong, the 2 runtime failures — 35 programs, each a corpus test already.
 - **C. Retire the hint-only rules** (item 3) and read the aliases as `number` (N5): the 19 refusals
   minus the 2-D printing gap (a feature, kept).
 - **D. Benchmarks** (item 8), then **integer inference** (item 4), each rule with an out-of-range
   test; size and time measured against C.
-- **E. `undefined` (item 5), exact float `%` (item 6).**
+- **E. `undefined` (item 5), exact float `%` (item 6), and a checked `bigint`** (BG1, owner
+  2026-12-10: a RangeError on i64 overflow, never a silent wrap; next-work.md).
 - **F. The corpus and the harnesses move once** (item 9, with the Bun transition's P6); README,
   the WIT / bindgen docs, the loaders' letter; 4.0.0.
 

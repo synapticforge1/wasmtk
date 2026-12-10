@@ -287,6 +287,9 @@ function summary(a: string, b?: string): void {
   for (const f of broke.slice(0, 80)) console.log("  - " + f);
 }
 
-if (arg("summary")) {
-  summary(resolve(arg("summary")!), process.argv[process.argv.indexOf("--summary") + 2]);
-} else await measure();
+// only when run, not when imported (bench.ts imports toPlainNumbers, 2026-12-10)
+if (import.meta.main) {
+  if (arg("summary")) {
+    summary(resolve(arg("summary")!), process.argv[process.argv.indexOf("--summary") + 2]);
+  } else await measure();
+}

@@ -49,6 +49,17 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
   in f64 arithmetic (`(__heapPtr() - h0) / N`: `f64.sub` got an i32, a stray value at function
   end). Same class as the call-result conversion above; the intrinsics' result type is not known.
   Also sw217 (compiler-bugs.md): a one-line top-level `{ … }` block is silently dropped.
+  Also (re-review 5, loud): printing a `Float32Array` element (`console.log(fa[1])`) builds an
+  invalid module (`f64.eq` given an f32); assigned to an f32 local first, it works.
+- **BG1 — a checked `bigint` (owner, 2026-12-10: throw a RangeError on overflow;
+  design-decisions-9.md).** Found building the benchmarks: an LCG `x * 6364136223846793005n`
+  printed `-142784n`, Deno `498750800n`. Work, in 4.0.0 (a Breaking Changes row): checked i64
+  helpers for `+ - *`, unary `-`, `**` (`$__i64_pow` wraps today), `<<`, and `/` / `%` of
+  `-2⁶³ / -1n` (a raw trap today), each throwing a RangeError like the i32 `$__i32_fit_*`
+  helpers; both code paths (wasic, console_log's printer); the compound forms (`+=` …); a corpus
+  program driving each operation one past each limit, against Deno. Then `BigInt.asIntN(64, x)`
+  as the explicit wrap, and a README row. Benchmarks: `b7_bigint` measures the checks' cost.
+  Order: after the baseline (so the "before" is today's code), inside the number model.
 
 ## 2026-11-20 — review round 7, the first under the final standard (owner: "review", then "push")
 

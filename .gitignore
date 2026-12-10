@@ -66,6 +66,12 @@ tests/go_fixtures/**/.tinygo-cache/
 # committed; the harness that makes it is.
 tests/.golden/
 
+# The number model's benchmarks (scripts/migr/bench.ts compiles them in a temp folder; a hand
+# compile in place writes these)
+tests/bench/*.wasm
+tests/bench/*.wat
+tests/bench/*.wit
+
 # H12 Phase 0 audit repros compile in place (scripts/phase0/verify_repros.ts); only the .ts are sources.
 scripts/phase0/**/*.wasm
 scripts/phase0/**/*.wat
