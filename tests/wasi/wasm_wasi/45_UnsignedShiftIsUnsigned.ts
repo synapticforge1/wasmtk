@@ -46,3 +46,13 @@ let h5: i32 = 5;
 console.log(h5 % ((m7 >>> 0) % 4294967291), h5 % ((m7 >>> 0) % 4294967290));
 h5 %= (m7 >>> 0) % 4294967291;
 console.log(h5, (m7 >>> 0) % 4294967291);
+// Re-review 4 (RB5): into an f32 the `>>>` value converted SIGNED (-7), and `(n >>> 0) % 10` ran
+// as f32 arithmetic on it. -256 >>> 0 = 0xFFFFFF00, exact in an f32 (24 significant bits).
+type f32 = number;
+const n256: i32 = -256;
+const fa: f32 = n256 >>> 0;
+const fb: f32 = (m7 >>> 0) % 10;
+const fc: f32 = (n256 >>> 0) % 4294967291;
+let fd: f32 = 0;
+fd = n256 >>> 0;
+console.log(fa, fb, fc, fd);

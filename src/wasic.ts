@@ -335,6 +335,13 @@ function watBaseType(t: WatType): "i32" | "i64" | "f32" | "f64" {
   return t as "i32" | "i64" | "f32" | "f64";
 }
 
+/** An i32 value converted to a float: a `>>>` result (`i32.shr_u`) is JavaScript's UNSIGNED
+ *  32-bit value, so it converts unsigned; any other i32 is signed (review RB5: `const d: f32 =
+ *  m7 >>> 0` stored -7, the f64 paths already did this). */
+function i32ToFloat(w: string, t: "f32" | "f64"): string {
+  return `(${t}.convert_i32_${/^\(i32\.shr_u /.test(w.trimStart()) ? "u" : "s"} ${w})`;
+}
+
 /** The `Math.*` functions whose emitters branch on the requested `defaultType` and can
  *  yield i32. Every other Math handler emits a native f64 op unconditionally — see
  *  `compoundExprIsAlwaysF64`, which uses this set to type `Math.fn(...) as T` casts. */
@@ -11753,6 +11760,7 @@ ${prefixed}
       return `(f64.convert_i32_s ${wat})`;
     }
     if (!have || have === want || (have !== "f32" && want !== "f32")) return wat;
+    if (have === "i32" && want === "f32") return i32ToFloat(wat, "f32");
     const CONV: Record<string, string> = {
       "f32>f64": "f64.promote_f32",
       "f32>i32": "i32.trunc_f32_s",
@@ -14716,7 +14724,10 @@ ${prefixed}
         const lhsType: WatType = alwaysI32 || _boolEquality
           ? "i32"
           // a class instance's method call is its result, not its receiver's pointer (step B)
-          : (_lhsIsStrSlice ? "string" : (_lhsCastType ?? _lhsParenType ?? _dotFieldType ??
+          : (_lhsIsStrSlice ? "string" : (_lhsCastType ?? _lhsParenType ??
+            // an unsigned value (`(n >>> 0)`, a `%` of one) is an i32, never the context's type:
+            // in an f32 slot `(n >>> 0) % 10` ran as f32 arithmetic on a signed value (RB5)
+            (this.isUnsignedValue(lhs) ? "i32" : undefined) ?? _dotFieldType ??
             this.instanceMethodResult(lhs) ??
             (/^\w+$/.test(lhs) && locals.has(lhs)
               ? locals.get(lhs)!
@@ -14948,11 +14959,8 @@ ${prefixed}
         if (baseType === "i32") {
           const ctxBase = watBaseType(defaultType as WatType);
           // >>> produces an unsigned i32 — use unsigned-to-f64 conversion for correct [0,1) range.
-          if (ctxBase === "f64") {
-            return op === ">>>"
-              ? `(f64.convert_i32_u ${innerWat})`
-              : `(f64.convert_i32_s ${innerWat})`;
-          }
+          // (f32 too: it converted signed, so `const d: f32 = n >>> 0` stored -7, review RB5)
+          if (ctxBase === "f64" || ctxBase === "f32") return i32ToFloat(innerWat, ctxBase);
           if (ctxBase === "i64") return `(i64.extend_i32_s ${innerWat})`;
         }
         // Fix 3: if f64 arithmetic was selected (lhsType=f64) but caller needs i32, truncate.
@@ -15490,12 +15498,10 @@ ${prefixed}
     const t = watBaseType(to === "never" ? "i32" : to);
     if (t === from) return w;
     if (from === "i32") {
-      return t === "f64"
-        ? `(f64.convert_i32_s ${w})`
+      return t === "f64" || t === "f32"
+        ? i32ToFloat(w, t)
         : t === "i64"
         ? `(i64.extend_i32_s ${w})`
-        : t === "f32"
-        ? `(f32.convert_i32_s ${w})`
         : w;
     }
     if (from === "f64") {
@@ -15692,11 +15698,11 @@ ${prefixed}
     if (tgtBase === "i32" && srcBase === "f64") return `(i32.trunc_f64_s ${innerWat})`;
     if (tgtBase === "i32" && srcBase === "f32") return `(i32.trunc_f32_s ${innerWat})`;
     if (tgtBase === "i32" && srcBase === "i64") return `(i32.wrap_i64 ${innerWat})`;
-    if (tgtBase === "f64" && srcBase === "i32") return `(f64.convert_i32_s ${innerWat})`;
+    if (tgtBase === "f64" && srcBase === "i32") return i32ToFloat(innerWat, "f64");
     if (tgtBase === "f64" && srcBase === "f32") return `(f64.promote_f32 ${innerWat})`;
     if (tgtBase === "f64" && srcBase === "i64") return `(f64.convert_i64_s ${innerWat})`;
     if (tgtBase === "f32" && srcBase === "f64") return `(f32.demote_f64 ${innerWat})`;
-    if (tgtBase === "f32" && srcBase === "i32") return `(f32.convert_i32_s ${innerWat})`;
+    if (tgtBase === "f32" && srcBase === "i32") return i32ToFloat(innerWat, "f32");
     if (tgtBase === "i64" && srcBase === "i32") return `(i64.extend_i32_s ${innerWat})`;
     if (tgtBase === "i64" && srcBase === "f64") return `(i64.trunc_f64_s ${innerWat})`;
     // Fallback — emit inner directly with target type
