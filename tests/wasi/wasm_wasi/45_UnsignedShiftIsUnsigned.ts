@@ -40,3 +40,9 @@ j %= x >>> 0;
 console.log(j);
 const m7: i32 = -7;
 console.log((m7 >>> 0) % (x >>> 0), ((m7 >>> 0) % (x >>> 0)) > 5, ((m7 >>> 0) % 7) % 4);
+// Re-review 3 (RB4): a literal ≥ 2³¹ beside a `>>>` in `%` wrapped through an i32 (-5 for
+// 4294967291), so a nested unsigned `%` and its `%=` printed 1, not 5.
+let h5: i32 = 5;
+console.log(h5 % ((m7 >>> 0) % 4294967291), h5 % ((m7 >>> 0) % 4294967290));
+h5 %= (m7 >>> 0) % 4294967291;
+console.log(h5, (m7 >>> 0) % 4294967291);

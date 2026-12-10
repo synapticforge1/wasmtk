@@ -44,6 +44,11 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
   index into `i32.load`), 6a_NumericArrays, 29_StringArgumentsAndFieldMethods, the five
   "undefined local" IR errors (11, 56, 63, 9_Local…, 9c), silent 6d_Array2DAliases,
   7j_ConsoleObjectWriter, 28_TemplateHoles, 48_ObjectDestructDefault ×2.
+- **Found 2026-12-10 (H48 measuring; step A's validation caught both, exit 1, no silent output):**
+  the i32 intrinsic `__heapPtr()` stored into a `number` local (`local.set` f64 got i32), and used
+  in f64 arithmetic (`(__heapPtr() - h0) / N`: `f64.sub` got an i32, a stray value at function
+  end). Same class as the call-result conversion above; the intrinsics' result type is not known.
+  Also sw217 (compiler-bugs.md): a one-line top-level `{ … }` block is silently dropped.
 
 ## 2026-11-20 — review round 7, the first under the final standard (owner: "review", then "push")
 

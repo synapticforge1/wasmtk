@@ -14913,8 +14913,12 @@ ${prefixed}
         // `%` with a `>>>` side: the remainder of the unsigned value, in i64 where both fit
         // (`(x >>> 0) % 10` of x = -1 was -1, JavaScript's is 5; review RB3)
         if (baseType === "i32" && op === "%" && (lShr || rShr)) {
+          // an integer literal is its exact i64: through an i32 a literal ≥ 2³¹ wrapped, so
+          // `(n >>> 0) % 4294967291` divided by -5 (re-review 3, RB4)
           const ext = (s: string, u: boolean) =>
-            `(i64.extend_i32_${u ? "u" : "s"} ${this.emitToInt32(s, locals)})`;
+            /^-?\d+$/.test(s.trim()) && Number.isSafeInteger(Number(s.trim()))
+              ? `(i64.const ${BigInt(s.trim())})`
+              : `(i64.extend_i32_${u ? "u" : "s"} ${this.emitToInt32(s, locals)})`;
           const r = `(i64.rem_s ${ext(lhs, lShr)} ${ext(rhs, rShr)})`;
           const ctx = watBaseType(defaultType as WatType);
           if (ctx === "f64") return `(f64.convert_i64_s ${r})`;

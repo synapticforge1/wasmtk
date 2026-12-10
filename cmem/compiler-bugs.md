@@ -16,6 +16,14 @@
 > Closed sections (68) moved verbatim to [archive/compiler-bugs-to-2026-11-20.md](archive/compiler-bugs-to-2026-11-20.md) on 2026-11-20 (H38).
 
 
+## OPEN sw217 (found 2026-12-10, measuring for letter H48): a one-line top-level block is dropped
+
+`{ const e: i32 = a + 2; console.log("one-line " + e); }` at module level compiles (exit 0) to
+nothing: Deno prints `one-line 5`, the module prints only the statements around it. The same block
+written over several lines is refused (`Unsupported statement: {`), as it should be. A fall-through
+(the worst class). Not yet located; fix with the number model's step-B batch, with a corpus test
+of both forms (and the same block inside a function).
+
 ## CLOSED 2026-11-27: RH2 (review round 7), fixed in binaryang 4.2.0 (letter C48)
 
 A chain of dependent statements in one function (`x = x * 3 + a - 2;` ×N) is sunk by binaryang's
