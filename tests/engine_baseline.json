@@ -1484,6 +1484,11 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "4n_F32RemainderExact": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "4n_ModuleFloatUnaryOperators": {
     "wasmtime": "match",
     "wasmer": "match",

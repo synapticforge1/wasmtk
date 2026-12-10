@@ -30,8 +30,9 @@ Machine names and paths are in the gitignored `cmem/local/`, never here.
 
 (Table as a list — engine · runtime · status · measured:)
 
-- V8 — runtime: Deno 2.9.8 — status: `tested` — measured: 2026-11-20, win-x64: the full gate (wasi
-  509/509, golden 568, wast 64,506 / 0 / 16, cross-check 1374) and `--self-check`
+- V8 — runtime: Deno 2.9.9 (V8 15.8) — status: `tested` — measured: 2026-12-10, win-x64: the full gate (wasi
+  514/514, golden 573, wast 64,506 / 0 / 22, cross-check 1389) and `--self-check`. V8 15.8 renamed
+  `--experimental-wasm-<name>` to `--wasm-<name>` (RB8)
 - JavaScriptCore — runtime: Bun 1.4.4 — status: `pending` — measured: the product resolves its
   dependencies through deno.json's import map, which Bun does not read (deno-exit-plan.md P2);
   `src/host.ts` has the Bun branches. The repo's scripts already run on Bun
@@ -41,7 +42,7 @@ Machine names and paths are in the gitignored `cmem/local/`, never here.
 
 | platform | status | tested on |
 | --- | --- | --- |
-| `win-x64` | `tested` | Windows 11 Pro (dev machine), Deno 2.9.8: full gate + `--self-check`, every step ok, 2026-11-20 |
+| `win-x64` | `tested` | Windows 11 Pro (dev machine), Deno 2.9.9: full gate + `--self-check`, every step ok, 2026-12-10 |
 | `win-arm64` | `runtime` | no platform-specific code outside `host`, and `host` passed on Windows (win-x64) |
 | `linux-x64` | `pending` | `--self-check` not yet run on Linux (WSL Ubuntu is at hand) |
 | `linux-arm64` | `pending` | `host` not yet run on Linux |

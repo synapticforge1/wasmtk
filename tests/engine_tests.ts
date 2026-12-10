@@ -87,8 +87,43 @@ ok(
 const ex = explainEngineRejection(refusal(EXACT));
 ok(
   "a flag-gated proposal → names the flag",
-  ex !== null && ex.statement.includes("--experimental-wasm-custom-descriptors"),
+  ex !== null && /--(experimental-)?wasm-custom-descriptors/.test(ex.statement),
   JSON.stringify(ex),
+);
+// Both spellings V8 has used, by message (V8 15.0 / V8 15.8), whichever engine runs the test.
+const oldSpelling = explainEngineRejection(
+  new Error("WebAssembly.Module(): invalid heap type 'exact', requires --experimental-wasm-custom-descriptors"),
+);
+ok(
+  "V8 15.0's `requires --experimental-wasm-<name>` → names that flag",
+  oldSpelling?.feature === "custom descriptors" &&
+    oldSpelling.statement.includes("`--experimental-wasm-custom-descriptors`"),
+  JSON.stringify(oldSpelling),
+);
+const newSpelling = explainEngineRejection(
+  new Error("WebAssembly.Module(): Compiling function #0 failed: Invalid opcode 0xfc13 (enable with --wasm-wide_arithmetic) @+37"),
+);
+ok(
+  "V8 15.8's `enable with --wasm-<name>` (with `_`) → names that flag",
+  newSpelling?.feature === "wide arithmetic" && newSpelling.statement.includes("`--wasm-wide_arithmetic`"),
+  JSON.stringify(newSpelling),
+);
+const needWording = explainEngineRejection(
+  new Error("WebAssembly.instantiate(): descriptor types need --wasm-custom-descriptors @+13"),
+);
+ok(
+  "V8 15.8's `descriptor types need --wasm-<name>` → names that flag",
+  needWording?.feature === "custom descriptors" &&
+    needWording.statement.includes("`--wasm-custom-descriptors`"),
+  JSON.stringify(needWording),
+);
+// A flag-like NAME from the module, quoted in an ordinary error, is not an engine limit.
+const dupExport = `(module (func (export "--wasm-foo")) (func (export "--wasm-foo")) ` +
+  `(func (export "--experimental-wasm-bar")) (func (export "--experimental-wasm-bar")))`;
+ok(
+  "an export named like a flag (Duplicate export name '--wasm-foo') is NOT explained as the engine",
+  refusal(dupExport) !== null && explainEngineRejection(refusal(dupExport)) === null,
+  JSON.stringify(explainEngineRejection(refusal(dupExport))),
 );
 ok(
   "an ordinary invalid module is NOT explained as the engine",

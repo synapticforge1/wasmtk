@@ -51,6 +51,9 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
   Also sw217 (compiler-bugs.md): a one-line top-level `{ … }` block is silently dropped.
   Also (re-review 5, loud): printing a `Float32Array` element (`console.log(fa[1])`) builds an
   invalid module (`f64.eq` given an f32); assigned to an f32 local first, it works.
+  Also (re-review 7, loud, in v3-era code too): a boxed f32 cell shared by two factory closures
+  is refused (`float-to-int` on `let s: f32 = 1.5`); a factory arrow annotated `: f32` builds an
+  invalid module (`f64.promote_f32` of an `i32.trunc_f32_s` around the `call_indirect`).
 - **BG1 — a checked `bigint` (owner, 2026-12-10: throw a RangeError on overflow;
   design-decisions-9.md).** Found building the benchmarks: an LCG `x * 6364136223846793005n`
   printed `-142784n`, Deno `498750800n`. Work, in 4.0.0 (a Breaking Changes row): checked i64

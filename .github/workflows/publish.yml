@@ -94,7 +94,7 @@ jobs:
       - name: Install Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.4.5"
           token: "" # never the job's GITHUB_TOKEN (the action's default)
 
       # 🔒 CI only publishes (owner, 2026-11-17; letter H37 (e)): the type check, the release
@@ -136,7 +136,7 @@ jobs:
       - name: Install Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.4.5"
           token: "" # never the job's GITHUB_TOKEN (the action's default)
 
       - name: Create the annotated tag on this commit (REST API), read back
@@ -169,7 +169,7 @@ jobs:
       - name: Install Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.4.5"
           token: "" # never the job's GITHUB_TOKEN (the action's default)
 
       # The tag peels to this commit → an existing page = done → the page ON the tag → read back.
@@ -270,7 +270,7 @@ jobs:
       - name: Install Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.4.5"
           token: "" # never the job's GITHUB_TOKEN (the action's default)
 
       # THE evidence, FATAL (U8): JSR's `rekorLogId` (the poll, its cache-bust and their history:

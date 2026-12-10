@@ -43,7 +43,8 @@ export function engineName(): string {
  *  - `(initial|maximum) memory size (N pages) is larger than implementation limit (M pages)`: a
  *    size the spec allows (memory64 reaches 2^48 pages) above V8's own cap. NOT when M is 65536,
  *    a 32-bit memory's spec maximum: then the module is invalid and V8 is right to say so.
- *  - `… --experimental-wasm-<name>`: a proposal V8 implements only behind that flag.
+ *  - `… requires --experimental-wasm-<name>` (V8 15.0), or `… enable with --wasm-<name>` /
+ *    `… need --wasm-<name>` (V8 15.8): a proposal V8 implements only behind that flag.
  */
 export function explainEngineRejection(e: unknown): EngineLimit | null {
   const msg = e instanceof Error ? e.message : String(e);
@@ -77,13 +78,19 @@ export function explainEngineRejection(e: unknown): EngineLimit | null {
     };
   }
 
-  const flag = /--experimental-wasm-([a-z0-9-]+)/.exec(msg);
+  // V8 up to 15.0 says `requires --experimental-wasm-<name>`; V8 15.8 (Deno 2.9.9) says
+  // `enable with --wasm-<name>` and may spell the name with `_` (`--wasm-wide_arithmetic`).
+  // Only V8's own wording counts: a name from the module (an export called `--wasm-foo`, quoted
+  // in a "Duplicate export name" error) must not read as an engine limit.
+  // V8 15.8 words it three ways: `enable with --wasm-x`, `descriptor types need --wasm-x`, and
+  // V8 15.0's `requires --experimental-wasm-x`.
+  const flag = /(?:requires?|needs?|enable with) (--(?:experimental-)?wasm-([a-z0-9_-]+))/i.exec(msg);
   if (flag) {
-    const name = flag[1].replace(/-/g, " ");
+    const name = flag[2].replace(/[-_]/g, " ");
     return {
       feature: name,
       statement: `${engine} implements ${name} only behind the experimental flag ` +
-        `\`--experimental-wasm-${flag[1]}\`, which wasmtk does not turn on; this engine refuses ` +
+        `\`${flag[1]}\`, which wasmtk does not turn on; this engine refuses ` +
         `the module as it stands.`,
     };
   }

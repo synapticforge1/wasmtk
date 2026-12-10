@@ -24,6 +24,19 @@ written over several lines is refused (`Unsupported statement: {`), as it should
 (the worst class). Not yet located; fix with the number model's step-B batch, with a corpus test
 of both forms (and the same block inside a function).
 
+## OPEN sw218 (found 2026-12-10 by re-review 6, an aside): a variable shared with a local closure is two copies
+
+A closure held in a LOCAL (`const read = (): f64 => b;`, `const inc = (): void => { m += 1; };`) and
+called in the same function that also reads or writes the variable: (a) the outer function's
+`b += 1` after the capture is not seen by `read()` (10, Deno 11); (b) `inc()`'s `m += 1` is not
+seen by the outer `return m` (10, Deno 11). i32 and f64 alike; v3.0.0 gives the same (not a
+regression). The 5h corpus passes because its closures are returned in an object (a factory),
+where only the closure touches the cell. Silent: exit 0. In one file with other closures the same
+`m += 1` was instead refused (`Unsupported statement`), so the capture analysis differs by
+context. Fix: the outer function must read and write the same heap cell once a local closure
+captures a variable it mutates (or that the closure mutates); a corpus program with both shapes,
+both types. Before step B (it is the capture code step B touched).
+
 ## CLOSED 2026-11-27: RH2 (review round 7), fixed in binaryang 4.2.0 (letter C48)
 
 A chain of dependent statements in one function (`x = x * 3 + a - 2;` ×N) is sunk by binaryang's

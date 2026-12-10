@@ -338,6 +338,17 @@ function watBaseType(t: WatType): "i32" | "i64" | "f32" | "f64" {
 /** An i32 value converted to a float: a `>>>` result (`i32.shr_u`) is JavaScript's UNSIGNED
  *  32-bit value, so it converts unsigned; any other i32 is signed (review RB5: `const d: f32 =
  *  m7 >>> 0` stored -7, the f64 paths already did this). */
+function floatRemWat(t: string, a: string, b: string): string {
+  if (t === "f32") {
+    // an f32 `%` runs in f64 and rounds once: in f32 the quotient lost the low bits (RB7);
+    // `a` / `b` are f32 values here (a `%=` target, a boxed or captured load)
+    return `(f32.demote_f64 ${floatRemWat("f64", `(f64.promote_f32 ${a})`, `(f64.promote_f32 ${b})`)})`;
+  }
+  // wasm has no float remainder: `a - trunc(a / b) * b` (inexact once the quotient passes 2^53,
+  // and for `% ±Infinity` / a `-0` result: sw145, the number model's exact `%`, step E)
+  return `(${t}.sub ${a} (${t}.mul (${t}.trunc (${t}.div ${a} ${b})) ${b}))`;
+}
+
 function i32ToFloat(w: string, t: "f32" | "f64"): string {
   return `(${t}.convert_i32_${/^\(i32\.shr_u /.test(w.trimStart()) ? "u" : "s"} ${w})`;
 }
@@ -14862,11 +14873,14 @@ ${prefixed}
         if (op === "/" && baseType === "i32") this.diagnostics.push(intDivisionDiagnostic(expr));
         // f64.rem does not exist in WebAssembly; use x - trunc(x/y)*y formula instead.
         if (op === "%" && isFloat) {
-          const lWat = this.emitExpr(lhs, locals, numType);
-          const rWat = this.emitExpr(rhs, locals, numType);
-          const innerWat =
-            `(${baseType}.sub ${lWat} (${baseType}.mul (${baseType}.trunc (${baseType}.div ${lWat} ${rWat})) ${rWat}))`;
-          return innerWat;
+          // An f32 `%` runs in f64 and rounds once: in f32 the quotient lost the low bits, so
+          // `8589934080 % 1000` (exact in an f32) gave 0, JavaScript's is 80 (review RB7).
+          if (baseType === "f32") {
+            const l = this.emitExpr(lhs, locals, "f64");
+            const r = this.emitExpr(rhs, locals, "f64");
+            return `(f32.demote_f64 ${floatRemWat("f64", l, r)})`;
+          }
+          return floatRemWat(baseType, this.emitExpr(lhs, locals, numType), this.emitExpr(rhs, locals, numType));
         }
         const watOp = `${baseType}.${suffix}`;
         // The bitwise / shift operators apply ToInt32 to each operand (ld29, 2026-10-13): an f64
@@ -17211,7 +17225,7 @@ ${prefixed}
       const rhsWat = this.emitExpr(rhs, locals, opType);
       // f64.rem does not exist in WebAssembly; emit formula for %=
       const arithWat = (op === "%=" && isFloat)
-        ? `(${opType}.sub ${getWatVar} (${opType}.mul (${opType}.trunc (${opType}.div ${getWatVar} ${rhsWat})) ${rhsWat}))`
+        ? floatRemWat(opType, getWatVar, rhsWat)
         : `(${opType}.${suffix} ${getWatVar} ${rhsWat})`;
       if (isGlobal) {
         return `(global.set $${varName} ${arithWat})`;
@@ -17225,7 +17239,7 @@ ${prefixed}
         );
         const boxedRhs = this.emitExpr(rhs, locals, opType);
         const boxedArith = (op === "%=" && isFloat)
-          ? `(${opType}.sub ${boxedGet} (${opType}.mul (${opType}.trunc (${opType}.div ${boxedGet} ${boxedRhs})) ${boxedRhs}))`
+          ? floatRemWat(opType, boxedGet, boxedRhs)
           : `(${opType}.${suffix} ${boxedGet} ${boxedRhs})`;
         const opBase = watBaseType(opType as WatType);
         return this.boxStore(
@@ -17244,7 +17258,7 @@ ${prefixed}
           const cGet = `(${cLoadOp} offset=${ccl.offset} (local.get $__closure_ptr))`;
           const cRhs = this.emitExpr(rhs, locals, ccl.type);
           const cArith = (op === "%=" && (ccl.type === "f64" || ccl.type === "f32"))
-            ? `(${ccl.type}.sub ${cGet} (${ccl.type}.mul (${ccl.type}.trunc (${ccl.type}.div ${cGet} ${cRhs})) ${cRhs}))`
+            ? floatRemWat(ccl.type, cGet, cRhs)
             : `(${ccl.type}.${suffix} ${cGet} ${cRhs})`;
           return `(${cStoreOp} offset=${ccl.offset} (local.get $__closure_ptr) ${cArith})`;
         }
