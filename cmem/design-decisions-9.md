@@ -191,3 +191,16 @@ absorb benign remnants + speculative calls). For genuinely-broken merges, fail l
 throws on `call_indirect` inside a merged module (Phase 18 strips imported type sections, so the
 table/type ref would dangle), and `main.ts` surfaces thrown errors as a clean `❌ wasmtk:` line.
 
+## Decisions of 2026-12-10
+
+- **Order of work (owner, 2026-12-10):** "lets finish the work that is not currently waiting on other
+  projects first then we will start P1", and, asked whether that includes the number model: "Yes:
+  finish B–F first". So the whole number model (steps B–F, 4.0.0) lands BEFORE the Deno exit's P1;
+  P6 then moves the corpus and harnesses on its own, after the number build (it was planned to move
+  them together). deno-exit-plan.md carries the order.
+- **The vulnerability gate is OSV.dev** (`scripts/check-vulns.ts`, `deno task check-vulns`): the
+  lock's npm packages at their exact versions in one batch request (public names only); JSR has no
+  advisory database, so JSR packages are reported as not covered and do not fail. Exit 1 on an
+  advisory, 2 when the check could not run (offline, a bad answer): a gate that cannot read its
+  answer never passes. Positive control: `minimist@1.2.5` → GHSA-xvch-5gv4-984h, exit 1.
+

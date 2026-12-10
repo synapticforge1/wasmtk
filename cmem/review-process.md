@@ -94,7 +94,8 @@ call in `src/host.ts`, settings tagged with their platform ID there).
 - **Release tooling:** `scripts/check_release.ts`, `scripts/check_publish_workflow.ts`.
 - **Reference suites:** the full gate (workflow.md); `scripts/check_try_table_oz.ts`.
 - **Licences:** `deno task check-licences`.
-- **Missing (2026-11-20):** a vulnerability check of the dependencies.
+- **Vulnerabilities:** `deno task check-vulns` (`scripts/check-vulns.ts`, self-test `--self-test`;
+  added 2026-12-10): npm packages against OSV.dev; JSR packages reported as not covered.
 
 ## Classes this repo's audits keep finding (for the basic and hardening briefs' scope)
 

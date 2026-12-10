@@ -53,6 +53,12 @@ the baseline in the workspace file does not apply. "Tested on" names a role (the
 machine itself is in `cmem/local/`. Every platform-specific setting in code carries its IDs in a
 comment (`[win-x64, win-arm64]`, six in `src/host.ts`, 2026-11-20): search for the ID.
 
+**How a run on another machine is made** (letter H46, 2026-11-29): in a TEST CLONE on that
+machine's own disk, never on the drive: `bun ../workspace/tools/test-clone.ts <machine> prepare`
+(then `status`, `collect`, `remove`), from this repo's session; results are written into `cmem/`
+on the drive. No `cmem/local/test-inputs.txt`: no check reads a file git ignores (`tests/.golden/`
+is this machine's local snapshot, not a gate on a fresh clone; `upstream/` is optional).
+
 ## win-x64
 
 - **Writing to a device under explicit permissions.** The installed `wasmtk` runs with

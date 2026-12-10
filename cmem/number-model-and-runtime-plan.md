@@ -226,7 +226,8 @@ for numbers (breaks optional parameters, common TypeScript).
   and Deno legs compare too; (b) Bun stays the reference and `Math` lines compare within 1 ulp;
   (c) those lines leave the corpus (the `Math` exactness stays tested by `wasmath`-style batteries
   against a correctly rounded oracle, not against an engine).
-- **Order (proposed):** P0 ✅ → the owner's decisions below → **wasic validates its output** (work
+- **SUPERSEDED 2026-12-10 (owner): the number model B–F comes FIRST, then P1–P4, then P6 on its own**
+  (deno-exit-plan-2.md § "Ordering"). Was: **Order (proposed):** P0 ✅ → the owner's decisions below → **wasic validates its output** (work
   item 2; independent, valuable today) → **P1** (the manifest to `jsr.json`; small, independent)
   → **the number build** (items 1, 3–7, with item 8's benchmarks first) **together with P6** (the
   corpus and the harnesses move once) → P2 (product on `node:` builtins, the web) → P3, P4, P7, P8.
