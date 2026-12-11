@@ -4,8 +4,8 @@ Updated: 2026-12-11, step B done and committed
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Working branch: `feat/number-model-b-2026-12-11` (from `2508ad31`, step B, UNCOMMITTED); `review/2026-12-10` pushed
-- `wip/feat/number-model-2026-11-20` on GitHub: the number model's branch, = `main` in content
+- Working branch: `main` (`feat/number-model-b-2026-12-11` merged 2026-12-11: sw218, review round 7, step B); `review/2026-12-10` pushed
+- `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5 (Node through fnm)
 
