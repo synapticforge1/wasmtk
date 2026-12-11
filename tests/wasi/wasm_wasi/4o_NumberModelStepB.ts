@@ -128,6 +128,18 @@ holder.v = [2.5, 3.5];
 for (let i: number = 0; i < 10; i++) holder.v.push(i);
 console.log(holder);
 
+// a Float32Array element printed, in a template and in a concatenation (in range, -0, out of range)
+const fa: Float32Array = new Float32Array(3);
+fa[1] = 1.5;
+fa[2] = -0;
+console.log(fa[1], fa[2], fa[0], fa[7]);
+const faText: string = `${fa[1]}`;
+console.log(faText, "f=" + fa[1], `${fa[2]}|${fa[1] * 2}`);
+// -0 converted to a string is "0", printed alone `-0` (a runtime-length array's element)
+const dz: number[] = [];
+dz.push(-0);
+console.log(dz[0], dz[3], "c" + fa[2], "d" + dz[0], `${dz[0]}|${dz[3]}`);
+
 // a promise of an integer (`Promise.resolve(5)`) meets `number` callbacks and arrays
 function third(v: number): number {
   return v / 3;

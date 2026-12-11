@@ -9976,12 +9976,15 @@ ${arms.join("\n")}
         ].join("\n");
       }
       this.needsNumericHelpers = true;
-      const helperName = argType === "f64"
+      // an f32 is written as a double (String() of a Float32Array element reached the i32
+      // printer: an invalid module, step B)
+      const strT: WatType = argType === "f32" ? "f64" : argType;
+      const helperName = strT === "f64"
         ? "$__f64_to_str"
-        : argType === "i64"
+        : strT === "i64"
         ? "$__i64_to_str"
         : "$__i32_to_str";
-      const valWat = this.emitExpr(argExpr, locals, argType);
+      const valWat = this.emitExpr(argExpr, locals, strT);
       // String(12n) is "12": drop $__i64_to_str's console `n` (sw50).
       const lenCall = `(call ${helperName} ${valWat} (local.get $${varName}_ptr))`;
       return [
@@ -10773,6 +10776,13 @@ ${arms.join("\n")}
         if (a === "f64" || a === "f32" || b === "f64" || b === "f32") return "f64";
         if (a === b) return a;
       }
+    }
+    // An f32 array's element (a Float32Array is one), `fa[1]`: f32 (in a template or a
+    // concatenation it went to the i32 printer, an invalid module; step B)
+    {
+      const tm = e.match(/^(\w+)\[(.+)\]$/);
+      const av = tm && parenDepthNeverNegative(tm[2]!) ? this.arrayVars.get(tm[1]!) : undefined;
+      if (av && !av.is2D && av.elemType === "f32") return "f32";
     }
     // A class instance's METHOD call, `a.describe()`: the method's declared result, its own or an
     // inherited one (number model step B: a `number` method was typed i32, so `a.describe() === 11`
@@ -15594,7 +15604,11 @@ ${prefixed}
   /** sw51: console_log's null printer (setNullPrintResolver): a nullable local or flagged field
    *  of a number / boolean type prints `null` when null, else its value, through a string
    *  conditional. (A `-0` value prints `0` there, as `${x}` does.) */
-  private nullPrintRewrite(tok: string, locals: Map<string, WatType>): string | undefined {
+  private nullPrintRewrite(
+    tok: string,
+    locals: Map<string, WatType>,
+    strConv = false,
+  ): string | undefined {
     const e = tok.trim();
     // An out-of-range number / boolean array element prints `undefined` (sw95)
     const arrM = e.match(/^(\w+)(?:\[|\.at\s*\()/);
@@ -15614,9 +15628,10 @@ ${prefixed}
     locals.set("__str_op_len", "i32");
     if (isOob) {
       // In range it prints as console.log prints a number: a template is String(), which writes
-      // -0 as "0", so a float element keeps its "-0" here
-      const isFloatElem = (ai && /^f(64|32)$/.test(ai.elemType)) ||
-        (arrM && /^f(64|32)$/.test(String(this.typedArrayVars.get(arrM[1]!)?.elemType ?? "")));
+      // -0 as "0", so a float element keeps its "-0" here. Not in a template hole (`strConv`): that
+      // IS String(), "0" (step B: `${fa[2]}` printed "-0")
+      const isFloatElem = !strConv && ((ai && /^f(64|32)$/.test(ai.elemType)) ||
+        (arrM && /^f(64|32)$/.test(String(this.typedArrayVars.get(arrM[1]!)?.elemType ?? ""))));
       const shown = isFloatElem
         ? `((${e} === 0 && 1 / ${e} < 0) ? "-0" : \`\${${e}}\`)`
         : `\`\${${e}}\``;
@@ -19035,7 +19050,7 @@ ${prefixed}
       // build the if/else. The result type is the LHS's — nullableVarInnerType first (a tracked
       // `T | null` local), else ordinary inference.
       setLogicalResolver((tok, locs) => this.logicalForConsole(tok, locs as Map<string, WatType>));
-      setNullPrintResolver((tok, locs) => this.nullPrintRewrite(tok, locs as Map<string, WatType>));
+      setNullPrintResolver((tok, locs, sc) => this.nullPrintRewrite(tok, locs as Map<string, WatType>, sc));
       setU64Resolver((tok, locs) => this.isU64Expr(tok, locs as Map<string, WatType>));
       setObjectInspectResolver((tok, locs) =>
         this.inspectConsoleArg(tok, locs as Map<string, WatType>)
@@ -19572,7 +19587,7 @@ ${prefixed}
       // build the if/else. The result type is the LHS's — nullableVarInnerType first (a tracked
       // `T | null` local), else ordinary inference.
       setLogicalResolver((tok, locs) => this.logicalForConsole(tok, locs as Map<string, WatType>));
-      setNullPrintResolver((tok, locs) => this.nullPrintRewrite(tok, locs as Map<string, WatType>));
+      setNullPrintResolver((tok, locs, sc) => this.nullPrintRewrite(tok, locs as Map<string, WatType>, sc));
       setU64Resolver((tok, locs) => this.isU64Expr(tok, locs as Map<string, WatType>));
       setObjectInspectResolver((tok, locs) =>
         this.inspectConsoleArg(tok, locs as Map<string, WatType>)

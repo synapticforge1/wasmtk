@@ -64,15 +64,32 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
   (from 406 / 450).
   **Full gate GREEN 2026-12-11 (after every fix above; Deno 2.9.9):** wasi 518 / 518, golden 578 / 0
   after re-recording the intended 4 (29_Field…, 4o, 5e_OneLine…, the freelist pipeline), wast
-  64,506 / 0 / 22 ALL CLEAN, cross-check 1395 (+4o ×3), every other suite at its count. Still open
-  for B: the loud f32 asides below.
+  64,506 / 0 / 22 ALL CLEAN, cross-check 1395 (+4o ×3), every other suite at its count. Committed `52c2fd1d`.
+  **After `52c2fd1d`:** a `Float32Array` element prints, and converts in a template, `String()` and a
+  concatenation (console `exprToWat` promotes it; `inferExprType` types an f32 array element f32;
+  `String()` writes an f32 as a double); -0 in a template hole or a concatenation operand is "0"
+  (the out-of-range rewrite kept "-0" there: a `strConv` flag from console_log, `_inStrConv`;
+  wrong for any runtime-length float array). Cases in `4o`. **Full gate GREEN** (wasi 518 / 518,
+  golden 578 / 0 after re-recording `4o`, wast clean, cross-check 1395); **pncheck 425 / 452**.
+  **Step B's list is done:** of the 27 not matching, 11 are deliberate refusals (both modes), 11
+  step C's hint-only rules (float-index 5, float-to-int 6), 2 the 2-D printing gap (a feature),
+  2 N3 (`48_`, step E), `11c` the harness (an import path in the copy), and `9b_InlineStructArrays`:
+  an inline object type maps `number` to i32 (`inlineElementStruct`, "pointer/id semantics").
+  Mapping it to f64 fixes 9b but sends `18_Multi-Scope…`'s f64 field into an imported wasm
+  function's i32 parameter: an INVALID MODULE (the call path neither refuses, as the float-to-int
+  rule does for a local, nor converts). Moved to step C, with the conversion that retires that rule;
+  the external call's missing check is a latent bug to fix there (a test: an f64 into an imported
+  i32 parameter).
+  **Decided to leave for step C:** the f32 asides below exist only through the `f32` hint, which
+  N5 reads as `number` in step C; patching them in B would be undone there. NOT step B (closures,
+  both versions): a local closure capturing a string (lifted by the inline-arrow pass, Phase 5g,
+  not `injectClosureCaptures`); a module-level typed array read inside a function is refused
+  (`Unsupported expression: fa[1]`).
 - **Found 2026-12-10 (H48 measuring; step A's validation caught both, exit 1, no silent output):**
   the i32 intrinsic `__heapPtr()` stored into a `number` local (`local.set` f64 got i32), and used
   in f64 arithmetic (`(__heapPtr() - h0) / N`: `f64.sub` got an i32, a stray value at function
-  end). Same class as the call-result conversion above; the intrinsics' result type is not known.
-  Also sw217 (compiler-bugs.md): a one-line top-level `{ … }` block is silently dropped.
-  Also (re-review 5, loud): printing a `Float32Array` element (`console.log(fa[1])`) builds an
-  invalid module (`f64.eq` given an f32); assigned to an f32 local first, it works.
+  end). FIXED 2026-12-11 (`52c2fd1d`). sw217 (a one-line `{ … }` block dropped): FIXED, refused.
+  Re-review 5's `Float32Array` print: FIXED after `52c2fd1d` (above).
   Also (re-review 7, loud, in v3-era code too): a boxed f32 cell shared by two factory closures
   is refused (`float-to-int` on `let s: f32 = 1.5`); a factory arrow annotated `: f32` builds an
   invalid module (`f64.promote_f32` of an `i32.trunc_f32_s` around the `call_indirect`).

@@ -1,6 +1,6 @@
 # STATE: wasmtk
 
-Updated: 2026-12-11, step B in progress (uncommitted)
+Updated: 2026-12-11, step B done and committed
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -35,11 +35,15 @@ Updated: 2026-12-11, step B in progress (uncommitted)
   `safe.directory` for a scratch path: pass it as GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global
 - Step B: progress and what is left in next-work.md § "the number model" (resumed 2026-12-11);
   new test `4o_NumberModelStepB.ts`; sw219 found (open), sw217 + sw220 fixed; pncheck 425 / 451;
-  full gate GREEN 2026-12-11 (wasi 518 / 518, golden 578 / 0, wast clean, cross-check 1395)
+  full gate GREEN 2026-12-11 (wasi 518 / 518, golden 578 / 0, wast clean, cross-check 1395); committed `52c2fd1d`.
+  After it (committed as a second commit): Float32Array printing / string conversion, -0 in string conversion;
+  full gate GREEN again; pncheck 425 / 452. Step B's list is DONE; the f32 asides and `9b` move to
+  step C (next-work.md)
 
 ## Next
-1. Step B (`next-work.md` § "the number model", + sw217, the `__heapPtr` gaps, the loud f32
-   asides); sw218's fix gets its re-review with the next "review"
+1. Step C (retire the hint-only rules, N5), with the f32 asides,
+   `9b` and the external call's f64 argument (next-work.md); sw218 and step B get their re-review
+   with the next "review"
 2. H48: the ceiling run (allocate until the module traps), then the answer (memory-model-design.md)
 3. Steps C–F of the number model (E: exact float `%` = sw145/sw146; BG1); then P1 (deno-exit-plan.md)
 4. The H38 pass; H12 audit round 3 (43 open silent rows); `--self-check` on linux-x64 (WSL)
