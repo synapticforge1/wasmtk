@@ -17,8 +17,8 @@ standing rules hold throughout: nothing published, pushed or tagged without the 
 merge first, bump in its own commit; **never publish and never tag from a workstation**
 (`scripts/release.ts` has neither `deno publish` nor `git tag`); provenance read back, not
 assumed. **The version tag IS the release** (owner): CI makes it after its checks; no
-`release/<tag>` branch on GitHub. Owner commands "commit" / "push" / "release": INDEX.md § "Owner
-commands".
+`release/<tag>` branch on GitHub. Owner commands "commit" / "push" / "merge to main" / "release":
+working-rules.md § "Owner commands" (H44: "push" no longer merges).
 
 1. **U1 Owner: the go and the level** — "release", with patch / minor / major (asked for if not
    given; no tool defaults it). 🔒 **Not ready until "review" is complete** (owner, 2026-11-17,

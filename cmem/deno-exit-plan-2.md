@@ -45,6 +45,12 @@ steps 1–4 (Deno 2.9.8, Bun 1.4.4). Each names the phase it bites and the check
 
 ## Ordering against other work
 
+- **DECIDED 2026-12-10 (owner, design-decisions-9.md):** first the work not waiting on other
+  projects, INCLUDING the whole number model (steps B–F, 4.0.0); then P1 → P2 → P3 → P4; P6 moves
+  the corpus and harnesses after the number build (no longer together with it); then P7, P8.
+  Re-scoped the same day against the repo: shipped `Deno.*` is now 27 lines, all in `src/host.ts`
+  (H39); scripts 33 in 7 files; test harnesses 368 in 32 files, `Deno.test` 17; Bun 1.4.5.
+
 - The **3.0.0 release** is decided (MAJOR) and independent; releasing it BEFORE P1 keeps the
   release path as it is today. P1 then lands on a clean base.
 - **binaryang** is mid-migration; P2's dependency route depends on how binaryang ships (JSR's npm

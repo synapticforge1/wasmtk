@@ -14,7 +14,7 @@
  *
  * Supported backends (switch by editing `deno.json` only):
  *
- *   "binaryen-backend": "npm:binaryen@^116.0.0"                          // Emscripten WASM blob
+ *   "binaryen-backend": "npm:binaryen@^116.0.0"                          // upstream Binaryen (npm)
  *   "binaryen-backend": "jsr:@jrmarcum/binaryang@4.2.0/compat/binaryen"  // JSR-native TS port (current)
  *   "binaryen-backend": "jsr:@jrmarcum/binaryen-ts@1.5.0/compat"         // SUPERSEDED — see below
  *

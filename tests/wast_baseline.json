@@ -578,11 +578,13 @@
   },
   "proposals/custom-descriptors/br_on_cast_desc_eq.wast": {
     "pass": 117,
-    "skip": 0
+    "skip": 1,
+    "unbuilt": 1
   },
   "proposals/custom-descriptors/br_on_cast_desc_eq_fail.wast": {
     "pass": 117,
-    "skip": 0
+    "skip": 1,
+    "unbuilt": 1
   },
   "proposals/custom-descriptors/br_on_cast_fail.wast": {
     "pass": 33,
@@ -590,7 +592,8 @@
   },
   "proposals/custom-descriptors/descriptors.wast": {
     "pass": 50,
-    "skip": 0
+    "skip": 3,
+    "unbuilt": 3
   },
   "proposals/custom-descriptors/exact-casts.wast": {
     "pass": 108,
@@ -606,7 +609,8 @@
   },
   "proposals/custom-descriptors/ref_cast_desc_eq.wast": {
     "pass": 106,
-    "skip": 0
+    "skip": 1,
+    "unbuilt": 1
   },
   "proposals/custom-descriptors/ref_get_desc.wast": {
     "pass": 31,

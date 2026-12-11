@@ -36,14 +36,75 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
     `factory().method()` print path uses the call's own type
   - Checkpoints (the last after every fix above): typed wasi 513 / 513, golden 572 / 0 diverged,
     tool_rows 61.
-- **Next, found and located, not yet edited:** `||=` / `&&=` on an f64 test the raw value (need
-  `|x| > 0`; wasic, the `logicalAssignMatch` block beside `**=`); `.then(cb)` passes the promise's
-  value at the promise's type (`Promise.resolve(5)` i32 into a `number` callback: convert in
-  `resolveCb`'s `build`, named and closure forms). Then the rest of the list: `f64.convert_i32_s` of
-  an f64 (29_FieldArraysAndCallResults, 9_ChainedNewAndMultiStmt), 26_NestedForOfMatrix (an f64
-  index into `i32.load`), 6a_NumericArrays, 29_StringArgumentsAndFieldMethods, the five
-  "undefined local" IR errors (11, 56, 63, 9_Local…, 9c), silent 6d_Array2DAliases,
-  7j_ConsoleObjectWriter, 28_TemplateHoles, 48_ObjectDestructDefault ×2.
+- **Resumed 2026-12-11 on `feat/number-model-b-2026-12-11` (from `2508ad31`; UNCOMMITTED).**
+  pncheck at the start 406 / 450. Fixed (each vs Deno; cases in `4o_NumberModelStepB.ts`):
+  - `||=` / `&&=` on a double use JavaScript truthiness (`numTruthy`: NaN, ±0 false)
+  - promises: `.then(cb)` / `.catch(cb)` convert an i32 value for an f64 callback (`resolveCb`'s
+    `p0`); `Promise.all` / `allSettled` widen i32 elements when any is f64 (`promiseElemTypes`)
+    — the 8 async corpus programs
+  - `new C(…).m(…)` and `call().field` in arithmetic, templates and console arguments
+    (`instanceMethodResult`, `hasFloatMemberOperand` in `inferExprType` / both `dotCallLookup`s)
+  - `for…of` over a `number[][]`: a row is an i32 pointer (`registerForOfRow`, 3 sites)
+  - chained array-method results keep f64 (`watResultType`); console `intArgWat` widens an i32
+    argument to an f64 parameter (`sumArray(nums, nums.length)`)
+  - console: a module-level array read inside a function uses `global.get` (`arrBaseWat`, 3
+    sites; the five "undefined local" IR errors)
+  - an `i32`-hinted callback over an f64 array takes f64 (`28_TemplateHoles`'s trap)
+  - sw220 (compiler-bugs.md): f64 array literals laid out as i32 words (fields, assignments, 2-D
+    arguments) — `6d_Array2DAliases`, `7j_ConsoleObjectWriter`
+  - `48_ObjectDestructDefault` / `48_Phase48Combined` are `@allow-output-diff` (the zero
+    sentinel, N3): step E, not B.
+  Found, not step B: sw219 (a class field array prints its pointer, both versions); indexing a
+  call result in a console argument, `console.log(xs.map(f)[1])`, is refused (loud, both).
+  - sw217 FIXED (refused, `5e_OneLineBlockRefused.ts`); `__heapPtr()` in a `number` slot
+    converts unsigned (`18s_GcFreeList`'s pipeline checks it)
+  Checkpoint 2026-12-11 (before sw217 / `__heapPtr`): typed wasi 517 / 517, typed_decl 50,
+  tool_rows 61, golden 2 diverged = `29_FieldArraysAndCallResults` (sw220's intended change: an
+  `f64[]` field's `= []` now 8-byte slots) + the new `4o`, both re-recorded; **pncheck 425 / 451**
+  (from 406 / 450).
+  **Full gate GREEN 2026-12-11 (after every fix above; Deno 2.9.9):** wasi 518 / 518, golden 578 / 0
+  after re-recording the intended 4 (29_Field…, 4o, 5e_OneLine…, the freelist pipeline), wast
+  64,506 / 0 / 22 ALL CLEAN, cross-check 1395 (+4o ×3), every other suite at its count. Committed `52c2fd1d`.
+  **After `52c2fd1d`:** a `Float32Array` element prints, and converts in a template, `String()` and a
+  concatenation (console `exprToWat` promotes it; `inferExprType` types an f32 array element f32;
+  `String()` writes an f32 as a double); -0 in a template hole or a concatenation operand is "0"
+  (the out-of-range rewrite kept "-0" there: a `strConv` flag from console_log, `_inStrConv`;
+  wrong for any runtime-length float array). Cases in `4o`. **Full gate GREEN** (wasi 518 / 518,
+  golden 578 / 0 after re-recording `4o`, wast clean, cross-check 1395); **pncheck 425 / 452**.
+  **Step B's list is done:** of the 27 not matching, 11 are deliberate refusals (both modes), 11
+  step C's hint-only rules (float-index 5, float-to-int 6), 2 the 2-D printing gap (a feature),
+  2 N3 (`48_`, step E), `11c` the harness (an import path in the copy), and `9b_InlineStructArrays`:
+  an inline object type maps `number` to i32 (`inlineElementStruct`, "pointer/id semantics").
+  Mapping it to f64 fixes 9b but sends `18_Multi-Scope…`'s f64 field into an imported wasm
+  function's i32 parameter: an INVALID MODULE (the call path neither refuses, as the float-to-int
+  rule does for a local, nor converts). Moved to step C, with the conversion that retires that rule;
+  the external call's missing check is a latent bug to fix there (a test: an f64 into an imported
+  i32 parameter).
+  **Decided to leave for step C:** the f32 asides below exist only through the `f32` hint, which
+  N5 reads as `number` in step C; patching them in B would be undone there. NOT step B (closures,
+  both versions): a local closure capturing a string (lifted by the inline-arrow pass, Phase 5g,
+  not `injectClosureCaptures`); a module-level typed array read inside a function is refused
+  (`Unsupported expression: fa[1]`).
+- **Found 2026-12-10 (H48 measuring; step A's validation caught both, exit 1, no silent output):**
+  the i32 intrinsic `__heapPtr()` stored into a `number` local (`local.set` f64 got i32), and used
+  in f64 arithmetic (`(__heapPtr() - h0) / N`: `f64.sub` got an i32, a stray value at function
+  end). FIXED 2026-12-11 (`52c2fd1d`). sw217 (a one-line `{ … }` block dropped): FIXED, refused.
+  Re-review 5's `Float32Array` print: FIXED after `52c2fd1d` (above).
+  Also (re-review 7, loud, in v3-era code too): a boxed f32 cell shared by two factory closures
+  is refused (`float-to-int` on `let s: f32 = 1.5`); a factory arrow annotated `: f32` builds an
+  invalid module (`f64.promote_f32` of an `i32.trunc_f32_s` around the `call_indirect`).
+  From sw218's fix (2026-12-10, loud): an f32 / string capture written after a local closure is
+  REFUSED (sw218's diagnostic) until a cell can hold it (an f32 cell, a string pointer cell); and
+  a local closure capturing a string at all builds an invalid module (`undefined local $s_ptr`).
+- **BG1 — a checked `bigint` (owner, 2026-12-10: throw a RangeError on overflow;
+  design-decisions-9.md).** Found building the benchmarks: an LCG `x * 6364136223846793005n`
+  printed `-142784n`, Deno `498750800n`. Work, in 4.0.0 (a Breaking Changes row): checked i64
+  helpers for `+ - *`, unary `-`, `**` (`$__i64_pow` wraps today), `<<`, and `/` / `%` of
+  `-2⁶³ / -1n` (a raw trap today), each throwing a RangeError like the i32 `$__i32_fit_*`
+  helpers; both code paths (wasic, console_log's printer); the compound forms (`+=` …); a corpus
+  program driving each operation one past each limit, against Deno. Then `BigInt.asIntN(64, x)`
+  as the explicit wrap, and a README row. Benchmarks: `b7_bigint` measures the checks' cost.
+  Order: after the baseline (so the "before" is today's code), inside the number model.
 
 ## 2026-11-20 — review round 7, the first under the final standard (owner: "review", then "push")
 

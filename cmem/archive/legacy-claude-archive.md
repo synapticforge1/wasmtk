@@ -814,8 +814,7 @@ side. Mirroring upstream is the cheaper direction.
 **Why both compat modules:** brings the wasmtk compiler toolchain into the
 jrmarcum-owned JSR ecosystem (see cmem/vision.md § "Stage 0.5") while keeping
 upstream npm as an always-available fallback for the lifetime of the
-migration. Eliminates the Emscripten WASM blobs from the wasic compile path
-when the JSR backends are selected; the entire WAT→binary→optimization
+migration. When the JSR backends are selected, the entire WAT→binary→optimization
 pipeline then runs in native TypeScript on Deno/Bun/Node.
 
 **How to apply:** When writing new code in `src/utils.ts`, `src/wasic.ts`, or

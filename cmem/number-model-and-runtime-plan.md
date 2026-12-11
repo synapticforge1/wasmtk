@@ -116,13 +116,41 @@ wasmtk's mathlib).
 - **A. wasic validates its output** (item 2): independent, worth it today — 27 of the 51 are
   invalid modules a validator turns into named compile errors; review round 7's B3 / RB2 were the
   same class. Ships in 3.x.
+- **Before B resumes (owner, 2026-12-10):** a fresh baseline (`corpus_matrix.ts`, `pncheck.ts`) and
+  item 8's benchmark set, measured on the typed layout (moved up from D; design-decisions-9.md).
+  **Measured 2026-12-10 on `bc1e0c9e`** (a clean worktree; Deno 2.9.9, Bun 1.4.5; results in
+  `cmem/local/baseline-2026-12-10/`, gitignored): typed 514 programs, 465 measured, **454 compile,
+  442 match Deno** · plain numbers 448 measured, **410 compile, 397 match** · `pncheck` **404 / 448**
+  · module identical on Deno / Bun / Node 454 / 454 and 410 / 410 · size number / typed **1.167**.
+  Right only as plain numbers: 2 (the rule-4 overflow programs). Right only typed: **30** (was 51 on
+  2026-11-20): 4 hint-only refusals of float string index, 5 float-to-int, 2 2-D printing,
+  1 struct-literal layout, 5 IR "undefined local", 10 invalid modules, 3 output differs
+  (`28_TemplateHoles`, `6d_Array2DAliases`, `7j_ConsoleObjectWriter`). Step B's work list = these.
+  **Benchmarks, 2026-12-11 on `bc1e0c9e`** (`bun scripts/migr/bench.ts`, median of 5, alone after a
+  reboot; `bench.json` / `bench-summary.txt` there; start-up floor Deno 86 ms, Bun 44 ms). Every
+  compiled module prints Deno's checksum. ms on Deno (Bun), TS / typed wasm / plain-number wasm;
+  bytes typed / number:
+  - b1 int loop: 828 (807) / 2409 (1896) / 3526 (3483); 966 / 2683
+  - b2 recursion: 265 (183) / 514 (426) / 255 (186); 1115 / 2557
+  - b3 float kernel: 274 (259) / 469 (276) / 480 (271); 1308 / 2785
+  - b4 array sieve: 408 (352) / 2386 (1512) / refused; 1455 / —
+  - b5 matrix: 163 (129) / 939 (706) / refused; 3320 / —
+  - b6 string build: 75 (71) / 2047 (1244) / 4658 (4752); 2939 / 2793
+  - b7 bigint: 282 (1273) / 241 (222) / 241 (228); 584 / 584
+  Readings: wasm is SLOWER than the TS on every program but the bigint one (JS JITs the loops;
+  wasic's checked i32 arithmetic and the string builder cost most: b1 ×2.9, b6 ×27); typed
+  recursion is 2× plain (b2; not profiled, likely the checked i32 add per step); the plain modules are 2–2.8× larger.
+  b4 / b5 plain are the hint-only `float-to-int` refusal of a typed-array length (`new
+  Uint8Array(n + 1)`, `n: number`), retired by step C. The targets for step D's inference: b1, b2,
+  b4, b6.
 - **B. `number` is f64 on every path** (item 1): the 27 invalid modules, the 3 IR errors, the 3
   silent-wrong, the 2 runtime failures — 35 programs, each a corpus test already.
 - **C. Retire the hint-only rules** (item 3) and read the aliases as `number` (N5): the 19 refusals
   minus the 2-D printing gap (a feature, kept).
 - **D. Benchmarks** (item 8), then **integer inference** (item 4), each rule with an out-of-range
   test; size and time measured against C.
-- **E. `undefined` (item 5), exact float `%` (item 6).**
+- **E. `undefined` (item 5), exact float `%` (item 6), and a checked `bigint`** (BG1, owner
+  2026-12-10: a RangeError on i64 overflow, never a silent wrap; next-work.md).
 - **F. The corpus and the harnesses move once** (item 9, with the Bun transition's P6); README,
   the WIT / bindgen docs, the loaders' letter; 4.0.0.
 
@@ -226,7 +254,8 @@ for numbers (breaks optional parameters, common TypeScript).
   and Deno legs compare too; (b) Bun stays the reference and `Math` lines compare within 1 ulp;
   (c) those lines leave the corpus (the `Math` exactness stays tested by `wasmath`-style batteries
   against a correctly rounded oracle, not against an engine).
-- **Order (proposed):** P0 ✅ → the owner's decisions below → **wasic validates its output** (work
+- **SUPERSEDED 2026-12-10 (owner): the number model B–F comes FIRST, then P1–P4, then P6 on its own**
+  (deno-exit-plan-2.md § "Ordering"). Was: **Order (proposed):** P0 ✅ → the owner's decisions below → **wasic validates its output** (work
   item 2; independent, valuable today) → **P1** (the manifest to `jsr.json`; small, independent)
   → **the number build** (items 1, 3–7, with item 8's benchmarks first) **together with P6** (the
   corpus and the harnesses move once) → P2 (product on `node:` builtins, the web) → P3, P4, P7, P8.

@@ -80,12 +80,14 @@ interface GateFeature {
 }
 const GATE_V8_FEATURES: GateFeature[] = [
   {
-    flag: "--experimental-wasm-wide-arithmetic",
+    // V8 15.8 (Deno 2.9.9) renamed `--experimental-wasm-<name>` to `--wasm-<name>` and refuses
+    // the old spelling outright; the gate runs on the latest Deno.
+    flag: "--wasm-wide-arithmetic",
     probe: "(module (func (param i64 i64 i64 i64) (result i64 i64) " +
       "(i64.add128 (local.get 0) (local.get 1) (local.get 2) (local.get 3))))",
   },
   {
-    flag: "--experimental-wasm-custom-descriptors",
+    flag: "--wasm-custom-descriptors",
     probe: "(module (type $s (struct)) (func (param (ref null (exact $s)))))",
     scope: "proposals/custom-descriptors/",
   },

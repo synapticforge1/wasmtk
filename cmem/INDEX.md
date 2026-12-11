@@ -18,6 +18,7 @@ Read STATE.md first. Open another file only when the task matches its line. Spli
 - `architecture.md`: wasic, modc, bindgen, hybrid, the backend and merge pipeline
 - `polyglot-producers.md`: Go, Zig and Rust producers
 - `dynrt-design.md`: the dynamic runtime (`dync`)
+- `memory-model-design.md`: where values live and when they are freed (H48, a design)
 - `async-design.md`: Promise and async
 - `capabilities.md`: Set, Map, Date, JSON, RegExp libraries
 - `stdlib-bundling-brief.md`: on-demand stdlib bundling

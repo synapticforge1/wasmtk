@@ -40,3 +40,42 @@ j %= x >>> 0;
 console.log(j);
 const m7: i32 = -7;
 console.log((m7 >>> 0) % (x >>> 0), ((m7 >>> 0) % (x >>> 0)) > 5, ((m7 >>> 0) % 7) % 4);
+// Re-review 3 (RB4): a literal ≥ 2³¹ beside a `>>>` in `%` wrapped through an i32 (-5 for
+// 4294967291), so a nested unsigned `%` and its `%=` printed 1, not 5.
+let h5: i32 = 5;
+console.log(h5 % ((m7 >>> 0) % 4294967291), h5 % ((m7 >>> 0) % 4294967290));
+h5 %= (m7 >>> 0) % 4294967291;
+console.log(h5, (m7 >>> 0) % 4294967291);
+// Re-review 4 (RB5): into an f32 the `>>>` value converted SIGNED (-7), and `(n >>> 0) % 10` ran
+// as f32 arithmetic on it. -256 >>> 0 = 0xFFFFFF00, exact in an f32 (24 significant bits).
+type f32 = number;
+const n256: i32 = -256;
+const fa: f32 = n256 >>> 0;
+const fb: f32 = (m7 >>> 0) % 10;
+const fc: f32 = (n256 >>> 0) % 4294967291;
+let fd: f32 = 0;
+fd = n256 >>> 0;
+console.log(fa, fb, fc, fd);
+// Re-review 5 (RB6): the same unsigned value through the other forms that convert it: the `as`
+// casts, a return, a parameter, an array and a Float32Array element, a field, a comparison.
+const ga: f32 = (n256 >>> 0) as f32;
+const gb: f64 = (m7 >>> 0) as f64;
+function toF32(n: i32): f32 {
+  return n >>> 0;
+}
+function half(v: f64): f64 {
+  return v / 2;
+}
+const arr: f32[] = [0];
+arr[0] = n256 >>> 0;
+const f32s: Float32Array = new Float32Array(1);
+f32s[0] = n256 >>> 0;
+const fromTyped: f32 = f32s[0];
+class Holder {
+  v: f32;
+  constructor(n: i32) {
+    this.v = n >>> 0;
+  }
+}
+const holder: Holder = new Holder(n256);
+console.log(ga, gb, toF32(n256), half(m7 >>> 0), arr[0], fromTyped, holder.v, fa > 0);

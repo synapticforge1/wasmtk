@@ -370,9 +370,12 @@ let _logicalResolver:
  *  printed `null` only as the single argument (sw51, 2026-10-09). `_inNullPrint` keeps the
  *  rewrite's own `${x}` from being rewritten again. */
 let _nullPrintResolver:
-  | ((token: string, locals: Map<string, string>) => string | undefined)
+  | ((token: string, locals: Map<string, string>, strConv: boolean) => string | undefined)
   | undefined = undefined;
 let _inNullPrint = false;
+/** > 0 while a template hole is parsed: string conversion, where -0 is `0` (the resolver's
+ *  float-element rewrite printed `-0` in a hole, step B). */
+let _inStrConv = 0;
 /** True when an expression is a wasMath `u64` (an i64 whose bits print unsigned); wasic owns the
  *  declared types (wasMath L4, 2026-10-13). */
 let _u64Resolver: ((expr: string, locals: Map<string, string>) => boolean) | undefined = undefined;
@@ -396,7 +399,9 @@ function markU64(segs: LogSegment[], token: string, locals: Map<string, string>)
 
 /** Inject the null-printing resolver (sw51). Pass `undefined` to clear it. */
 export function setNullPrintResolver(
-  fn: ((token: string, locals: Map<string, string>) => string | undefined) | undefined,
+  fn:
+    | ((token: string, locals: Map<string, string>, strConv: boolean) => string | undefined)
+    | undefined,
 ): void {
   _nullPrintResolver = fn;
 }
@@ -631,6 +636,19 @@ function arrInspectCall(
   return `(call $__arr_inspect ${seg.wat} (i32.const ${kind}) (i32.const ${
     seg.nameLen ?? 0
   }) ${cursorWat})`;
+}
+
+/** An array's base pointer: `global.get` for a module-level array (read inside a function it is
+ *  no local: a template's element read printed `local.get $total`, an invalid module, step B),
+ *  `local.get` for a runtime one, else its static address. */
+function arrBaseWat(
+  name: string,
+  ai: { ptr: number; dynamic?: boolean; isGlobal?: boolean },
+): string {
+  if (ai.isGlobal) return `(global.get $${name})`;
+  return (ai.ptr === -1 || ai.ptr === -2 || ai.dynamic)
+    ? `(local.get $${name})`
+    : `(i32.const ${ai.ptr})`;
 }
 
 /** Callback to resolve an array variable by name: returns its element type, base ptr, and length.
@@ -979,7 +997,7 @@ function parseSingleArg(
   // ── A value that can be null (sw51): `null`, else its value. First, before the handlers that
   // take a plain name or a field access as a number.
   if (_nullPrintResolver && !_inNullPrint) {
-    const rw = _nullPrintResolver(token, locals);
+    const rw = _nullPrintResolver(token, locals, _inStrConv > 0);
     if (rw !== undefined) {
       _inNullPrint = true;
       try {
@@ -1203,10 +1221,11 @@ function parseSingleArg(
     if (lhsIsStr || rhsIsStr) {
       // An array operand of a string concat is string conversion, `.join(",")` (sw09).
       const asJoined = (p: string) => /^\w+$/.test(p) && arrayLookup?.(p) ? `${p}.join(",")` : p;
-      return [
-        ...markU64(
+      // each operand is string conversion too: -0 is "0" ("c" + fa[2] printed "c-0", step B)
+      const operand = (p: string): LogSegment[] =>
+        markU64(
           parseSingleArg(
-            asJoined(lhs),
+            asJoined(p),
             locals,
             funcLookup,
             allocString,
@@ -1218,27 +1237,15 @@ function parseSingleArg(
             enumStringLookup,
             closureVarLookup,
           ),
-          lhs,
+          p,
           locals,
-        ),
-        ...markU64(
-          parseSingleArg(
-            asJoined(rhs),
-            locals,
-            funcLookup,
-            allocString,
-            enumLookup,
-            arrayLookup,
-            structLookup,
-            dotCallLookup,
-            globals,
-            enumStringLookup,
-            closureVarLookup,
-          ),
-          rhs,
-          locals,
-        ),
-      ];
+        );
+      _inStrConv++;
+      try {
+        return [...operand(lhs), ...operand(rhs)];
+      } finally {
+        _inStrConv--;
+      }
     }
     // Arithmetic + — fall through to the expression handler below
   }
@@ -2523,21 +2530,28 @@ function parseTemplateLiteral(
       const expr = /^\w+$/.test(rawExpr) && arrayLookup?.(rawExpr)
         ? `${rawExpr}.join(",")`
         : rawExpr;
+      _inStrConv++;
+      let holeSegs: LogSegment[];
+      try {
+        holeSegs = parseSingleArg(
+          expr,
+          locals,
+          funcLookup,
+          allocString,
+          enumLookup,
+          arrayLookup,
+          structLookup,
+          dotCallLookup,
+          globals,
+          enumStringLookup,
+          closureVarLookup,
+        );
+      } finally {
+        _inStrConv--;
+      }
       segments.push(
         ...markU64(
-          parseSingleArg(
-            expr,
-            locals,
-            funcLookup,
-            allocString,
-            enumLookup,
-            arrayLookup,
-            structLookup,
-            dotCallLookup,
-            globals,
-            enumStringLookup,
-            closureVarLookup,
-          ),
+          holeSegs,
           expr,
           locals,
         ),
@@ -2610,6 +2624,9 @@ function intArgWat(
       implicitTruncDiagnostic(`${callee}(… ${arg.trim().slice(0, 30)} …)`, `passed to '${callee}'`),
     );
   }
+  // An integer for a float parameter widens, exactly (number model step B: `sum(nums,
+  // nums.length)` passed the folded `(i32.const 5)` to a `number` parameter, an invalid module)
+  if ((ptype === "f64" || ptype === "f32") && t === "i32") return i32ToFloat(ptype, w);
   return w;
 }
 
@@ -2916,9 +2933,7 @@ function exprToWat(
     if (ai) {
       // String arrays: each element is 8 bytes [ptr i32, len i32]; load the ptr here.
       if (ai.isStringArr || ai.elemType === "string") {
-        const base = (ai.ptr === -1 || ai.dynamic)
-          ? `(local.get $${bracketM[1]})`
-          : `(i32.const ${ai.ptr})`;
+        const base = arrBaseWat(bracketM[1], ai);
         const idxW = exprToWat(
           bracketM[2],
           locals,
@@ -2956,15 +2971,15 @@ function exprToWat(
         if (idxT === "f64" || idxT === "f32") idxWat = `(i32.trunc_f64_s ${idxWat})`;
       }
       // All arrays use an 8-byte [length, capacity] header; data starts at ptr+8.
-      const baseWat = (ai.ptr === -1 || ai.dynamic)
-        ? `(local.get $${bracketM[1]})`
-        : `(i32.const ${ai.ptr})`;
+      const baseWat = arrBaseWat(bracketM[1], ai);
       const dataBase = `(i32.add ${baseWat} (i32.const 8))`;
       const addrWat = shift === 0
         ? `(i32.add ${dataBase} ${idxWat})`
         : `(i32.add ${dataBase} (i32.shl ${idxWat} (i32.const ${shift})))`;
       const elemWat = `(${loadOp} ${addrWat})`;
-      return ai.customLoadOp ? elemWat : f32AsExpected(elemWat, ai.elemType, expectedType);
+      // a Float32Array element (customLoadOp f32.load) widens too: it reached `f64.eq` raw, an
+      // invalid module (step B, re-review 5); f32AsExpected leaves every other element type as is
+      return f32AsExpected(elemWat, ai.elemType, expectedType);
     }
   }
 
@@ -3622,9 +3637,7 @@ function exprToWat(
       if (bM && arrayLookup) {
         const ai = arrayLookup(bM[1]);
         if (ai && (ai.isStringArr || ai.elemType === "string")) {
-          const base = (ai.ptr === -1 || ai.dynamic)
-            ? `(local.get $${bM[1]})`
-            : `(i32.const ${ai.ptr})`;
+          const base = arrBaseWat(bM[1], ai);
           const idxW = exprToWat(
             bM[2],
             locals,

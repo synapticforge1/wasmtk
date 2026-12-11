@@ -1484,12 +1484,22 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "4n_F32RemainderExact": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "4n_ModuleFloatUnaryOperators": {
     "wasmtime": "match",
     "wasmer": "match",
     "wazero": "match"
   },
   "4n_RadixLiteralsInConsole": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4o_NumberModelStepB": {
     "wasmtime": "match",
     "wasmer": "match",
     "wazero": "match"
@@ -1785,6 +1795,11 @@
     "wazero": "match"
   },
   "5h_ClosureResultTypes": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "5h_LocalClosureSharesVariable": {
     "wasmtime": "match",
     "wasmer": "match",
     "wazero": "match"

@@ -193,17 +193,24 @@ there (`review-process.md`, `release-process.md`, `memory-guide.md`, `platforms.
 - `README.md` — the public, user-facing doc (install, usage, capability surface, examples).
 - `CLAUDE.md` — small auto-loaded pointer file; machine-local, gitignored.
 
-## Owner commands: "commit", "push", "release" (owner, 2026-11-10)
+## Owner commands: "commit", "push", "merge to main", "release" (owner, 2026-11-27)
 
-🔒 Written into every project by the workspace session on the owner's direction (2026-11-10:
-"please write that into each project"; workspace `tooling-rules.md` rule 12, letter
-H34). When the owner says:
+🔒 Workspace `tooling-rules.md` rule 12; letter H44 (owner, 2026-11-27: "pushing should mean push to
+the branch on github. 'merge to main' should merge the branch to main and prune the branch
+afterwards"), which amends the words of 2026-11-10 (H34). When the owner says:
 
 - **"commit"** — first run "update the project memory files" (re-derive this repo's `cmem/` from
-  its current state), then commit to the branch being worked on. Nothing is pushed.
-- **"push"** — perform "commit", then merge the branch into `main`, then push `main` (and the
-  working branch) to GitHub (`origin`) and read it back with `git ls-remote`.
-- **"release"** — perform "push", then the release process: the workspace's
+  its current state), then commit to the branch being worked on. Nothing reaches GitHub.
+- **"push"** — perform "commit", then push the working branch to ITS OWN branch on GitHub
+  (`origin`) and read it back with `git ls-remote`. Nothing is merged; `main` does not change.
+  On `main` already, "push" pushes `main`.
+- **"merge to main"** — perform "push", then, in this order: (1) merge the work branch into
+  `main`; (2) push `main` to GitHub and read it back; (3) delete the work branch on GitHub, then
+  locally with `git branch -d` (refuses an unmerged branch; never `-D`). Only the branch just
+  merged is deleted: release and review branches kept on GitHub as a record stay, and old
+  branches are cleared only on the owner's word in this repo's session. On `main`: nothing to do.
+- **"release"** — perform "merge to main" when the work is on a work branch, then, from `main`,
+  the release process: the workspace's
   `../workspace/cmem/release-process.md` §§ 5–8 — the review set and every gate LOCALLY first
   (`deno task release`), then CI verifies the version, tags, makes the GitHub Release page from
   the tag and publishes to the registry, skipping a version already published — recorded in
@@ -211,7 +218,8 @@ H34). When the owner says:
   (patch / minor / major) is the owner's: ask if it was not given.
 
 Each command includes the one before it, and none goes further than its own word (a "commit"
-never pushes, a "push" never releases). This repo's own gate and merge rules apply at each step.
+never pushes, a "push" never merges, a "merge to main" never releases). This repo's own gate and
+merge rules apply at each step.
 🔒 **A version change reaches `main` only through `deno task release`:** CI releases any pushed
 new version and, since 2026-11-20 (H37 (e)), no longer re-checks the bump — a "push" never carries
 a changed version line.

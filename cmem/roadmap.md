@@ -91,6 +91,12 @@
     `scripts/review-gate.ts`); the review-record parser and `--verify-commit` deleted; CI's
     `checks` runs `is-release` only; `scripts/check-privacy.ts` (+ self-test). H38: `cmem/`
     reorganised (STATE, router INDEX, archive, splits; `scripts/check-cmem.ts`).
+12. **Review round 7 (2026-11-20 → 2026-12-10), user-facing fixes:** module-level f64 unary
+    minus and `!`, `**` into an i32 slot, library exceptions named, `>>>` unsigned in print,
+    comparison, `%` and `%=` (README row "Core bug fix (2026-12-10)"; RB4 on 2026-12-10: a literal
+    beside an unsigned `%` kept exact); the subprocess limit holds with a grandchild on the pipes;
+    the licence is MIT OR Apache-2.0, the notices naming "Jon Marcum" (C59). Tooling, not
+    user-facing: `deno task check-vulns` (OSV.dev), `deno task check-licences`.
 
 > **Releases are recorded in [release.md](release.md) § "Release History" since 2026-11-10** (🔒
 > owner D3: one place, newest first). The "Release status" sections below are the earlier

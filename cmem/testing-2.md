@@ -6,6 +6,18 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
+> **2026-12-10, latest: review round 7 done, full gate GREEN on `review/2026-12-10`, Deno 2.9.9
+> (V8 15.8).** wasi **514/514** (+1: `4n_F32RemainderExact`) · golden **573** / 0 diverged · wast
+> 64,506 / 0 / **22** ALL CLEAN (+6 skips: V8 15.8 refuses 6 assembled custom-descriptors modules
+> of a newer proposal revision; 4 entries re-baselined) · cross-check **1389** (+3, 4n × 3, all
+> `match`) · engine **15** (+4: both V8 flag wordings, the `need` wording, a flag-like export name
+> not explained) · typed_decl 50 · tool_rows 61 · outpath 23 · host 15 · every other suite at its
+> count. The wast gate's V8 flags are now `--wasm-<name>` (V8 15.8 refuses the old spelling).
+
+> **2026-12-10: RB4 (re-review 3), targeted run on `review/2026-12-10`.** wasi **513/513** (45 gained
+> 3 lines, no new file) · golden **572**, 1 diverged = 45 only (its new lines), re-recorded, then 0
+> diverged. The full gate is not yet re-run (it runs once after the empty re-review).
+
 > **2026-11-27: binaryang 4.1.1 → 4.2.0 pinned, full gate GREEN, as predicted.** Predicted: RH2's
 > chains compile (they do: N = 1000 / 8000 / 20000 in 1 / 5 / 14 s, = Deno's), only merged `-Oz`
 > library functions move in the golden. Measured: golden **572**, 35 entries moved, ONE function

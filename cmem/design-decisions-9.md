@@ -191,3 +191,29 @@ absorb benign remnants + speculative calls). For genuinely-broken merges, fail l
 throws on `call_indirect` inside a merged module (Phase 18 strips imported type sections, so the
 table/type ref would dangle), and `main.ts` surfaces thrown errors as a clean `❌ wasmtk:` line.
 
+## Decisions of 2026-12-10
+
+- **Order of work (owner, 2026-12-10):** "lets finish the work that is not currently waiting on other
+  projects first then we will start P1", and, asked whether that includes the number model: "Yes:
+  finish B–F first". So the whole number model (steps B–F, 4.0.0) lands BEFORE the Deno exit's P1;
+  P6 then moves the corpus and harnesses on its own, after the number build (it was planned to move
+  them together). deno-exit-plan.md carries the order.
+- **Baseline the current layout before step B (owner, 2026-12-10: "yes"):** after review round 7
+  closes and its full suite passes, and BEFORE step B resumes: re-run `corpus_matrix.ts` and
+  `pncheck.ts` on that tree (the dated "before"), and build item 8's benchmark set NOW (moved up
+  from step D): compute-bound programs timed and sized under the typed layout, so step B and
+  integer inference are each measured against the same numbers.
+- **A `bigint` never overflows silently (owner, 2026-12-10: "we want to make sure we do not
+  overflow, so 'throw a RangeError on overflow' is desireable").** wasic's bigint stays an i64
+  (N6); an operation whose JavaScript result leaves the i64 range throws a RangeError, as the i32
+  operations do since sw119 (rule 4). Measured the same day, all wrong today: `max + 1n`, `min - 1n`
+  and `max * 2n` wrap silently, `-min` wraps, `min / -1n` traps with a raw "divide result
+  unrepresentable"; `**` and `<<` to measure. It changes results (a wrap becomes a throw): it
+  ships in 4.0.0 with a Breaking Changes row. `BigInt.asIntN(64, x)`, JavaScript's own explicit
+  wrap, is refused today; supporting it is the escape for code that wants the wrap.
+- **The vulnerability gate is OSV.dev** (`scripts/check-vulns.ts`, `deno task check-vulns`): the
+  lock's npm packages at their exact versions in one batch request (public names only); JSR has no
+  advisory database, so JSR packages are reported as not covered and do not fail. Exit 1 on an
+  advisory, 2 when the check could not run (offline, a bad answer): a gate that cannot read its
+  answer never passes. Positive control: `minimist@1.2.5` → GHSA-xvch-5gv4-984h, exit 1.
+
