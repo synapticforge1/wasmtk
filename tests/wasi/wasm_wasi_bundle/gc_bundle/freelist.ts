@@ -32,4 +32,11 @@ const p5: i32 = __malloc(48);
 check(p5 !== p4 ? 1 : 0);
 check(__heapPtr() > afterAlloc ? 1 : 0);
 
+// the cursor read into a `number` (a double), stored and in arithmetic (step B: an i32 reached an
+// f64 local, an invalid module)
+const h0: number = __heapPtr();
+const p6: i32 = __malloc(80);
+const grew: number = (__heapPtr() - h0) / 8;
+check(p6 > 0 && grew >= 10 ? 1 : 0);
+
 console.log("GC Part2 free-list: reuse verified");

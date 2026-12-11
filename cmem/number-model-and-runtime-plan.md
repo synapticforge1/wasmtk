@@ -126,6 +126,23 @@ wasmtk's mathlib).
   2026-11-20): 4 hint-only refusals of float string index, 5 float-to-int, 2 2-D printing,
   1 struct-literal layout, 5 IR "undefined local", 10 invalid modules, 3 output differs
   (`28_TemplateHoles`, `6d_Array2DAliases`, `7j_ConsoleObjectWriter`). Step B's work list = these.
+  **Benchmarks, 2026-12-11 on `bc1e0c9e`** (`bun scripts/migr/bench.ts`, median of 5, alone after a
+  reboot; `bench.json` / `bench-summary.txt` there; start-up floor Deno 86 ms, Bun 44 ms). Every
+  compiled module prints Deno's checksum. ms on Deno (Bun), TS / typed wasm / plain-number wasm;
+  bytes typed / number:
+  - b1 int loop: 828 (807) / 2409 (1896) / 3526 (3483); 966 / 2683
+  - b2 recursion: 265 (183) / 514 (426) / 255 (186); 1115 / 2557
+  - b3 float kernel: 274 (259) / 469 (276) / 480 (271); 1308 / 2785
+  - b4 array sieve: 408 (352) / 2386 (1512) / refused; 1455 / —
+  - b5 matrix: 163 (129) / 939 (706) / refused; 3320 / —
+  - b6 string build: 75 (71) / 2047 (1244) / 4658 (4752); 2939 / 2793
+  - b7 bigint: 282 (1273) / 241 (222) / 241 (228); 584 / 584
+  Readings: wasm is SLOWER than the TS on every program but the bigint one (JS JITs the loops;
+  wasic's checked i32 arithmetic and the string builder cost most: b1 ×2.9, b6 ×27); typed
+  recursion is 2× plain (b2; not profiled, likely the checked i32 add per step); the plain modules are 2–2.8× larger.
+  b4 / b5 plain are the hint-only `float-to-int` refusal of a typed-array length (`new
+  Uint8Array(n + 1)`, `n: number`), retired by step C. The targets for step D's inference: b1, b2,
+  b4, b6.
 - **B. `number` is f64 on every path** (item 1): the 27 invalid modules, the 3 IR errors, the 3
   silent-wrong, the 2 runtime failures — 35 programs, each a corpus test already.
 - **C. Retire the hint-only rules** (item 3) and read the aliases as `number` (N5): the 19 refusals

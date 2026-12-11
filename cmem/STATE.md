@@ -1,10 +1,10 @@
 # STATE: wasmtk
 
-Updated: 2026-12-10 19:20, at the owner's "commit" (sw218), paused for the reboot
+Updated: 2026-12-11, step B in progress (uncommitted)
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Working branch: `review/2026-12-10` (from `main` `a9578a4a`; renamed from `chore/letters-2026-12-10`)
+- Working branch: `feat/number-model-b-2026-12-11` (from `2508ad31`, step B, UNCOMMITTED); `review/2026-12-10` pushed
 - `wip/feat/number-model-2026-11-20` on GitHub: the number model's branch, = `main` in content
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5 (Node through fnm)
@@ -25,24 +25,24 @@ Updated: 2026-12-10 19:20, at the owner's "commit" (sw218), paused for the reboo
 - `Review complete: bc1e0c9e` (the reviewed tree, committed 2026-12-10; Bun pins 1.4.5 in it)
 - Platforms passed: win-x64
 
-## Paused 2026-12-10 (owner: update and reboot); sw218 committed
-- sw218 FIXED (`src/wasic.ts`, 2 new 5h tests, README row, compiler-bugs.md, next-work.md);
-  full gate GREEN on it (wasi 516/516, golden 575 / 0, wast 64,506 / 0 / 22, cross-check 1392
-  after pinning the new test; every suite at its count). Committed; not yet re-reviewed.
-- Baseline: corpus_matrix (both modes) + pncheck DONE on `bc1e0c9e` in a clean worktree
-  (number-model-and-runtime-plan.md § "Before B resumes"; files in `cmem/local/baseline-2026-12-10/`).
-  The worktree is removed.
+## Since the review
+- sw218 FIXED and pushed (`2508ad31`): full gate GREEN (wasi 516/516, golden 575 / 0, wast
+  64,506 / 0 / 22, cross-check 1392). Not yet re-reviewed.
+- The baseline before step B is DONE on `bc1e0c9e` (a clean worktree, since removed):
+  corpus_matrix both modes + pncheck (2026-12-10) and the benchmarks (2026-12-11, alone after a
+  reboot). Numbers: number-model-and-runtime-plan.md § "Before B resumes"; raw files in
+  `cmem/local/baseline-2026-12-10/`. A re-measure needs a worktree at the commit; git needs
+  `safe.directory` for a scratch path: pass it as GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global
+- Step B: progress and what is left in next-work.md § "the number model" (resumed 2026-12-11);
+  new test `4o_NumberModelStepB.ts`; sw219 found (open), sw217 + sw220 fixed; pncheck 425 / 451;
+  full gate GREEN 2026-12-11 (wasi 518 / 518, golden 578 / 0, wast clean, cross-check 1395)
 
 ## Next
-1. The benchmark baseline still to run, ALONE on a quiet machine, on `bc1e0c9e`: a fresh
-   `git worktree add --detach <scratch>/base-wt bc1e0c9e` (git needs `safe.directory` for a
-   scratch path: pass it as GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never in global config), then
-   `bun scripts/migr/bench.ts --out <repo>/cmem/local/baseline-2026-12-10/bench.json` there
-2. Step B (`next-work.md` § "the number model", + sw217, the `__heapPtr` gaps, the loud f32
+1. Step B (`next-work.md` § "the number model", + sw217, the `__heapPtr` gaps, the loud f32
    asides); sw218's fix gets its re-review with the next "review"
-3. H48: the ceiling run (allocate until the module traps), then the answer (memory-model-design.md)
-4. Steps C–F of the number model (E: exact float `%` = sw145/sw146; BG1); then P1 (deno-exit-plan.md)
-5. The H38 pass; H12 audit round 3 (43 open silent rows); `--self-check` on linux-x64 (WSL)
+2. H48: the ceiling run (allocate until the module traps), then the answer (memory-model-design.md)
+3. Steps C–F of the number model (E: exact float `%` = sw145/sw146; BG1); then P1 (deno-exit-plan.md)
+4. The H38 pass; H12 audit round 3 (43 open silent rows); `--self-check` on linux-x64 (WSL)
 
 ## Waiting on owner
 - N3 (`undefined` in a number): the suggestion is in the plan's § "N3"

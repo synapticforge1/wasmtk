@@ -633,6 +633,19 @@ function arrInspectCall(
   }) ${cursorWat})`;
 }
 
+/** An array's base pointer: `global.get` for a module-level array (read inside a function it is
+ *  no local: a template's element read printed `local.get $total`, an invalid module, step B),
+ *  `local.get` for a runtime one, else its static address. */
+function arrBaseWat(
+  name: string,
+  ai: { ptr: number; dynamic?: boolean; isGlobal?: boolean },
+): string {
+  if (ai.isGlobal) return `(global.get $${name})`;
+  return (ai.ptr === -1 || ai.ptr === -2 || ai.dynamic)
+    ? `(local.get $${name})`
+    : `(i32.const ${ai.ptr})`;
+}
+
 /** Callback to resolve an array variable by name: returns its element type, base ptr, and length.
  *  ptr=-1 means runtime local (param). ptr=-2 means dynamic heap array (local with 8-byte header).
  *  dynamic=true means the array has a [length, capacity] header at its pointer. */
@@ -2610,6 +2623,9 @@ function intArgWat(
       implicitTruncDiagnostic(`${callee}(… ${arg.trim().slice(0, 30)} …)`, `passed to '${callee}'`),
     );
   }
+  // An integer for a float parameter widens, exactly (number model step B: `sum(nums,
+  // nums.length)` passed the folded `(i32.const 5)` to a `number` parameter, an invalid module)
+  if ((ptype === "f64" || ptype === "f32") && t === "i32") return i32ToFloat(ptype, w);
   return w;
 }
 
@@ -2916,9 +2932,7 @@ function exprToWat(
     if (ai) {
       // String arrays: each element is 8 bytes [ptr i32, len i32]; load the ptr here.
       if (ai.isStringArr || ai.elemType === "string") {
-        const base = (ai.ptr === -1 || ai.dynamic)
-          ? `(local.get $${bracketM[1]})`
-          : `(i32.const ${ai.ptr})`;
+        const base = arrBaseWat(bracketM[1], ai);
         const idxW = exprToWat(
           bracketM[2],
           locals,
@@ -2956,9 +2970,7 @@ function exprToWat(
         if (idxT === "f64" || idxT === "f32") idxWat = `(i32.trunc_f64_s ${idxWat})`;
       }
       // All arrays use an 8-byte [length, capacity] header; data starts at ptr+8.
-      const baseWat = (ai.ptr === -1 || ai.dynamic)
-        ? `(local.get $${bracketM[1]})`
-        : `(i32.const ${ai.ptr})`;
+      const baseWat = arrBaseWat(bracketM[1], ai);
       const dataBase = `(i32.add ${baseWat} (i32.const 8))`;
       const addrWat = shift === 0
         ? `(i32.add ${dataBase} ${idxWat})`
@@ -3622,9 +3634,7 @@ function exprToWat(
       if (bM && arrayLookup) {
         const ai = arrayLookup(bM[1]);
         if (ai && (ai.isStringArr || ai.elemType === "string")) {
-          const base = (ai.ptr === -1 || ai.dynamic)
-            ? `(local.get $${bM[1]})`
-            : `(i32.const ${ai.ptr})`;
+          const base = arrBaseWat(bM[1], ai);
           const idxW = exprToWat(
             bM[2],
             locals,

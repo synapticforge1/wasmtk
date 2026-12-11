@@ -16,13 +16,37 @@
 > Closed sections (68) moved verbatim to [archive/compiler-bugs-to-2026-11-20.md](archive/compiler-bugs-to-2026-11-20.md) on 2026-11-20 (H38).
 
 
-## OPEN sw217 (found 2026-12-10, measuring for letter H48): a one-line top-level block is dropped
+## FIXED 2026-12-11 (step B, full gate GREEN): sw217, a one-line top-level block is dropped
 
 `{ const e: i32 = a + 2; console.log("one-line " + e); }` at module level compiles (exit 0) to
 nothing: Deno prints `one-line 5`, the module prints only the statements around it. The same block
 written over several lines is refused (`Unsupported statement: {`), as it should be. A fall-through
-(the worst class). Not yet located; fix with the number model's step-B batch, with a corpus test
-of both forms (and the same block inside a function).
+(the worst class). **Cause:** `emitStatement`'s terminal fallback skips `/^\{.*\}[,;]?$/` as an
+object-literal fragment, so the block became a WAT comment, at module level and in a function.
+**Fixed:** a line whose `{` is followed by a statement (a declaration keyword, a control keyword,
+`console.`, a call, an assignment or `++` / `--`) is a statement block and is refused like the
+multi-line form. Bare blocks stay unsupported (block scoping is a feature). Test:
+`5e_OneLineBlockRefused.ts` (`@expect-fail: compile`).
+
+## OPEN sw219 (found 2026-12-11, step B): a class instance's array FIELD prints its pointer
+
+`console.log(b.items)` (`items: number[]` or `i32[]`, a field of a class instance `b`) prints the
+heap address (`268`), alone or among other arguments; `console.log(b)` prints the array correctly.
+Silent wrong; the same on 3.0.0, so not the number model's. The console printer types `b.items`
+as an i32 field, not as an array; it needs the field's array element type (and the
+`__arr_inspect` route `console.log(b)` already takes). Test: a field array of each element type,
+alone and with other arguments.
+
+## FIXED 2026-12-11 (step B, full gate GREEN): sw220, an f64 array literal laid out as i32 words
+
+An inline array literal stored where the element type is f64 / i64 was built with 4-byte i32
+slots: a class field `items: number[] = []` (or `f64[]`, typed) got a 40-byte block whose
+capacity `push_f64` read as 8 doubles, so pushes overran the next allocation (garbage elements,
+silent); `this.f = [...]`, `obj.f = [...]`, `v = [2.5]` (a local or module array) were refused as
+float-to-int; a `T[][]` literal ARGUMENT always built i32 rows (`t([[1, 2], [3]])` read garbage).
+Fixed: `fieldLitType` / `arrLitAssignType` pass the element type to the literal builder at the
+three field stores and the two simple assignments, `literalArgType` covers `T[][]`, and the 2-D
+builder lays rows out as f64 / i64 when asked. Tests: `4o_NumberModelStepB.ts`.
 
 ## FIXED 2026-12-10 (full gate GREEN): sw218, a variable shared with a local closure is two copies
 

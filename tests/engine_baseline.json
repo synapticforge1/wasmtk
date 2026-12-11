@@ -1499,6 +1499,11 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "4o_NumberModelStepB": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "51_AtCharCodeChain": {
     "wasmtime": "match",
     "wasmer": "match",

@@ -36,14 +36,36 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
     `factory().method()` print path uses the call's own type
   - Checkpoints (the last after every fix above): typed wasi 513 / 513, golden 572 / 0 diverged,
     tool_rows 61.
-- **Next, found and located, not yet edited:** `||=` / `&&=` on an f64 test the raw value (need
-  `|x| > 0`; wasic, the `logicalAssignMatch` block beside `**=`); `.then(cb)` passes the promise's
-  value at the promise's type (`Promise.resolve(5)` i32 into a `number` callback: convert in
-  `resolveCb`'s `build`, named and closure forms). Then the rest of the list: `f64.convert_i32_s` of
-  an f64 (29_FieldArraysAndCallResults, 9_ChainedNewAndMultiStmt), 26_NestedForOfMatrix (an f64
-  index into `i32.load`), 6a_NumericArrays, 29_StringArgumentsAndFieldMethods, the five
-  "undefined local" IR errors (11, 56, 63, 9_Local…, 9c), silent 6d_Array2DAliases,
-  7j_ConsoleObjectWriter, 28_TemplateHoles, 48_ObjectDestructDefault ×2.
+- **Resumed 2026-12-11 on `feat/number-model-b-2026-12-11` (from `2508ad31`; UNCOMMITTED).**
+  pncheck at the start 406 / 450. Fixed (each vs Deno; cases in `4o_NumberModelStepB.ts`):
+  - `||=` / `&&=` on a double use JavaScript truthiness (`numTruthy`: NaN, ±0 false)
+  - promises: `.then(cb)` / `.catch(cb)` convert an i32 value for an f64 callback (`resolveCb`'s
+    `p0`); `Promise.all` / `allSettled` widen i32 elements when any is f64 (`promiseElemTypes`)
+    — the 8 async corpus programs
+  - `new C(…).m(…)` and `call().field` in arithmetic, templates and console arguments
+    (`instanceMethodResult`, `hasFloatMemberOperand` in `inferExprType` / both `dotCallLookup`s)
+  - `for…of` over a `number[][]`: a row is an i32 pointer (`registerForOfRow`, 3 sites)
+  - chained array-method results keep f64 (`watResultType`); console `intArgWat` widens an i32
+    argument to an f64 parameter (`sumArray(nums, nums.length)`)
+  - console: a module-level array read inside a function uses `global.get` (`arrBaseWat`, 3
+    sites; the five "undefined local" IR errors)
+  - an `i32`-hinted callback over an f64 array takes f64 (`28_TemplateHoles`'s trap)
+  - sw220 (compiler-bugs.md): f64 array literals laid out as i32 words (fields, assignments, 2-D
+    arguments) — `6d_Array2DAliases`, `7j_ConsoleObjectWriter`
+  - `48_ObjectDestructDefault` / `48_Phase48Combined` are `@allow-output-diff` (the zero
+    sentinel, N3): step E, not B.
+  Found, not step B: sw219 (a class field array prints its pointer, both versions); indexing a
+  call result in a console argument, `console.log(xs.map(f)[1])`, is refused (loud, both).
+  - sw217 FIXED (refused, `5e_OneLineBlockRefused.ts`); `__heapPtr()` in a `number` slot
+    converts unsigned (`18s_GcFreeList`'s pipeline checks it)
+  Checkpoint 2026-12-11 (before sw217 / `__heapPtr`): typed wasi 517 / 517, typed_decl 50,
+  tool_rows 61, golden 2 diverged = `29_FieldArraysAndCallResults` (sw220's intended change: an
+  `f64[]` field's `= []` now 8-byte slots) + the new `4o`, both re-recorded; **pncheck 425 / 451**
+  (from 406 / 450).
+  **Full gate GREEN 2026-12-11 (after every fix above; Deno 2.9.9):** wasi 518 / 518, golden 578 / 0
+  after re-recording the intended 4 (29_Field…, 4o, 5e_OneLine…, the freelist pipeline), wast
+  64,506 / 0 / 22 ALL CLEAN, cross-check 1395 (+4o ×3), every other suite at its count. Still open
+  for B: the loud f32 asides below.
 - **Found 2026-12-10 (H48 measuring; step A's validation caught both, exit 1, no silent output):**
   the i32 intrinsic `__heapPtr()` stored into a `number` local (`local.set` f64 got i32), and used
   in f64 arithmetic (`(__heapPtr() - h0) / N`: `f64.sub` got an i32, a stray value at function
