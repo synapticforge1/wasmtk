@@ -4425,6 +4425,66 @@ class WasicTranspiler {
               if (locals2.has(id)) shared2.add(id);
             }
           }
+          // sw218: a closure held in a LOCAL (`const read = (): f64 => b;`, `const inc = (): void
+          // => { m += 1; };`) captures by reference too. A local it captures that is assigned
+          // anywhere after its declaration (by the closure or by this function) lives in a box,
+          // or the two sides kept separate copies: `b += 1; read()` gave 10, and `inc(); m` 10.
+          // Every declared local and parameter, boxable or not: one a box cannot hold (an f32, a
+          // string, an array or object pointer) is refused below instead of silently copied.
+          const declared = new Set<string>(factoryParams.map((p) => p.name));
+          for (const bl of bodyLines) {
+            const vm = bl.match(/^(?:var|let|const)\s+(\w+)\s*:/);
+            if (vm) declared.add(vm[1]!);
+          }
+          const assigned = new Set<string>();
+          const lastAssignLine = new Map<string, number>();
+          for (let ai = 0; ai < bodyLines.length; ai++) {
+            const bl = bodyLines[ai];
+            const rest = bl.replace(/^(?:var|let|const)\s+\w+\s*(?::[^=]*)?=/, "");
+            for (
+              const mm of rest.matchAll(
+                /\b(\w+)\s*(?:\+\+|--)|(?:\+\+|--)\s*(\w+)|\b(\w+)\s*(?:[+\-*\/%&|^]|<<|>>|>>>)?=(?![=>])/g,
+              )
+            ) {
+              const id = mm[1] || mm[2] || mm[3] || "";
+              if (declared.has(id)) {
+                assigned.add(id);
+                lastAssignLine.set(id, ai);
+              }
+            }
+          }
+          const unboxable = new Set<string>();
+          for (let li = 0; li < bodyLines.length; li++) {
+            const decl = bodyLines[li].match(
+              /^(?:const|let)\s+(\w+)\s*(?::[^=]*)?=\s*(?:async\s+)?\(([^)]*)\)\s*(?::\s*[\w\[\]]+)?\s*=>/,
+            );
+            if (!decl) continue;
+            // the arrow's text: its line, and for a block body every line to its closing brace
+            let text = bodyLines[li];
+            let depth = 0;
+            for (const ch of maskCode(text)) depth += ch === "{" ? 1 : ch === "}" ? -1 : 0;
+            for (let lj = li + 1; depth > 0 && lj < bodyLines.length; lj++) {
+              text += "\n" + bodyLines[lj];
+              for (const ch of maskCode(bodyLines[lj])) depth += ch === "{" ? 1 : ch === "}" ? -1 : 0;
+            }
+            const own = new Set(decl[2].split(",").map((p) => p.trim().split(/[\s:?=]/)[0]));
+            const body = maskCode(text.slice(decl[0].length));
+            for (const [, id] of body.matchAll(/\b([a-zA-Z_]\w*)\b/g)) {
+              if (own.has(id) || !assigned.has(id)) continue;
+              if (locals2.has(id)) shared2.add(id);
+              // a copy taken after the last write is still right: refuse only a write at or after
+              // the closure's declaration (its own body included)
+              else if ((lastAssignLine.get(id) ?? -1) >= li) unboxable.add(id);
+            }
+          }
+          for (const id of unboxable) {
+            this.diagnostics.push(
+              `in '${name}': '${id}' is captured by a closure held in a local and assigned after ` +
+                `its declaration, but a variable of its type cannot be shared with a closure yet ` +
+                `(only i32, boolean and f64 can); the two would hold separate copies (sw218). ` +
+                `Pass it to the closure as a parameter, or return the new value from it.`,
+            );
+          }
           if (shared2.size > 0) sharedMutableCaptures = shared2;
         }
       }
@@ -6843,6 +6903,14 @@ class WasicTranspiler {
    *  variable's declared type in its body. Number model step B: a captured `number[][]` arrived as a
    *  bare i32, so its rows were pushed and read as i32 (`42` printed `2.08e-322`); typed programs'
    *  i32 arrays matched that default by luck. */
+  /** A lifted arrow's hidden capture argument at a direct call: the value, or for a capture it
+   *  takes boxed, the CELL (sw218; `__boxref`, as a closure factory is handed it, sw48). */
+  private captureArg(fn: FuncDef, cap: string, locals: Map<string, WatType>, t: WatType): string {
+    return fn.boxedCaptures?.has(cap)
+      ? this.emitExpr(`__boxref(${cap})`, locals, "i32")
+      : this.emitExpr(cap, locals, t);
+  }
+
   private captureParam(outer: FuncDef | undefined, cap: string, type: WatType): FuncParam {
     const own = outer?.params.find((p) => p.name === cap);
     if (own?.arrayElemType) return { ...own, name: cap, type };
@@ -14189,7 +14257,7 @@ ${prefixed}
       if (fn.closureCaptures) {
         for (const cap of fn.closureCaptures) {
           const capType = locals.get(cap);
-          if (capType) emittedArgsList.push(this.emitExpr(cap, locals, capType));
+          if (capType) emittedArgsList.push(this.captureArg(fn, cap, locals, capType));
         }
       }
       const callWat = `(call $${callee} ${emittedArgsList.join(" ")})`.trim();
@@ -19868,7 +19936,7 @@ ${prefixed}
         if (fn.closureCaptures) {
           for (const cap of fn.closureCaptures) {
             const capType = locals.get(cap);
-            if (capType) emittedArgsList.push(this.emitExpr(cap, locals, capType));
+            if (capType) emittedArgsList.push(this.captureArg(fn, cap, locals, capType));
           }
         }
         const call = `(call $${callee} ${emittedArgsList.join(" ")})`.trim();
@@ -26302,6 +26370,18 @@ ${sum}
         af.closureCaptures = captures;
         for (const cap of captures) {
           af.params.push(this.captureParam(outer, cap, outerScope.get(cap)!));
+        }
+        // sw218: a capture the enclosing function keeps in a box travels as its CELL, as an
+        // `__anon` closure's does (Phase 5h, sw53): the arrow reads and writes the one variable.
+        const boxed = captures.filter((c) => outer!.sharedMutableCaptures?.has(c));
+        if (boxed.length > 0) {
+          af.boxedCaptures = new Set([...(af.boxedCaptures ?? []), ...boxed]);
+          af.boxedCaptureTypes ??= new Map();
+          for (const p of af.params) {
+            if (!boxed.includes(p.name)) continue;
+            af.boxedCaptureTypes.set(p.name, p.type);
+            p.type = "i32";
+          }
         }
       }
     }

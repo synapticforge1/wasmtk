@@ -118,6 +118,14 @@ wasmtk's mathlib).
   same class. Ships in 3.x.
 - **Before B resumes (owner, 2026-12-10):** a fresh baseline (`corpus_matrix.ts`, `pncheck.ts`) and
   item 8's benchmark set, measured on the typed layout (moved up from D; design-decisions-9.md).
+  **Measured 2026-12-10 on `bc1e0c9e`** (a clean worktree; Deno 2.9.9, Bun 1.4.5; results in
+  `cmem/local/baseline-2026-12-10/`, gitignored): typed 514 programs, 465 measured, **454 compile,
+  442 match Deno** · plain numbers 448 measured, **410 compile, 397 match** · `pncheck` **404 / 448**
+  · module identical on Deno / Bun / Node 454 / 454 and 410 / 410 · size number / typed **1.167**.
+  Right only as plain numbers: 2 (the rule-4 overflow programs). Right only typed: **30** (was 51 on
+  2026-11-20): 4 hint-only refusals of float string index, 5 float-to-int, 2 2-D printing,
+  1 struct-literal layout, 5 IR "undefined local", 10 invalid modules, 3 output differs
+  (`28_TemplateHoles`, `6d_Array2DAliases`, `7j_ConsoleObjectWriter`). Step B's work list = these.
 - **B. `number` is f64 on every path** (item 1): the 27 invalid modules, the 3 IR errors, the 3
   silent-wrong, the 2 runtime failures — 35 programs, each a corpus test already.
 - **C. Retire the hint-only rules** (item 3) and read the aliases as `number` (N5): the 19 refusals

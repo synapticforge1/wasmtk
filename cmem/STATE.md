@@ -1,6 +1,6 @@
 # STATE: wasmtk
 
-Updated: 2026-12-10, review round 7 finished and committed (`bc1e0c9e`)
+Updated: 2026-12-10 19:20, at the owner's "commit" (sw218), paused for the reboot
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -25,15 +25,24 @@ Updated: 2026-12-10, review round 7 finished and committed (`bc1e0c9e`)
 - `Review complete: bc1e0c9e` (the reviewed tree, committed 2026-12-10; Bun pins 1.4.5 in it)
 - Platforms passed: win-x64
 
+## Paused 2026-12-10 (owner: update and reboot); sw218 committed
+- sw218 FIXED (`src/wasic.ts`, 2 new 5h tests, README row, compiler-bugs.md, next-work.md);
+  full gate GREEN on it (wasi 516/516, golden 575 / 0, wast 64,506 / 0 / 22, cross-check 1392
+  after pinning the new test; every suite at its count). Committed; not yet re-reviewed.
+- Baseline: corpus_matrix (both modes) + pncheck DONE on `bc1e0c9e` in a clean worktree
+  (number-model-and-runtime-plan.md § "Before B resumes"; files in `cmem/local/baseline-2026-12-10/`).
+  The worktree is removed.
+
 ## Next
-1. Nothing pushed: the owner's "push" / "merge to main" when wanted
-2. Baseline the typed layout (owner, 2026-12-10): `corpus_matrix.ts` + `pncheck.ts` and
-   `bun scripts/migr/bench.ts` on a quiet machine
-3. sw218 (a variable shared with a local closure is two copies; silent; in 3.0.0 too), then step B
-   (`next-work.md` § "the number model", + sw217, the `__heapPtr` gaps, the loud f32 asides)
-4. H48: the ceiling run (allocate until the module traps), then the answer (memory-model-design.md)
-5. Steps C–F of the number model (E: exact float `%` = sw145/sw146; BG1); then P1 (deno-exit-plan.md)
-6. The H38 pass; H12 audit round 3 (43 open silent rows); `--self-check` on linux-x64 (WSL)
+1. The benchmark baseline still to run, ALONE on a quiet machine, on `bc1e0c9e`: a fresh
+   `git worktree add --detach <scratch>/base-wt bc1e0c9e` (git needs `safe.directory` for a
+   scratch path: pass it as GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never in global config), then
+   `bun scripts/migr/bench.ts --out <repo>/cmem/local/baseline-2026-12-10/bench.json` there
+2. Step B (`next-work.md` § "the number model", + sw217, the `__heapPtr` gaps, the loud f32
+   asides); sw218's fix gets its re-review with the next "review"
+3. H48: the ceiling run (allocate until the module traps), then the answer (memory-model-design.md)
+4. Steps C–F of the number model (E: exact float `%` = sw145/sw146; BG1); then P1 (deno-exit-plan.md)
+5. The H38 pass; H12 audit round 3 (43 open silent rows); `--self-check` on linux-x64 (WSL)
 
 ## Waiting on owner
 - N3 (`undefined` in a number): the suggestion is in the plan's § "N3"

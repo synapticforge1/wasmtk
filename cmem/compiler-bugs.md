@@ -24,7 +24,26 @@ written over several lines is refused (`Unsupported statement: {`), as it should
 (the worst class). Not yet located; fix with the number model's step-B batch, with a corpus test
 of both forms (and the same block inside a function).
 
-## OPEN sw218 (found 2026-12-10 by re-review 6, an aside): a variable shared with a local closure is two copies
+## FIXED 2026-12-10 (full gate GREEN): sw218, a variable shared with a local closure is two copies
+
+Two causes, both in the capture analysis: the Phase 5h / ld96 box analysis skipped every
+`const f = (…) => …` line, so (a) an expression-body closure VALUE (`__anon_N__factory(b)`) took a
+copy at creation, and (b) a block-body arrow lifted to a named function (`$inc`) got each capture
+as a by-value PARAMETER. Fix (`src/wasic.ts`, parseFunctions' box analysis and
+injectClosureCaptures): a declared i32 / boolean / f64 local or parameter that a local arrow
+captures and that is assigned anywhere after its declaration joins `sharedMutableCaptures` (the
+function keeps it in a heap cell, sw48 / sw53); a lifted arrow takes such a capture as its CELL
+(`boxedCaptures`, as `__anon` closures do), and its direct callers pass `__boxref` (new helper
+`captureArg`, both call sites). A capture of a type a cell cannot hold (f32, string, pointers)
+written at or after the closure's declaration is REFUSED (named diagnostic, sw218) instead of
+copied; written only before it, it still compiles (the copy is right). Tests:
+`5h_LocalClosureSharesVariable` (both directions, i32 / f64 / bool / a parameter, multi-line body,
+a loop, three closures on one variable; `bc1e0c9e` prints `10 10`, `4`, `5 false 10 0`, now = Deno)
+and `5h_LocalClosureUnsharableRefused` (f32, `@expect-fail: compile`). Golden: only the 2 new
+entries. Still open, loud: a local closure capturing a STRING builds an invalid module
+(`undefined local $s_ptr`) → next-work.
+
+### The bug as found
 
 A closure held in a LOCAL (`const read = (): f64 => b;`, `const inc = (): void => { m += 1; };`) and
 called in the same function that also reads or writes the variable: (a) the outer function's

@@ -54,6 +54,9 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
   Also (re-review 7, loud, in v3-era code too): a boxed f32 cell shared by two factory closures
   is refused (`float-to-int` on `let s: f32 = 1.5`); a factory arrow annotated `: f32` builds an
   invalid module (`f64.promote_f32` of an `i32.trunc_f32_s` around the `call_indirect`).
+  From sw218's fix (2026-12-10, loud): an f32 / string capture written after a local closure is
+  REFUSED (sw218's diagnostic) until a cell can hold it (an f32 cell, a string pointer cell); and
+  a local closure capturing a string at all builds an invalid module (`undefined local $s_ptr`).
 - **BG1 — a checked `bigint` (owner, 2026-12-10: throw a RangeError on overflow;
   design-decisions-9.md).** Found building the benchmarks: an LCG `x * 6364136223846793005n`
   printed `-142784n`, Deno `498750800n`. Work, in 4.0.0 (a Breaking Changes row): checked i64
