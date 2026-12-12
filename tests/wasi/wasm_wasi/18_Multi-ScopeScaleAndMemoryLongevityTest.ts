@@ -1,3 +1,8 @@
+// @expect-fail: compile
+// sw222 (2026-12-11; owner, option (c)): `18_symbol_table.wasm` keeps its OWN heap (its global
+// bump-allocates 12-byte entries upward), so it cannot be MERGED: in the one shared memory wasic's
+// heap grew over it (with 32-byte records the lookups returned -1). wasmmerge refuses it, naming
+// the instance (WIT / bindgen) path; Deno runs this program, importing the module as an instance.
 // 1. Natively import functions and linear memory directly from the WASM binary!
 import { f64, i32 } from "../../../src/wasmath.ts";
 import { insert_symbol, lookup_symbol } from "./18_symbol_table.wasm";

@@ -127,8 +127,8 @@ import { dataExtent, type ExternalFuncDef, mergeWasmWat, type WasmWatType } from
 import { gateVarToLet, maskCode } from "./varscope.ts";
 import { findUntypedDeclarations } from "./decltypes.ts";
 import { MATHLIB_BYTES } from "./wasm/mathlib_bytes.ts";
+import { numberModelOn, readAliasesAsNumber } from "./number_model.ts";
 import {
-  floatStringIndexDiagnostic,
   i32LiteralRangeDiagnostic,
   implicitTruncDiagnostic,
   intDivisionDiagnostic,
@@ -155,6 +155,7 @@ import {
   parseConsoleLogArgs,
   SCRATCH_BASE,
   setConsoleDiagnosticSink,
+  setToInt32Resolver,
   setEnumStrVarResolver,
   setExprFallbackResolver,
   setFuncTableLookup,
@@ -1344,6 +1345,8 @@ const WASIC_BINARY_OPS = [
  *  JavaScript's result, and a value that does not fit an i32 slot throws a RangeError naming the
  *  operator. The wasMath operation each one names for deliberate wrapping: */
 const I32_FIT_NAMES: Record<string, string> = {
+  // a typed array's runtime length, JavaScript's ToIndex (step C): `$__i32_fit_ta_len`
+  ta_len: "ta_len",
   "+": "add",
   "-": "sub",
   "*": "mul",
@@ -2433,6 +2436,10 @@ class WasicTranspiler {
   /** Runs `fn` with terminal emit diagnostics suppressed (for speculative/guarded probes). */
   /** `$__str_index` and its "undefined" text are needed (sw71). */
   private needsStrIndex = false;
+  /** `$__f64_str_index`: a `number` string index, JavaScript's rule (step C). */
+  private needsF64StrIndex = false;
+  /** The number model's N5 is on (`WASMTK_NUMBER_MODEL=1`, src/number_model.ts): D3 retires. */
+  private readonly numberModel = numberModelOn();
   /** `$__str_is_nullish` is called: a string compared with null / undefined (sw71). */
   private needsStrNullish = false;
   private quietEmit<T>(fn: () => T): T {
@@ -2480,9 +2487,9 @@ class WasicTranspiler {
 
   private useI32Fit(op: string): void {
     if (this.i32FitUsed.has(op)) return;
-    const msg = `the result of '${op}' does not fit an i32 (wasMath's i32.${
-      I32_WRAP_NAMES[op]
-    } wraps it)`;
+    const msg = op === "ta_len"
+      ? "Invalid typed array length"
+      : `the result of '${op}' does not fit an i32 (wasMath's i32.${I32_WRAP_NAMES[op]} wraps it)`;
     if (this.mode === "library") {
       // a LIBRARY throws (a program it is merged into may catch it); its message is built when
       // thrown (i32FitThrowWat)
@@ -2616,7 +2623,20 @@ class WasicTranspiler {
   /** `$__i32_fit_<op>(v: f64) -> i32`: v, or a RangeError when it is outside the i32 range. */
   private i32FitHelpersWat(): string {
     return [...this.i32FitUsed].map(([op, msg]) =>
-      op === "++" || op === "--"
+      op === "ta_len"
+        ? `
+  ;; a typed array's length, JavaScript's ToIndex: the integer part (NaN is 0), or a RangeError
+  ;; below 0 or past what an i32 length holds
+  (func $__i32_fit_ta_len (param $v f64) (result i32)
+    (local $m i32)
+    (local.set $v (f64.trunc (local.get $v)))
+    (if (f64.ne (local.get $v) (local.get $v)) (then (return (i32.const 0))))
+    (if (i32.or (f64.lt (local.get $v) (f64.const 0)) (f64.gt (local.get $v) (f64.const 2147483647)))
+      (then
+        ${this.i32FitThrowWat(msg)}))
+    (i32.trunc_f64_s (local.get $v))
+  )`
+        : op === "++" || op === "--"
         ? `
   ;; sw119: an i32's '${op}', or a RangeError at the type's limit
   (func $__i32_${I32_FIT_NAMES[op]} (param $v i32) (result i32)
@@ -4162,7 +4182,7 @@ class WasicTranspiler {
 
       // Phase 5f: detect closure factory — body is `return (params) => expr;`
       const factoryParams = this.parseParams(rawParams);
-      const returnedArrow = this.parseReturnArrow(name, bodyLines, factoryParams);
+      const returnedArrow = this.parseReturnArrow(name, bodyLines, factoryParams, rawResult, rawParams);
       if (returnedArrow) this.functions.push(returnedArrow);
       let resultTsName = rawResult !== "void" && rawResult !== "" ? rawResult : undefined;
       let autoResultType: WatType | undefined;
@@ -4530,6 +4550,8 @@ class WasicTranspiler {
     factoryName: string,
     bodyLines: string[],
     factoryParams?: Array<{ name: string; type: WatType }>,
+    factoryRawResult?: string,
+    factoryRawParams?: string,
   ): FuncDef | undefined {
     const retLine = bodyLines.find((l) => /^return\s+\(/.test(l) && l.includes("=>"));
     if (!retLine) return undefined;
@@ -4554,6 +4576,49 @@ class WasicTranspiler {
 
     let bodyStart = afterClose + restMatch[0].length;
     while (bodyStart < body.length && body[bodyStart] === " ") bodyStart++;
+
+    // An unannotated returned arrow (step C, 2026-12-11): the factory's declared function type
+    // says what it returns (`function f(…): Scaler { return (v: number) => … }`). Inferred from
+    // its body alone, a call of a closure in it was an i32, so `inner(y) * 2` of a `number`
+    // `inner` was an f64 refused as "returned from an integer function".
+    const fnSigOf = (t: string | undefined): { result: WatType | null } | undefined => {
+      const s = (t ?? "").trim();
+      if (!s) return undefined;
+      if (s.startsWith("(")) return /=>/.test(s) ? this.parseFuncTypeSig(s) : undefined;
+      return this.namedFuncTypeAliases.get(s);
+    };
+    if (result === null && rawResult === "") {
+      const fs = fnSigOf(factoryRawResult);
+      if (fs) result = fs.result;
+    }
+    // The closures in scope, by what they return, for inferring a call of one: the factory's
+    // function-typed params (`original: Scaler`) and its body's arrows (`const inner = (x:
+    // number): number => …`, `const g: Scaler = …`).
+    const calleeFns: FuncDef[] = [];
+    const addCallee = (name: string, res: WatType | null): void => {
+      calleeFns.push({ name, params: [], result: res, exported: false, bodyLines: [] } as FuncDef);
+    };
+    for (const p of splitTopLevelCommasStringAware(factoryRawParams ?? "")) {
+      const c = p.indexOf(":");
+      if (c < 0) continue;
+      const fs = fnSigOf(p.slice(c + 1));
+      const pn = p.slice(0, c).replace(/[?\s]/g, "");
+      if (fs && /^\w+$/.test(pn)) addCallee(pn, fs.result);
+    }
+    for (const bl of bodyLines) {
+      const am = bl.match(/^(?:const|let)\s+(\w+)\s*=\s*\(/);
+      if (am) {
+        const rest = bl.slice(bl.indexOf("=") + 1).trim();
+        const [, ac] = WasicTranspiler.extractParamBlock(rest, 0);
+        const rm = rest.slice(ac).match(/^\s*:\s*(\w+(?:\[\])*)\s*=>/);
+        if (rm) addCallee(am[1], rm[1] === "void" ? null : mapType(rm[1]) as WatType);
+        continue;
+      }
+      const tm = bl.match(/^(?:const|let)\s+(\w+)\s*:\s*(\w+)\s*=/);
+      const fs = tm ? this.namedFuncTypeAliases.get(tm[2]) : undefined;
+      if (tm && fs) addCallee(tm[1], fs.result);
+    }
+    const inferFns = calleeFns.length ? [...calleeFns, ...this.functions] : this.functions;
 
     // Infer the result type when no explicit annotation was given (e.g. `(val: i32) => val * x`).
     // A minimal locals map from the parsed params so inferInitType can resolve identifiers.
@@ -4580,6 +4645,8 @@ class WasicTranspiler {
           if (t !== "string") paramLocals.set(bm[1], t);
         }
       }
+      // a closure in scope is inferred by what it RETURNS (calleeFns), not as its i32 pointer
+      for (const c of calleeFns) paramLocals.delete(c.name);
       return paramLocals;
     };
 
@@ -4609,13 +4676,13 @@ class WasicTranspiler {
             if (vm) scope.set(vm[1], mapType(vm[2]) as WatType);
           }
           const retExpr = retLine.replace(/^return\s+/, "").replace(/;$/, "").trim();
-          result = inferInitType(retExpr, scope, this.enumValues, this.functions);
+          result = inferInitType(retExpr, scope, this.enumValues, inferFns);
         }
       }
     } else {
       const rawExpr = body.slice(bodyStart).trim().replace(/;$/, "");
       if (result === null) {
-        result = inferInitType(rawExpr, inferenceScope(), this.enumValues, this.functions);
+        result = inferInitType(rawExpr, inferenceScope(), this.enumValues, inferFns);
       }
       innerBodyLines = result !== null ? [`return ${rawExpr};`] : [`${rawExpr};`];
     }
@@ -5121,10 +5188,10 @@ class WasicTranspiler {
       let anonM: RegExpExecArray | null;
       while ((anonM = anonRe.exec(typeArgStr)) !== null) {
         const fname = anonM[1];
-        // 'number' in anonymous struct type args maps to i32 (pointer/id semantics),
-        // not f64 — these fields are typically namePtr, typeId, scopeId, addr etc.
+        // `number` in an inline element type is a number, f64 (step C, 2026-12-11; it was i32,
+        // "pointer/id semantics", which laid out `{ b: number }` holding 2.5 as an i32 word: 9b).
         const rawFtype = anonM[2];
-        const ftype = (rawFtype === "number") ? "i32" : (mapType(rawFtype) as WatType);
+        const ftype = mapType(rawFtype) as WatType;
         const fsize = (ftype === "f64" || ftype === "i64") ? 8 : 4;
         if (fsize === 8 && anonOffset % 8 !== 0) anonOffset += 4;
         anonFields.push({ name: fname, type: ftype, offset: anonOffset, size: fsize });
@@ -9739,9 +9806,8 @@ ${arms.join("\n")}
       /^(\w+)\[([^\]]+)\]\.(toLowerCase|toUpperCase)\s*\(\s*\)$/,
     );
     if (strSubCaseMatch && locals.get(strSubCaseMatch[1]) === "string") {
-      this.checkStringIndex(initExpr, strSubCaseMatch[2], locals);
       this.needsStringExtHelpers = true;
-      const idxWat = this.emitExpr(strSubCaseMatch[2].trim(), locals, "i32");
+      const idxWat = this.stringIndexWat(strSubCaseMatch[2], locals);
       const caseHelper = strSubCaseMatch[3] === "toLowerCase"
         ? "$__str_to_lower"
         : "$__str_to_upper";
@@ -9757,10 +9823,9 @@ ${arms.join("\n")}
     // str[idx] — single-character substring (same as charAt)
     const strSubscriptMatch = initExpr.match(/^(\w+)\[([^\]]+)\]$/);
     if (strSubscriptMatch && locals.get(strSubscriptMatch[1]) === "string") {
-      this.checkStringIndex(initExpr, strSubscriptMatch[2], locals);
       this.needsStringExtHelpers = true;
       this.needsStrIndex = true;
-      const idxWat = this.emitExpr(strSubscriptMatch[2].trim(), locals, "i32");
+      const idxWat = this.stringIndexWat(strSubscriptMatch[2], locals);
       return [
         `(call $__str_index (local.get $${strSubscriptMatch[1]}_ptr) (local.get $${
           strSubscriptMatch[1]
@@ -10189,10 +10254,9 @@ ${arms.join("\n")}
           (locals.get(charSubCP[1]) === "string" || this.moduleStringConsts.has(charSubCP[1])) &&
           !this.arrayVars.has(charSubCP[1])
         ) {
-          this.checkStringIndex(part, charSubCP[2], locals);
           this.needsStringExtHelpers = true;
           this.needsStrIndex = true;
-          const idxWat = this.emitArrayIndex(charSubCP[2].trim(), locals);
+          const idxWat = this.stringIndexWat(charSubCP[2], locals);
           const sc = this.moduleStringConsts.get(charSubCP[1]);
           const ptrW = sc ? `(i32.const ${sc[0]})` : `(local.get $${charSubCP[1]}_ptr)`;
           const lenW = sc ? `(i32.const ${sc[1]})` : `(local.get $${charSubCP[1]}_len)`;
@@ -11187,19 +11251,20 @@ ${prefixed}
     return null;
   }
 
-  /** A string index must be an integer (owner, 2026-10-15): a float one, `s[pos]` with `pos: f64`,
-   *  is a compile error, since JavaScript gives `undefined` for a fractional index and wasm would
-   *  truncate it. Narrows D3, which keeps the conversion for ARRAY indices and positions. */
-  private checkStringIndex(expr: string, idx: string, locals: Map<string, WatType>): void {
+  /** A string index as the i32 `$__str_index` / `$__str_char_code_at` take. A FLOAT index,
+   *  `s[pos]` with `pos: number` (step C, 2026-12-11; it was the owner's float-index refusal of
+   *  2026-10-15, a hint-only rule): JavaScript's rule, an integral value indexes and anything else
+   *  (1.5, NaN, ±Infinity) is `undefined`. `$__f64_str_index` gives -1 for those, which both
+   *  helpers read as out of range; -0 indexes 0, as `s[-0]` does. */
+  private stringIndexWat(idx: string, locals: Map<string, WatType>): string {
     // Judged by what the index EMITS at i32: a float arrives truncated. inferExprType alone called
     // `i + 1` of an i32 `i` an f64.
     const mark = this.diagnostics.length;
     const w = this.quietEmit(() => this.emitExpr(idx.trim(), locals, "i32")).trim();
     this.diagnostics.length = mark;
-    if (/^\(i32\.trunc_(?:sat_)?f(?:64|32)_[su]\b/.test(w)) {
-      const msg = floatStringIndexDiagnostic(expr, idx);
-      if (!this.diagnostics.includes(msg)) this.diagnostics.push(msg);
-    }
+    if (!/^\(i32\.trunc_(?:sat_)?f(?:64|32)_[su]\b/.test(w)) return this.emitExpr(idx.trim(), locals, "i32");
+    this.needsF64StrIndex = true;
+    return `(call $__f64_str_index ${this.emitExpr(idx.trim(), locals, "f64")})`;
   }
 
   /** A STRING argument as its (ptr, len) pair: what emitStringPtrLen reads directly, else a
@@ -11476,10 +11541,9 @@ ${prefixed}
       (locals.get(strCharSub[1]) === "string" || this.moduleStringConsts.has(strCharSub[1])) &&
       !this.arrayVars.has(strCharSub[1])
     ) {
-      this.checkStringIndex(expr, strCharSub[2], locals);
       this.needsStringExtHelpers = true;
       this.needsStrIndex = true;
-      const idxWat = this.emitArrayIndex(strCharSub[2].trim(), locals);
+      const idxWat = this.stringIndexWat(strCharSub[2], locals);
       const sc = this.moduleStringConsts.get(strCharSub[1]);
       const ptrW = sc ? `(i32.const ${sc[0]})` : `(local.get $${strCharSub[1]}_ptr)`;
       const lenW = sc ? `(i32.const ${sc[1]})` : `(local.get $${strCharSub[1]}_len)`;
@@ -14377,6 +14441,14 @@ ${prefixed}
             return [`(i32.const ${ptr})`];
           }
         }
+        // An imported `.wasm` function's i32 parameter takes ToInt32 of the argument, as a call
+        // from JavaScript does (the JS API's ToWebAssemblyValue). A `number` argument (an f64
+        // field, `lookup_symbol(target.namePtr)`) went in as an f64: an invalid module (step C).
+        // So does a wasMath function's, under N5 (its TypeScript body takes `a | 0`; without N5
+        // a float argument is refused, D3, "passed to 'i32.div'").
+        if (
+          paramType === "i32" && (fn.isPhase18Import || (fn.wasmathWat && this.numberModel))
+        ) return [this.emitToInt32(a, locals)];
         return [this.emitExpr(a, locals, this.literalArgType(fn.params[i], a, paramType))];
       });
       // Fill in default values for omitted trailing params
@@ -14941,6 +15013,11 @@ ${prefixed}
             // an unsigned value (`(n >>> 0)`, a `%` of one) is an i32, never the context's type:
             // in an f32 slot `(n >>> 0) % 10` ran as f32 arithmetic on a signed value (RB5)
             (this.isUnsignedValue(lhs) ? "i32" : undefined) ?? _dotFieldType ??
+            // a TUPLE element, `p[0]` of a `[number, number]`: its field's type, not the tuple's
+            // pointer (number model step C: `p[0] + p[1]` converted two f64 loads as i32s)
+            (/^\w+\[\d+\]$/.test(lhs.trim()) && !this.arrayVars.has(_lhsLeadId ?? "")
+              ? this.fieldOfExpr(lhs, locals)?.type as WatType | undefined
+              : undefined) ??
             this.instanceMethodResult(lhs) ??
             // a field of a call's result, `c.bump().n * 2`: the field's type, not `c`'s (step B)
             this.callResultField(lhs, locals)?.field.type ??
@@ -14987,19 +15064,12 @@ ${prefixed}
           const rhsLit1 = rhs.match(/^["'](.*)["']$/);
           const lhsLit1 = lhs.match(/^["'](.*)["']$/);
           const rhsSubM = rhs.match(/^(\w+)\[([^\]]+)\]$/);
-          // a float index refused here too (the owner's rule; checkStringIndex)
-          if (lhsSubM && locals.get(lhsSubM[1]) === "string") {
-            this.checkStringIndex(lhs, lhsSubM[2], locals);
-          }
-          if (rhsSubM && locals.get(rhsSubM[1]) === "string") {
-            this.checkStringIndex(rhs, rhsSubM[2], locals);
-          }
           if (
             lhsSubM && locals.get(lhsSubM[1]) === "string" && rhsLit1 && rhsLit1[1].length === 1
           ) {
             this.needsStringExtHelpers = true;
             const charCode = rhsLit1[1].charCodeAt(0);
-            const idxWat = this.emitExpr(lhsSubM[2].trim(), locals, "i32");
+            const idxWat = this.stringIndexWat(lhsSubM[2], locals);
             const codeWat = `(call $__str_char_code_at (local.get $${lhsSubM[1]}_ptr) (local.get $${
               lhsSubM[1]
             }_len) ${idxWat})`;
@@ -15013,7 +15083,7 @@ ${prefixed}
           ) {
             this.needsStringExtHelpers = true;
             const charCode = lhsLit1[1].charCodeAt(0);
-            const idxWat = this.emitExpr(rhsSubM[2].trim(), locals, "i32");
+            const idxWat = this.stringIndexWat(rhsSubM[2], locals);
             const codeWat = `(call $__str_char_code_at (local.get $${rhsSubM[1]}_ptr) (local.get $${
               rhsSubM[1]
             }_len) ${idxWat})`;
@@ -15060,6 +15130,9 @@ ${prefixed}
             this.arrayVars.has(rhsT.match(/^\w+/)![0])) &&
           (rhsBase === "f64" || rhsBase === "f32")) ||
           (/^(?:this|\w+)(?:\[[^\]]+\])?(?:\.\w+)+$/.test(rhsT) &&
+            /^f(64|32)$/.test(this.fieldOfExpr(rhsT, locals)?.type ?? "")) ||
+          // a tuple element declared float, `p[1]` of a `[number, number]` (step C)
+          (/^\w+\[\d+\]$/.test(rhsT) && !this.arrayVars.has(rhsT.match(/^\w+/)![0]) &&
             /^f(64|32)$/.test(this.fieldOfExpr(rhsT, locals)?.type ?? ""));
         const rhsKnownFloat = /^-?\d+\.\d*([eE][+-]?\d+)?$|^-?\d+[eE][+-]?\d+$/.test(rhsT) ||
           (/^\w+$/.test(rhsT) && (rhsBase === "f64" || rhsBase === "f32")) || rhsDeclFloat;
@@ -17167,13 +17240,25 @@ ${prefixed}
           );
           stmts.push(`(i32.store (local.get $${varName}) (i32.const ${n}))`);
         } else {
-          // Runtime length: new Int32Array(n) — n may be a variable or expression
-          const lenWat = this.emitExpr(argsStr, locals, "i32");
+          // Runtime length: new Int32Array(n) — n may be a variable or expression, evaluated once.
+          // A `number` length converts as JavaScript's ToIndex (step C, 2026-12-11; it was
+          // refused as float-to-int): the integer part, a RangeError when negative.
+          const mark = this.diagnostics.length;
+          const probe = this.quietEmit(() => this.emitExpr(argsStr, locals, "i32")).trim();
+          this.diagnostics.length = mark;
+          let lenWat: string;
+          if (/^\(i32\.trunc_(?:sat_)?f(?:64|32)_[su]\b/.test(probe)) {
+            this.useI32Fit("ta_len");
+            lenWat = `(call $__i32_fit_ta_len ${this.emitExpr(argsStr, locals, "f64")})`;
+          } else {
+            lenWat = this.emitExpr(argsStr, locals, "i32");
+          }
           const sizeWat = shift === 0
-            ? `(i32.add (i32.const 8) ${lenWat})`
-            : `(i32.add (i32.const 8) (i32.shl ${lenWat} (i32.const ${shift})))`;
+            ? `(i32.add (i32.const 8) (local.get $__ta_len))`
+            : `(i32.add (i32.const 8) (i32.shl (local.get $__ta_len) (i32.const ${shift})))`;
+          stmts.push(`(local.set $__ta_len ${lenWat})`);
           stmts.push(`(local.set $${varName} (call $__malloc ${sizeWat}))`);
-          stmts.push(`(i32.store (local.get $${varName}) ${lenWat})`);
+          stmts.push(`(i32.store (local.get $${varName}) (local.get $__ta_len))`);
         }
         return stmts.join("\n      ");
       }
@@ -18085,7 +18170,9 @@ ${prefixed}
           const endArg = args[2];
           const helperKey = `fill_${taInfoS.elemType}`;
           this.typedArrHelpers.add(helperKey);
-          const valWat = this.emitExpr(val, locals, taInfoS.elemType);
+          const valWat = taInfoS.elemType === "i32"
+            ? this.emitToInt32(val, locals) // ToInt32, as the element store (step C)
+            : this.emitExpr(val, locals, taInfoS.elemType);
           const startWat = startArg
             ? this.emitExpr(startArg.trim(), locals, "i32")
             : "(i32.const 0)";
@@ -18232,15 +18319,13 @@ ${prefixed}
       const taInfoW = this.typedArrayVars.get(arrWriteMatch[1]);
       if (taInfoW) {
         const idxWat = this.emitArrayIndex(arrWriteMatch[2], locals);
-        // An integer typed array's element store converts modulo 2^n, as in JavaScript: a literal
-        // that does not fit i32 (`u32[0] = 4000000000`) is wrapped, not refused (sw160)
-        this.toInt32Depth++;
-        let valWat: string;
-        try {
-          valWat = this.emitExpr(arrWriteMatch[3], locals, taInfoW.elemType);
-        } finally {
-          this.toInt32Depth--;
-        }
+        // An integer typed array's element store converts as JavaScript does, ToInt32, then the
+        // store's width wraps it: a literal that does not fit i32 (`u32[0] = 4000000000`) is
+        // wrapped, not refused (sw160); a `number` (NaN, ±Infinity 0) and an i32 `+ - *` that
+        // leaves the range wrap too (step C, 2026-12-11: the number was refused as float-to-int).
+        const valWat = taInfoW.elemType === "i32"
+          ? this.emitToInt32(arrWriteMatch[3], locals)
+          : this.emitExpr(arrWriteMatch[3], locals, taInfoW.elemType);
         const addrWat = taInfoW.shift === 0
           ? `(i32.add (i32.add (local.get $${arrWriteMatch[1]}) (i32.const 8)) ${idxWat})`
           : `(i32.add (i32.add (local.get $${
@@ -18958,6 +19043,12 @@ ${prefixed}
       setConsoleDiagnosticSink((msg) => {
         if (this.emitDiagSuppressDepth === 0) this.diagnostics.push(msg);
       });
+      // N5: a call argument into an i32 parameter takes ToInt32 (src/number_model.ts)
+      setToInt32Resolver(
+        this.numberModel
+          ? (arg, locs) => this.emitToInt32(arg, locs as Map<string, WatType>)
+          : undefined,
+      );
       // H12 (2026-09-30): an expression console_log.ts's exprToWat has no handler for goes to
       // emitExpr, the more complete emitter, before it may fall to a stub. Speculative: every
       // diagnostic it raises is rolled back, a stub or `unreachable` in its output is a refusal,
@@ -19088,6 +19179,7 @@ ${prefixed}
       setInstanceofResolver(undefined);
       setStringExprResolver(undefined);
       setConsoleDiagnosticSink(undefined);
+      setToInt32Resolver(undefined);
       setExprFallbackResolver(undefined);
       setNullishResolver(undefined);
       setLogicalResolver(undefined);
@@ -19495,6 +19587,12 @@ ${prefixed}
       setConsoleDiagnosticSink((msg) => {
         if (this.emitDiagSuppressDepth === 0) this.diagnostics.push(msg);
       });
+      // N5: a call argument into an i32 parameter takes ToInt32 (src/number_model.ts)
+      setToInt32Resolver(
+        this.numberModel
+          ? (arg, locs) => this.emitToInt32(arg, locs as Map<string, WatType>)
+          : undefined,
+      );
       // H12 (2026-09-30): an expression console_log.ts's exprToWat has no handler for goes to
       // emitExpr, the more complete emitter, before it may fall to a stub. Speculative: every
       // diagnostic it raises is rolled back, a stub or `unreachable` in its output is a refusal,
@@ -19625,6 +19723,7 @@ ${prefixed}
       setInstanceofResolver(undefined);
       setStringExprResolver(undefined);
       setConsoleDiagnosticSink(undefined);
+      setToInt32Resolver(undefined);
       setExprFallbackResolver(undefined);
       setNullishResolver(undefined);
       setLogicalResolver(undefined);
@@ -24212,7 +24311,15 @@ ${sum}
     // prints and concatenates as JavaScript's does; `$__str_is_nullish` tells it from a real
     // string. Allocated only when `$__str_index` is used, so no other module's data moves.
     const undefOff = this.needsStrIndex ? this.allocString("undefined")[0] : undefined;
-    const index = undefOff === undefined ? "" : `
+    const f64Index = !this.needsF64StrIndex ? "" : `
+  ;; ── f64_str_index: a number string index; integral → itself, else -1 (out of range:
+  ;; JavaScript's undefined for s[1.5], s[NaN]) ───────────────────────────────────────────
+  (func $__f64_str_index (param $x f64) (result i32) (local $t i32)
+    (local.set $t (i32.trunc_sat_f64_s (local.get $x)))
+    (select (local.get $t) (i32.const -1)
+      (f64.eq (f64.convert_i32_s (local.get $t)) (local.get $x)))
+  )`;
+    const index = f64Index + (undefOff === undefined ? "" : `
   ;; ── str_index: s[i], one character; out of range, the string "undefined" (JavaScript's
   ;; undefined, as printed and concatenated). charAt keeps "" ($__str_char_at). ──────────────
   (func $__str_index (param $ptr i32) (param $len i32) (param $i i32) (result i32 i32)
@@ -24220,7 +24327,7 @@ ${sum}
       (then (return (i32.const ${undefOff}) (i32.const 9))))
     (i32.add (local.get $ptr) (local.get $i))
     (i32.const 1)
-  )`;
+  )`);
     const nullish = !this.needsStrNullish && undefOff === undefined ? "" : `
   ;; ── str_is_nullish: a string that is null / undefined: no text${
       undefOff === undefined ? "" : `, or $__str_index's "undefined"`
@@ -24997,6 +25104,11 @@ ${sum}
           this.typedArrayVars.set(varName, { taType, ...taInfo, length });
           declaredLocals.push([varName, "i32"]);
           locals.set(varName, "i32");
+          // a runtime length is evaluated once, into $__ta_len
+          if (!/^\d+$/.test(argStr) && !argStr.startsWith("[") && !locals.has("__ta_len")) {
+            declaredLocals.push(["__ta_len", "i32"]);
+            locals.set("__ta_len", "i32");
+          }
           continue;
         }
       }
@@ -27461,6 +27573,11 @@ ${sum}
             this.typedArrayVars.set(varName2, { taType: taType2, ...taInfo2, length: length2 });
             startLocals.set(varName2, "i32");
             startDeclaredLocals.push([varName2, "i32"]);
+            // a runtime length is evaluated once, into $__ta_len
+            if (!/^\d+$/.test(argStr2) && !argStr2.startsWith("[") && !startLocals.has("__ta_len")) {
+              startLocals.set("__ta_len", "i32");
+              startDeclaredLocals.push(["__ta_len", "i32"]);
+            }
             continue;
           }
         }
@@ -28492,13 +28609,21 @@ export async function compileWasiTs(
       // downgrade it to a "skipping" warning, which would bury it and then fail
       // later with a confusing "unknown function" at the call site.
       if (_err instanceof Error && /^wasic:/.test(_err.message)) throw _err;
+      // A merge refusal (`wasmmerge:`, sw222 / a full runtime) fails the compile too, with its
+      // message (it names the fix), as a result rather than a throw.
+      if (/^wasmmerge:/.test(reason)) return { success: false, error: reason };
       console.warn(`  ⚠️  Cannot process imported WASM ${entry.filePath} — skipping (${reason})`);
     }
   }
 
   const tooLarge = sourceTooLarge(tsPath, source);
   if (tooLarge) return { success: false, error: tooLarge };
-  const transpiler = new WasicTranspiler(source, "wasi", allExternalFuncs);
+  // the number model's N5, behind its internal switch until step F (src/number_model.ts)
+  const transpiler = new WasicTranspiler(
+    numberModelOn() ? readAliasesAsNumber(source) : source,
+    "wasi",
+    allExternalFuncs,
+  );
   let wat: string;
   try {
     wat = transpiler.transpile(name);
@@ -28696,13 +28821,20 @@ export async function compileLibTs(tsPath: string, outPath?: string): Promise<Wa
       // downgrade it to a "skipping" warning, which would bury it and then fail
       // later with a confusing "unknown function" at the call site.
       if (_err instanceof Error && /^wasic:/.test(_err.message)) throw _err;
+      // A merge refusal (`wasmmerge:`, sw222 / a full runtime) fails the compile too, with its
+      // message (it names the fix), as a result rather than a throw.
+      if (/^wasmmerge:/.test(reason)) return { success: false, error: reason };
       console.warn(`  ⚠️  Cannot process imported WASM ${entry.filePath} — skipping (${reason})`);
     }
   }
 
   const tooLarge = sourceTooLarge(tsPath, source);
   if (tooLarge) return { success: false, error: tooLarge };
-  const transpiler = new WasicTranspiler(source, "library", allExternalFuncs2);
+  const transpiler = new WasicTranspiler(
+    numberModelOn() ? readAliasesAsNumber(source) : source, // N5 (src/number_model.ts)
+    "library",
+    allExternalFuncs2,
+  );
   let wat: string;
   try {
     wat = transpiler.transpile(name);

@@ -105,3 +105,43 @@ Deno.test("the allocator unifies by the exported __heap_ptr when $__malloc was i
   assert(!/131072/.test(r.globalWat), `a private heap was kept:\n${r.globalWat}`);
   assert(/\(mut i32\) \(i32\.const 0\)/.test(r.globalWat), `the state global lost its 0:\n${r.globalWat}`);
 });
+
+// ── sw222 (owner 2026-12-11, option (c)): a module with its OWN upward bump heap is refused ─────
+// It was placed at 131072 in the one shared memory, and wasic's heap grew over it (the Phase 18
+// symbol table's lookups failed once records were 32 bytes). Each case as the backend prints it.
+Deno.test("a module whose global bump-allocates upward is refused, naming the instance path", () => {
+  const lib = printed(`(module
+    (global $free (mut i32) (i32.const 0))
+    (func (export "put") (param i32) (result i32) (local i32)
+      (local.set 1 (global.get $free))
+      (i32.store (local.get 1) (local.get 0))
+      (global.set $free (i32.add (local.get 1) (i32.const 4)))
+      (local.get 1))
+    (memory 1))`);
+  const err = assertThrows(() => mergeWasmWat(lib, "bumplib", 0), Error, "keeps its OWN heap");
+  assert(/^wasmmerge:/.test(err.message), err.message);
+  assert(/instance via WIT\/bindgen/.test(err.message), err.message);
+});
+
+Deno.test("a counter global (no heap) and a stack pointer that grows down still merge", () => {
+  // `n = n + 1` sets itself plus a constant, but its value is no store address
+  const counter = printed(`(module
+    (global $n (mut i32) (i32.const 0))
+    (func (export "tick") (result i32)
+      (global.set $n (i32.add (global.get $n) (i32.const 1)))
+      (i32.store (i32.const 64) (global.get $n))
+      (global.get $n))
+    (memory 1))`);
+  mergeWasmWat(counter, "counterlib", 0); // must not throw
+  // a stack frame: the pointer moves DOWN, stores go through the new value
+  const stack = printed(`(module
+    (global $sp (mut i32) (i32.const 65536))
+    (func (export "frame") (param i32) (result i32) (local i32)
+      (local.set 1 (i32.sub (global.get $sp) (i32.const 16)))
+      (global.set $sp (local.get 1))
+      (i32.store (local.get 1) (local.get 0))
+      (global.set $sp (i32.add (local.get 1) (i32.const 16)))
+      (i32.load (local.get 1)))
+    (memory 1))`);
+  mergeWasmWat(stack, "stacklib", 0); // must not throw
+});

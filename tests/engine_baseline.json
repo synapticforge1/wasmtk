@@ -1504,6 +1504,16 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "4p_NumberModelStepC": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4p_TypedArrayLengthRangeError": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "reject"
+  },
   "51_AtCharCodeChain": {
     "wasmtime": "match",
     "wasmer": "match",

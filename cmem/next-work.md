@@ -85,6 +85,57 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
   both versions): a local closure capturing a string (lifted by the inline-arrow pass, Phase 5g,
   not `injectClosureCaptures`); a module-level typed array read inside a function is refused
   (`Unsupported expression: fa[1]`).
+- **Step C IN PROGRESS 2026-12-11 on `feat/number-model-c-2026-12-11` (from `main` `ac03c832`;
+  UNCOMMITTED).** Part 1, the hint-only refusals a plain-number program hits, each now JavaScript's
+  conversion (cases in `4p_NumberModelStepC.ts`, `4p_TypedArrayLengthRangeError.ts`):
+  - float string index retired: `stringIndexWat` (5 sites); a `number` index goes through
+    `$__f64_str_index` (integral → itself, else -1 = out of range = `undefined`; -0 is 0). The
+    diagnostic, its class `float-index` and typed_decl's 4 refusal cases are gone; typed_decl has
+    an accepted case instead.
+  - an integer typed array's element store and `fill` take ToInt32 (`emitToInt32`, the existing
+    `$__i32_toint32`); a runtime length is ToIndex (`$__i32_fit_ta_len`: the integer part, NaN 0,
+    a RangeError below 0), evaluated once (`$__ta_len`; it was emitted twice).
+  - an unannotated returned arrow: its type from the factory's declared function type
+    (`): Scaler`), and a call of a closure in scope by what it returns (`parseReturnArrow`'s
+    `calleeFns`; `inferInitType`'s rule 3 read the closure's i32 pointer first).
+  - `9b`: an inline element type's `number` field is f64 (`inlineElementStruct`); an imported
+    `.wasm` function's i32 parameter takes ToInt32 of its argument, as a JS caller's does
+    (`isPhase18Import`), which made `18_Multi-Scope…` valid again.
+  - harness: `plain_numbers.ts` is the one rewrite (corpus_matrix.ts re-exports it); a variable
+    NAMED like a type (`const f32: Float32Array`, 7d) is rewritten only in a type position.
+  **pncheck 437 / 454** (from 425 / 452): the 17 left are 12 deliberate refusals, 2 2-D printing,
+  2 N3 (`48_`), `11c` (harness). Found, not step C: sw221 (compiler-bugs.md), arrows passed as
+  closure values (a capture-free or module-level one traps; an alias-annotated one is three bugs).
+  Still typed-only (goes with N5): an f64 field into a user function's `i32` parameter in a
+  declaration, `const r: i32 = g(t.a)`, is an invalid module (in `console.log` it is refused).
+  **Part 2, N5, staged behind an INTERNAL switch (owner 2026-12-11, plan § C):**
+  `WASMTK_NUMBER_MODEL=1` → `src/number_model.ts` `readAliasesAsNumber` (a source pre-pass at both
+  `new WasicTranspiler` sites: `i32` / `u32` / `f32` / `f64` in a type position → `number`, alias
+  declarations dropped, wasMath calls / imports / strings / comments kept, lines kept). Off by
+  default: the gate is unchanged. `pncheck --n5` compiles the corpus AS WRITTEN with it on (and
+  copies `src` recursively and a program's `./x.wasm` + `.wit`). 9b's fix (inline-type `number`
+  → f64) is on by default: it exposed sw222 (an imported module's own bump region in the shared
+  memory met wasic's heap in `18_Multi-Scope…`), now refused at the merge (owner's option (c),
+  compiler-bugs.md); `18` expects that refusal.
+  First `--n5` sample: 41 / 42 (`30_I32OverflowThrows` gives JavaScript's answer; `18` is sw222).
+  Golden after part 1 (re-recorded, intended): 48 entries, all `$__ta_len` (a runtime typed-array
+  length evaluated once; the dynrt / json / set / map bundles' libraries), the ToInt32 element
+  stores (7d, 31; 145 bytes less data: no `*` RangeError text), 7f's index, the two new `4p`.
+  **N5's work list (first full `--n5`: 441 / 471), worked through:**
+  - a wasMath i32 parameter takes ToInt32 under N5 (its TypeScript body applies `| 0`): the user
+    call path (`fn.wasmathWat && this.numberModel`, with `isPhase18Import`) and the console
+    printer's (`setToInt32Resolver` → `intArgWat`, set only under N5); 9 programs + 17.
+  - the N5 rewrite's type position no longer counts `(` `,` `[` (`console.log(f32)`, 7d).
+  - a tuple element in arithmetic, `p[0] + p[1]` of a `[number, number]`: its field's type on both
+    sides (lhsType, rhsDeclFloat); it converted two f64 loads as i32s, an invalid module (23; ON BY
+    DEFAULT, a plain-TS bug; case in `4p`).
+  - sw223 (host.ts `samePath`, a rounded Windows file ID): FIXED, on by default (1_signals).
+  - pncheck copies a program's `./dir/x.ts` imports too (11c, both modes).
+  - the f32 asides: under N5 both match Deno (`4 2.5`: a boxed f32 cell shared by closures, a
+    factory arrow `: f32`); without the switch they stay refused, as staged.
+  - D3 does not fire anywhere in the N5 corpus; it stays as a safety net (a truncation wasic made).
+  **Now: `--n5` 454 / 471, plain 438 / 454.** The N5 misses = plain's 16 (12 deliberate refusals,
+  2 2-D printing, 2 N3) + `18` (sw222's refusal, deliberate). **Step C is done.**
 - **Found 2026-12-10 (H48 measuring; step A's validation caught both, exit 1, no silent output):**
   the i32 intrinsic `__heapPtr()` stored into a `number` local (`local.set` f64 got i32), and used
   in f64 arithmetic (`(__heapPtr() - h0) / N`: `f64.sub` got an i32, a stray value at function

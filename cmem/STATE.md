@@ -1,10 +1,10 @@
 # STATE: wasmtk
 
-Updated: 2026-12-11, step B done and committed
+Updated: 2026-12-11, step C done (committed on its branch, not pushed)
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Working branch: `main` (`feat/number-model-b-2026-12-11` merged 2026-12-11: sw218, review round 7, step B); `review/2026-12-10` pushed
+- Working branch: `feat/number-model-c-2026-12-11` (from `main` `ac03c832`, step C, committed, not pushed); step B merged to `main` 2026-12-11; `review/2026-12-10` pushed
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5 (Node through fnm)
@@ -39,13 +39,20 @@ Updated: 2026-12-11, step B done and committed
   After it (committed as a second commit): Float32Array printing / string conversion, -0 in string conversion;
   full gate GREEN again; pncheck 425 / 452. Step B's list is DONE; the f32 asides and `9b` move to
   step C (next-work.md)
+- Step C (next-work.md § "Step C"): part 1 done, the hint-only refusals a plain program hits
+  (float string index, typed-array ToInt32 stores and ToIndex lengths, returned-arrow types, an
+  import's i32 argument ToInt32, a tuple element's type in arithmetic); tests
+  `4p_NumberModelStepC.ts`, `4p_TypedArrayLengthRangeError.ts`. Part 2, N5, behind an internal
+  switch (owner 2026-12-11): `WASMTK_NUMBER_MODEL=1`, `src/number_model.ts`; `pncheck --n5`; its
+  work list done (wasMath i32 parameters ToInt32, the f32 asides match). **pncheck: plain 438 / 454,
+  `--n5` 454 / 471**, the rest refusals / 2-D printing / N3, and `18` = sw222's refusal. sw222
+  fixed by refusal (owner's option (c): a merged module with its own bump heap is refused; 9b's
+  f64 fields on by default), sw223 fixed, sw221 open.
 
 ## Next
-1. Step C (retire the hint-only rules, N5), with the f32 asides,
-   `9b` and the external call's f64 argument (next-work.md); sw218 and step B get their re-review
-   with the next "review"
+1. Step D (benchmarks with the switch on, integer inference). sw218 and steps B / C get their re-review with the next "review"
 2. H48: the ceiling run (allocate until the module traps), then the answer (memory-model-design.md)
-3. Steps C–F of the number model (E: exact float `%` = sw145/sw146; BG1); then P1 (deno-exit-plan.md)
+3. Steps D–F of the number model (E: exact float `%` = sw145/sw146; BG1); then P1 (deno-exit-plan.md)
 4. The H38 pass; H12 audit round 3 (43 open silent rows); `--self-check` on linux-x64 (WSL)
 
 ## Waiting on owner

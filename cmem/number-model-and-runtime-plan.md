@@ -147,6 +147,11 @@ wasmtk's mathlib).
   silent-wrong, the 2 runtime failures — 35 programs, each a corpus test already.
 - **C. Retire the hint-only rules** (item 3) and read the aliases as `number` (N5): the 19 refusals
   minus the 2-D printing gap (a feature, kept).
+  **Staging decided 2026-12-11 (owner, asked: "Internal switch"):** N5 and D3's retirement are built
+  behind an INTERNAL compiler switch, off by default (no CLI flag, no user hint), so the gate stays
+  green; `pncheck` and step D's benchmarks run with it on; step F flips the default and moves the
+  corpus and the harnesses at once, as planned. (Not chosen: N5 on now, which pulls F's harness
+  move into C with the gate red until then; inference before N5.)
 - **D. Benchmarks** (item 8), then **integer inference** (item 4), each rule with an out-of-range
   test; size and time measured against C.
 - **E. `undefined` (item 5), exact float `%` (item 6), and a checked `bigint`** (BG1, owner

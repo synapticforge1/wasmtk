@@ -28,6 +28,61 @@ object-literal fragment, so the block became a WAT comment, at module level and 
 multi-line form. Bare blocks stay unsupported (block scoping is a feature). Test:
 `5e_OneLineBlockRefused.ts` (`@expect-fail: compile`).
 
+## FIXED 2026-12-11 (step C, uncommitted): sw223, "the output is the input file" for another file
+
+`wasic 1_signals.ts -o 1_signals.wasm` in a scratch folder refused: "the output '1_signals.wasm'
+is the input file". `host.samePath` compares the files' `ino` / `dev` (sw113, to catch a hard
+link); on Windows the 64-bit file ID arrives through Deno's `node:fs` ROUNDED past 2^53 (even with
+`bigint: true`), and `1_signals.ts` and `1_signals.wat` (the WAT beside the output, also checked)
+shared the rounded 9570149209104140. Loud, but it refuses a good compile, at random, by file IDs
+(found by `pncheck --n5`). **Fixed:** an exact (safe-integer) ID decides as before; a rounded one
+says "the same file" only with what a hard link shares too: both linked more than once, the same
+size, mtime and birth time. outpath's hard-link case still refused (23 / 23). No corpus test: the
+IDs a folder gets cannot be arranged.
+
+## FIXED sw222 (found 2026-12-11, step C; fixed by refusal, owner's option (c)): an imported `.wasm` module's own heap met wasic's
+
+`18_Multi-ScopeScaleAndMemoryLongevityTest` imports `18_symbol_table.wasm`, whose `insert_symbol`
+bump-allocates 12-byte entries from its own global (131072 = 128 KiB) upward in the ONE shared
+memory; wasic's heap starts after the data and grows upward too. Nothing kept them apart: past
+131072 wasic's heap overwrote the table and `lookup_symbol` returned -1 (silent corruption).
+Latent before step C; exposed when 9b made the test's inline record `{ namePtr: number; … }` f64
+fields. Options were (a) reserve a stated region and seat `$__heap_ptr` above it, (b) a loud trap
+in `$__malloc` at 131072, (c) refuse the merge. The owner chose (c) (2026-12-11).
+Fix: `mergeWasmWat` (wasmmerge.ts, the no-unification mutable-global branch) refuses a module
+whose global BOTH bump-allocates upward (`global.set N (i32.add …)`, folded or flat) AND is read
+into a local used as a store address: "wasmmerge: '<prefix>' keeps its OWN heap … (sw222)", with
+the fix (allocate through the importer, or keep the module standalone and call it as an instance
+via WIT / bindgen). A counter global and a down-growing stack pointer still merge. Both wasic merge
+sites now fail the compile on a `wasmmerge:` error, with its message (it was downgraded to a
+"skipping" warning). Golden: `18` records the refusal.
+9b's fix (inline-type `number` → f64) is on by default again. Tests:
+`tests/wasmmerge_guard_tests.ts` (the bump module refused; a counter and a stack pointer merge),
+`18_Multi-Scope…` marked `@expect-fail: compile` (the refusal, with its message).
+
+## OPEN sw221 (found 2026-12-11, step C): an arrow declared with a function-type alias
+
+`type Scaler = (v: number) => number; const half: Scaler = (v: number): number => v / 2;` — the
+annotation names the alias, and the variable is typed by `mapType("Scaler")`, a number. Three
+faces, the same on 3.0.0 and typed (`f64`), so not the number model's:
+- at module level, called: `half(5)` → "undefined func `$half`" (loud);
+- at module level, passed to a function taking a `Scaler`: an INVALID module (`local.set` of the
+  f64 local `$half` gets the closure's i32);
+- inside a function, passed on: compiles, and TRAPS at run time, "indirect call type mismatch"
+  (Deno prints 5) — the worst of the three.
+- a module-level arrow WITHOUT the annotation, passed to a closure factory, `doubler(half)(5)`
+  (`doubler(f: Scaler): Scaler { return (v) => f(v) * 2; }`): compiles, and TRAPS, typed "call
+  stack exhausted" (3.0.0 too), plain "out of bounds table access".
+- the root, it seems: an arrow that CAPTURES NOTHING, passed as a value to a function taking a
+  closure, inside a function too: `const half = (v: f64): f64 => v / 2; doubler(half)` traps
+  ("indirect call type mismatch", 3.0.0 and typed); `const k: f64 = 2; … => v / k` (a capture,
+  so a heap closure) works. The capture-free arrow is lifted as a plain function, not a closure.
+A capturing arrow inside a function works, and so does a
+`const g: Scaler = makeScaler()` call result inside a function (`5e_ClosureToClosure`). The fix:
+a declaration whose annotation is a `namedFuncTypeAliases` entry (or an inline `(…) => T`) is a
+closure pointer, i32, with the alias's signature for `call_indirect`, at both pre-scans. Test: the
+three faces, typed and plain.
+
 ## OPEN sw219 (found 2026-12-11, step B): a class instance's array FIELD prints its pointer
 
 `console.log(b.items)` (`items: number[]` or `i32[]`, a field of a class instance `b`) prints the

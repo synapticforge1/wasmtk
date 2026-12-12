@@ -512,6 +512,16 @@ function widenNumeric(wat: string, from: string, to: string): string | null {
  *  speculative quietEmit probe). Added 2026-09-29 (H12 sw02): before it, this module had NO error
  *  path, so every unhandled argument became an empty string or a 0 in the output. */
 let _diagnosticSink: ((msg: string) => void) | undefined = undefined;
+/** Under the number model's N5 (src/number_model.ts), wasic's ToInt32 of a call argument for
+ *  an i32 parameter (a wasMath function's, an imported `.wasm` function's), which JavaScript
+ *  applies; without N5 a float there is the float-to-int refusal. Set by wasic. */
+let _toInt32Resolver: ((arg: string, locals: Map<string, string>) => string) | undefined;
+/** Inject (or clear) the N5 ToInt32 resolver for call arguments. */
+export function setToInt32Resolver(
+  fn: ((arg: string, locals: Map<string, string>) => string) | undefined,
+): void {
+  _toInt32Resolver = fn;
+}
 /**
  * Inject the callback that records a console-argument emission this module cannot do correctly;
  * the compiler turns it into an aborting diagnostic. Pass `undefined` to clear it.
@@ -2617,6 +2627,10 @@ function intArgWat(
 ): string {
   const t = watOuterType(w, locals, globals);
   const isInt = ptype === "i32" || ptype === "i64";
+  if (
+    ptype === "i32" && _toInt32Resolver &&
+    (t === "f64" || t === "f32" || /^\(i32\.trunc_f(32|64)_s /.test(w.trimStart()))
+  ) return _toInt32Resolver(arg, locals);
   if (
     isInt && (t === "f64" || t === "f32" || /^\((i32|i64)\.trunc_f(32|64)_s /.test(w.trimStart()))
   ) {

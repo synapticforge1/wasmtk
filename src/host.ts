@@ -338,7 +338,14 @@ function samePath(a: string, b: string): boolean {
   if (name(a) === name(b)) return true;
   try {
     const sa = statSync(a), sb = statSync(b);
-    return sa.ino !== 0 && sa.ino === sb.ino && sa.dev === sb.dev;
+    // A file ID past 2^53 arrives rounded (Windows' 64-bit IDs through Deno's node:fs, even with
+    // `bigint: true`): two different files then share an `ino`, and `wasic x.ts` refused its own
+    // `x.wat` as "the input file" (sw223, 2026-12-11). A rounded ID says "the same file" only with
+    // what a hard link shares too: both linked more than once, the same size and times.
+    if (sa.ino === 0 || sa.ino !== sb.ino || sa.dev !== sb.dev) return false;
+    if (Number.isSafeInteger(sa.ino)) return true;
+    return sa.nlink > 1 && sb.nlink > 1 && sa.size === sb.size && sa.mtimeMs === sb.mtimeMs &&
+      sa.birthtimeMs === sb.birthtimeMs;
   } catch {
     return false; // one of them does not exist yet: different files
   }

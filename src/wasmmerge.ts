@@ -1090,9 +1090,42 @@ export function mergeWasmWat(
           // because they are written before they are read. See cmem/compiler-bugs.md.
           renamed = relocateDataPtrs(renamed);
         } else {
-          // No allocator unification: a hand-written library carrying its OWN bump-allocator
-          // free-pointer global (e.g. the Phase 18 `18_symbol_table.wasm`). Place it at the page-2
-          // boundary (131072) to keep that private heap out of the main module's data + heap region.
+          // No allocator unification. A global that BUMP-ALLOCATES upward (read, then set to itself
+          // plus a size: `global.set N (i32.add …)`) in a module that stores to memory is a private
+          // heap in the ONE shared memory, and nothing keeps it apart from wasic's heap: it was
+          // placed at the page-2 boundary (131072), and wasic's heap, growing upward from its data,
+          // overwrote it once past 128 KiB (sw222, 2026-12-11: `18_symbol_table.wasm`'s lookups
+          // then failed). Refused (owner, 2026-12-11: option (c)), as a full runtime's
+          // `memory.grow` is above: such a module is called as an instance, not merged.
+          // A counter (`n = n + 1`) also sets itself plus a constant; a bump pointer's OLD value
+          // is the address it hands out: read into a local that a store then writes through.
+          const g = String(idx);
+          const bumpsUp = new RegExp(
+            `\\(global\\.set\\s+${g}\\s+\\(i32\\.add\\b|i32\\.add\\s+global\\.set\\s+${g}\\b`,
+          ).test(wat);
+          const readInto = [
+            ...wat.matchAll(new RegExp(`\\(local\\.(?:set|tee)\\s+(\\d+)\\s+\\(global\\.get\\s+${g}\\)`, "g")),
+            ...wat.matchAll(new RegExp(`global\\.get\\s+${g}\\s+local\\.(?:set|tee)\\s+(\\d+)\\b`, "g")),
+          ].map((m) => m[1]!);
+          const storesThrough = readInto.some((k) =>
+            new RegExp(
+              `\\((?:i32|i64|f32|f64)\\.store\\d*(?:\\s+offset=\\d+)?\\s+\\(local\\.get\\s+${k}\\)` +
+                `|local\\.get\\s+${k}\\s+[^()]*?\\b(?:i32|i64|f32|f64)\\.store\\d*\\b`,
+            ).test(wat)
+          );
+          if (bumpsUp && storesThrough) {
+            throw new Error(
+              `wasmmerge: '${prefix}' keeps its OWN heap (global ${g} bump-allocates upward) and ` +
+                `cannot be MERGED. Merged modules share ONE linear memory, and wasic's heap grows ` +
+                `over a private one: its data would be overwritten silently once wasic allocates ` +
+                `enough (sw222).\n` +
+                `  Fix: allocate through the importer (take buffers as parameters, or no heap at ` +
+                `all), or keep this module STANDALONE and call it as an instance via WIT/bindgen — ` +
+                `the right path for any module with its own allocator.`,
+            );
+          }
+          // Any other mutable global (a stack pointer that grows DOWN, state) keeps its place at
+          // the page-2 boundary, as before.
           renamed = replaceConstExpr(renamed, () => 2 * 65536);
           hasMutableGlobals = true;
         }
