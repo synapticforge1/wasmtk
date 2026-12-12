@@ -129,6 +129,7 @@ import { findUntypedDeclarations } from "./decltypes.ts";
 import { MATHLIB_BYTES } from "./wasm/mathlib_bytes.ts";
 import { numberModelOn, readAliasesAsNumber } from "./number_model.ts";
 import { inferIntegerLocals } from "./int_infer.ts";
+import { addF64Fmod } from "./f64_fmod.ts";
 import {
   i32LiteralRangeDiagnostic,
   implicitTruncDiagnostic,
@@ -2599,6 +2600,26 @@ class WasicTranspiler {
   }
 
   /** A `%` at the top level of `s` with an unsigned side: an unsigned value up to 2³² − 1. */
+  /**
+   * The type of a compound numeric operand when it is KNOWN to be a float or a bigint, else null
+   * (the caller's old resolution stands): a float literal or a name declared f64 / f32 inside
+   * makes it f64; a bigint literal or an i64 name, i64; otherwise a top-level `/` makes it f64
+   * (JavaScript's division always gives a float; an i32 `/` is refused anyway). Parentheses
+   * around the whole are looked through.
+   */
+  private compoundNumType(s: string, locals: Map<string, WatType>): WatType | null {
+    let inner = s.trim();
+    while (inner.startsWith("(") && inner.endsWith(")") && parenDepthNeverNegative(inner.slice(1, -1))) {
+      inner = inner.slice(1, -1).trim();
+    }
+    const ids = [...inner.matchAll(/(?<![\w.$])([A-Za-z_$][\w$]*)(?![\w$(])/g)].map((m) => m[1]!);
+    const declOf = (n: string) => watBaseType((locals.get(n) ?? this.moduleGlobals.get(n)?.type) as WatType);
+    if (/(?:^|[^\w.])\d+\.\d/.test(inner) || ids.some((n) => /^f(64|32)$/.test(declOf(n) ?? ""))) return "f64";
+    if (/(?:^|[^\w.])\d+n\b/.test(inner) || ids.some((n) => declOf(n) === "i64")) return "i64";
+    if (this.findBinaryOp(inner, "/") > 0) return "f64";
+    return null;
+  }
+
   private isUnsignedRem(s: string): boolean {
     let u = s.trim();
     while (u.startsWith("(") && u.endsWith(")") && parenDepthNeverNegative(u.slice(1, -1))) {
@@ -14991,20 +15012,11 @@ ${prefixed}
           }
           // A KNOWN float / bigint inside only: inferExprType's fallback is f64, which made
           // `((z + 5) % 7) + 6` of i32s float arithmetic (caught by the date bundle's golden).
-          if (inner !== lhs.trim() && !_lhsCastType) {
-            const ids = [...inner.matchAll(/(?<![\w.$])([A-Za-z_$][\w$]*)(?![\w$(])/g)].map((m) =>
-              m[1]!
-            );
-            const declOf = (n: string) =>
-              watBaseType((locals.get(n) ?? this.moduleGlobals.get(n)?.type) as WatType);
-            if (
-              /(?:^|[^\w.])\d+\.\d/.test(inner) ||
-              ids.some((n) => /^f(64|32)$/.test(declOf(n) ?? ""))
-            ) {
-              _lhsParenType = "f64";
-            } else if (/(?:^|[^\w.])\d+n\b/.test(inner) || ids.some((n) => declOf(n) === "i64")) {
-              _lhsParenType = "i64";
-            }
+          // Also a left operand LED BY A LITERAL (`1 / w > 3`, `2 * w < 1`): with no leading name
+          // its type fell to the context's, i32 in a condition, and `2 / n > 0` compared the
+          // truncated quotient (0 > 0, false; Infinity trapped) — step E, 2026-12-11.
+          if ((inner !== lhs.trim() || /^[-+]?\.?\d/.test(inner)) && !_lhsCastType) {
+            _lhsParenType = this.compoundNumType(inner, locals);
           }
         }
         const lhsType: WatType = alwaysI32 || _boolEquality
@@ -15136,7 +15148,9 @@ ${prefixed}
           (/^\w+\[\d+\]$/.test(rhsT) && !this.arrayVars.has(rhsT.match(/^\w+/)![0]) &&
             /^f(64|32)$/.test(this.fieldOfExpr(rhsT, locals)?.type ?? ""));
         const rhsKnownFloat = /^-?\d+\.\d*([eE][+-]?\d+)?$|^-?\d+[eE][+-]?\d+$/.test(rhsT) ||
-          (/^\w+$/.test(rhsT) && (rhsBase === "f64" || rhsBase === "f32")) || rhsDeclFloat;
+          (/^\w+$/.test(rhsT) && (rhsBase === "f64" || rhsBase === "f32")) || rhsDeclFloat ||
+          // a compound right operand that is a float: `0 < 2 / n` compared a truncated quotient
+          (!/^\w+$/.test(rhsT) && this.compoundNumType(rhsT, locals) === "f64");
         const numType: WatType = watBaseType(lhsType) === "f32" &&
             (watBaseType(defaultType as WatType) === "f64" || rhsBase === "f64")
           ? "f64"
@@ -28732,6 +28746,8 @@ export async function compileWasiTs(
   // Number model step D: provably-i32 `number` locals stored as i32 (src/int_infer.ts). Internal
   // off switch for measuring, WASMTK_INFER=0; never a user hint.
   if (host.env.get("WASMTK_INFER") !== "0") wat = inferIntegerLocals(wat);
+  // the exact float `%` (sw145): its helper, when a `%` left its inline fast path a call to it
+  wat = addF64Fmod(wat);
 
   // Write WAT alongside the output for inspection / debugging — not beside a DEVICE (`-o NUL`,
   // `/dev/null`): there is no folder there, and the lines claimed files never written (review B8)
@@ -28907,6 +28923,8 @@ export async function compileLibTs(tsPath: string, outPath?: string): Promise<Wa
   // Number model step D: provably-i32 `number` locals stored as i32 (src/int_infer.ts). Internal
   // off switch for measuring, WASMTK_INFER=0; never a user hint.
   if (host.env.get("WASMTK_INFER") !== "0") wat = inferIntegerLocals(wat);
+  // the exact float `%` (sw145): its helper, when a `%` left its inline fast path a call to it
+  wat = addF64Fmod(wat);
 
   // not beside a DEVICE (`-o NUL`): no folder there (review B8)
   const toDevice = host.isDevice(out);

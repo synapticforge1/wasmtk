@@ -622,21 +622,26 @@ function hoistCallingArgs(segments: LogSegment[]): { segments: LogSegment[]; pre
 }
 
 /**
- * A float `%` in f64: `a - trunc(a / b) * b` with the sign of `a` (JavaScript's rule, so `-4 % 4`
- * is -0: step D, 2026-12-11), still inexact once the quotient passes 2^53 and for `% ±Infinity`
- * (sw145, the number model's exact `%`, step E). Each side is evaluated ONCE, through the
- * function's `$__clt_f64_rem<d>a` / `<d>b` temporaries: the formula written out repeated `a` and
- * `b`, so `f() % 2` called `f` twice and `j++ % 2` incremented twice (sw224). Inline, not a
- * helper call (V8 did not inline the call: b1 ran 20 % slower). `<d>` is the nesting depth: a `%`
- * inside `a` or `b` uses a lower one, so the sign read of `a`'s temporary, after `b` runs, is
- * never clobbered.
+ * A float `%` in f64, JavaScript's exactly (C's fmod: exact, the dividend's sign, -0 included,
+ * `x % ±Infinity` is x; number model step E, sw145). Inline when both sides are integers with
+ * |a| < 2^53 and b finite: `a - trunc(a / b) * b` is exact there (src/f64_fmod.ts says why), with
+ * the sign of `a` (`-4 % 4` is -0); anything else calls `$__f64_fmod` (musl's bit-exact fmod),
+ * added to the module by `addF64Fmod`. Each side is evaluated ONCE, through the function's
+ * `$__clt_f64_rem<d>a` / `<d>b` temporaries (sw224: the formula written out ran `f()` twice).
+ * `<d>` is the nesting depth: a `%` inside `a` or `b` uses a lower one, so the reads of `a`'s
+ * temporary after `b` runs are never clobbered. The fast path is inline, not a call: V8 did not
+ * inline a helper (b1 ran 20 % slower). Integer inference (int_infer.ts) reads this exact form.
  */
 export function floatRemF64(a: string, b: string): string {
   let d = 0;
   for (const m of (a + " " + b).matchAll(/\$__clt_f64_rem(\d+)a\b/g)) d = Math.max(d, Number(m[1]) + 1);
   const ta = `$__clt_f64_rem${d}a`, tb = `$__clt_f64_rem${d}b`;
-  return `(f64.copysign (f64.sub (local.tee ${ta} ${a}) (f64.mul (f64.trunc (f64.div (local.get ${ta}) ` +
-    `(local.tee ${tb} ${b}))) (local.get ${tb}))) (local.get ${ta}))`;
+  const ga = `(local.get ${ta})`, gb = `(local.get ${tb})`;
+  return `(if (result f64) (i32.and (i32.and (f64.eq (f64.trunc (local.tee ${ta} ${a})) ${ga}) ` +
+    `(f64.eq (f64.trunc (local.tee ${tb} ${b})) ${gb})) ` +
+    `(i32.and (f64.lt (f64.abs ${ga}) (f64.const 9007199254740992)) (f64.lt (f64.abs ${gb}) (f64.const inf)))) ` +
+    `(then (f64.copysign (f64.sub ${ga} (f64.mul (f64.trunc (f64.div ${ga} ${gb})) ${gb})) ${ga})) ` +
+    `(else (call $__f64_fmod ${ga} ${gb})))`;
 }
 
 /** The `$__clt_*` temporaries a function body uses (sw68; a float `%`'s pair, sw224), as

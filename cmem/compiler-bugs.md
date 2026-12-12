@@ -40,6 +40,20 @@ says "the same file" only with what a hard link shares too: both linked more tha
 size, mtime and birth time. outpath's hard-link case still refused (23 / 23). No corpus test: the
 IDs a folder gets cannot be arranged.
 
+## FIXED sw225 (found 2026-12-11, step E): a literal-led comparison side was computed in i32
+
+`if (2 / n > 0)` with `n = 7` (a `number`) printed the false branch, `1 / w > 3` and `10 / w > 33`
+too, and `1 / zero > 0` trapped ("float unrepresentable in integer range"). The binary-op
+emitter typed a comparison side that STARTS with a literal by the context (i32 in a condition),
+so the quotient was truncated (`i32.trunc_f64_s`). The same for a compound right side
+(`0 < 2 / n`). Silent wrong, with and without the switch, so on 3.0.0 too. Found writing step
+E's `%` tests. Fix (wasic.ts): `compoundNumType(s, locals)` types such a side: f64 for a float
+literal or an f64 / f32 name inside, i64 for a bigint literal or an i64 name, f64 for a
+top-level `/`, else none (an i32 `2 * k < 7` stays i32); the `_lhsParenType` block now runs for
+a literal-led left side too, and `rhsKnownFloat` asks it for a compound right side. Test:
+`4r_LiteralLedFloatCompare.ts` (conditions, `1 / 0`, `0 / 0`, a declaration, a `while`, a
+ternary, an `&&` chain, i32 sides), against Deno with the switch on and off.
+
 ## FIXED sw224 (found 2026-12-11, step D): a float `%` evaluated its dividend twice
 
 The f64 `%` is emitted as `a - trunc(a / b) * b` with `a` written out twice, so a dividend with a

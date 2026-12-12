@@ -359,22 +359,33 @@ function assigns(n: Node, v: string): boolean {
 type Env = Map<string, AV>;
 
 function remParts(n: Node[]): { a: Node; b: Node } | null {
-  // floatRemF64's form: (f64.copysign (f64.sub (local.tee $T A)
-  //   (f64.mul (f64.trunc (f64.div (local.get $T) (local.tee $U B))) (local.get $U))) (local.get $T))
-  if (n[0] !== "f64.copysign" || n.length !== 3) return null;
-  const sub = n[1], sign = n[2];
-  if (!isList(sub) || sub[0] !== "f64.sub" || sub.length !== 3) return null;
-  const t = sub[1], m = sub[2];
-  if (!isList(t) || !isList(sign) || sign[0] !== "local.get" || sign[1] !== t[1]) return null;
-  if (!isList(t) || t[0] !== "local.tee" || t.length !== 3 || !isList(m) || m[0] !== "f64.mul" || m.length !== 3) return null;
-  const tr = m[1], u = m[2];
-  if (!isList(tr) || tr[0] !== "f64.trunc" || !isList(u) || u[0] !== "local.get") return null;
-  const d = tr[1];
-  if (!isList(d) || d[0] !== "f64.div" || d.length !== 3) return null;
-  const ga = d[1], tb = d[2];
-  if (!isList(ga) || ga[0] !== "local.get" || ga[1] !== t[1]) return null;
-  if (!isList(tb) || tb[0] !== "local.tee" || tb.length !== 3 || tb[1] !== u[1]) return null;
-  return { a: t[2], b: tb[2] };
+  // floatRemF64's form (console_log.ts), matched exactly as it is written there:
+  // (if (result f64)
+  //   (i32.and (i32.and (f64.eq (f64.trunc (local.tee $T A)) (local.get $T))
+  //                     (f64.eq (f64.trunc (local.tee $U B)) (local.get $U)))
+  //            (i32.and (f64.lt (f64.abs (local.get $T)) 2^53) (f64.lt (f64.abs (local.get $U)) inf)))
+  //   (then …exact on that path…) (else (call $__f64_fmod (local.get $T) (local.get $U))))
+  // Both branches are JavaScript's `A % B` exactly, so the node is `rem(A, B)`.
+  if (n[0] !== "if" || n.length !== 5 || flat(n[1]) !== "(result f64)") return null;
+  const c = n[2], th = n[3], el = n[4];
+  if (!isList(c) || c[0] !== "i32.and" || c.length !== 3 || !isList(c[1]) || c[1][0] !== "i32.and") return null;
+  const side = (e: Node): { v: string; x: Node } | null => {
+    // (f64.eq (f64.trunc (local.tee $T X)) (local.get $T))
+    if (!isList(e) || e[0] !== "f64.eq" || e.length !== 3) return null;
+    const tr = e[1], g = e[2];
+    if (!isList(tr) || tr[0] !== "f64.trunc" || !isList(tr[1])) return null;
+    const tee = tr[1] as Node[];
+    if (tee[0] !== "local.tee" || tee.length !== 3 || !isList(g) || g[0] !== "local.get" || g[1] !== tee[1]) return null;
+    return { v: tee[1] as string, x: tee[2] };
+  };
+  const sa = side((c[1] as Node[])[1]), sb = side((c[1] as Node[])[2]);
+  if (!sa || !sb || !/^\$__clt_f64_rem\d+a$/.test(sa.v) || sb.v !== sa.v.replace(/a$/, "b")) return null;
+  const ta = sa.v, tb = sb.v;
+  const want = (x: Node, s: string) => flat(x) === s;
+  if (!want(c[2], `(i32.and (f64.lt (f64.abs (local.get ${ta})) (f64.const 9007199254740992)) (f64.lt (f64.abs (local.get ${tb})) (f64.const inf)))`)) return null;
+  if (!want(th, `(then (f64.copysign (f64.sub (local.get ${ta}) (f64.mul (f64.trunc (f64.div (local.get ${ta}) (local.get ${tb}))) (local.get ${tb}))) (local.get ${ta})))`)) return null;
+  if (!want(el, `(else (call $__f64_fmod (local.get ${ta}) (local.get ${tb})))`)) return null;
+  return { a: sa.x, b: sb.x };
 }
 
 function evalI32(n: Node): AV {
@@ -403,7 +414,7 @@ function evalF64(n: Node, env: Env): AV {
     }
     case "f64.add":
       return add(evalF64(n[1], env), evalF64(n[2], env));
-    case "f64.copysign": {
+    case "if": {
       const r = remParts(n);
       return r ? rem(evalF64(r.a, env), evalF64(r.b, env)) : TOP;
     }
@@ -564,7 +575,7 @@ class Rewriter {
         const r = bin("i32.add", n[1], n[2]);
         if (r) return r;
       }
-      if (h === "f64.copysign") {
+      if (h === "if") {
         const p = remParts(n);
         if (p) {
           const r = bin("i32.rem_s", p.a, p.b);

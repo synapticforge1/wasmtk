@@ -1,6 +1,6 @@
 # STATE: wasmtk
 
-Updated: 2026-12-11, step D done (committed, not pushed); step E next
+Updated: 2026-12-12, step E's exact float `%` (sw145, sw146) and sw225 done, gate green, not committed; BG1 next
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -55,7 +55,9 @@ Updated: 2026-12-11, step D done (committed, not pushed); step E next
    § "Step D"): b1 2204 → 1069 ms, b4 1136 → 734, b5 578 → 294 on Deno (Bun b4 / b5 at the TS's
    speed); float `%` takes the dividend's sign (sw145's -0 part). Full gate GREEN (wasi 523 / 523,
    golden 582 re-recorded, every change classified, no status changed; cross 1408); pncheck plain
-   441 / 457, `--n5` 457 / 474. Next: step E (exact float `%` = sw145, BG1 checked bigint; N3 waits on the owner). sw218 and steps B / C get their re-review with the next "review"
+   441 / 457, `--n5` 457 / 474. Step E, part 1 (2026-12-12, not committed): float `%` exact (`src/f64_fmod.ts`, sw145 / sw146),
+   sw225 fixed (a literal-led comparison side in i32); full gate GREEN (wasi 525 / 525, golden
+   584, cross 1410), pncheck 443 / 459 and 459 / 476. Next: BG1 checked bigint; N3 waits on the owner. sw218 and steps B / C get their re-review with the next "review"
 2. H48: the ceiling run (allocate until the module traps), then the answer (memory-model-design.md)
 3. Steps D–F of the number model (E: exact float `%` = sw145/sw146; BG1); then P1 (deno-exit-plan.md)
 4. The H38 pass; H12 audit round 3 (43 open silent rows); `--self-check` on linux-x64 (WSL)

@@ -179,6 +179,23 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
   grid indexes, an Int8Array store, printing); every case vs Deno, with the pass on and off.
   Benchmarks (Deno ms, before inference → after; TS): b1 2204 → 1069 (797), b4 1136 → 734 (431),
   b5 578 → 294 (155); Bun b4 377 and b5 149, the TS's speed. b2, b3, b6, b7 unchanged.
+- **Step E, the exact float `%` part, DONE 2026-12-11 (same branch).** Owner: "commit and
+  proceed". sw145: every float `%` (and `%=`, both emitters) is exact. `floatRemF64`
+  (console_log.ts) emits `(if (result f64) <both integral, |a| < 2^53, b finite> (then
+  copysign(a - trunc(a / b) * b, a)) (else (call $__f64_fmod a b)))`, the sides through the
+  depth temps as before; `$__f64_fmod` (`src/f64_fmod.ts`) is musl's bit-exact fmod in WAT (i64
+  mantissa long division), added once by `addF64Fmod` after inference (both hook sites).
+  `int_infer.ts`'s `remParts` reads the new `if` form, so an integer `%` still becomes
+  `i32.rem_s`. Test `4r_FloatRemainderExact.ts`: a 27 x 27 matrix (-0, ±Infinity, NaN,
+  subnormals, 1e17, 2^53 ± 1, 248.143, 5.38) and `%=`, vs Deno, switch on / off, inference on /
+  off. Found writing it: sw225 (compiler-bugs.md, FIXED), a literal-led comparison side
+  computed in i32. Full gate GREEN 2026-12-12 (wasi 525 / 525; golden 584: 8 changed, each only
+  the new `%` form plus the 74-line `$__f64_fmod`, no status changed, re-recorded with the two
+  new tests; cross 1410 on baseline, +2 tests, all three engines match); pncheck plain 443 / 459,
+  `--n5` 459 / 476 (the same misses). Benchmarks, the committed step D vs now in one session
+  (the machine ran slower that night, TS b1 921 ms): b1 n5 Deno 1234 → 1163 ms, b6 unchanged;
+  +389 bytes (the helper). Raw in `cmem/local/stepD-2026-12-11/stepE-*.json`.
+  Left in step E: BG1 (below); N3 waits on the owner.
 - **Found 2026-12-10 (H48 measuring; step A's validation caught both, exit 1, no silent output):**
   the i32 intrinsic `__heapPtr()` stored into a `number` local (`local.set` f64 got i32), and used
   in f64 arithmetic (`(__heapPtr() - h0) / N`: `f64.sub` got an i32, a stray value at function
