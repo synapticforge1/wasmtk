@@ -622,17 +622,21 @@ function hoistCallingArgs(segments: LogSegment[]): { segments: LogSegment[]; pre
 }
 
 /**
- * A float `%` in f64: `a - trunc(a / b) * b`, inexact once the quotient passes 2^53 and for
- * `% ±Infinity` / a `-0` result (sw145, the number model's exact `%`, step E). Each side is
- * evaluated ONCE, through the function's `$__clt_f64_rema` / `_remb` temporaries: the formula
- * written out repeated `a` and `b`, so `f() % 2` called `f` twice and `j++ % 2` incremented
- * twice (sw224). Inline, not a helper call (V8 did not inline the call: b1 ran 20 % slower).
- * One pair per function serves any nesting: `a` is stored and read back before `b` runs, so a
- * `%` inside `b` may reuse both; `b` is read right after it is stored.
+ * A float `%` in f64: `a - trunc(a / b) * b` with the sign of `a` (JavaScript's rule, so `-4 % 4`
+ * is -0: step D, 2026-12-11), still inexact once the quotient passes 2^53 and for `% ±Infinity`
+ * (sw145, the number model's exact `%`, step E). Each side is evaluated ONCE, through the
+ * function's `$__clt_f64_rem<d>a` / `<d>b` temporaries: the formula written out repeated `a` and
+ * `b`, so `f() % 2` called `f` twice and `j++ % 2` incremented twice (sw224). Inline, not a
+ * helper call (V8 did not inline the call: b1 ran 20 % slower). `<d>` is the nesting depth: a `%`
+ * inside `a` or `b` uses a lower one, so the sign read of `a`'s temporary, after `b` runs, is
+ * never clobbered.
  */
 export function floatRemF64(a: string, b: string): string {
-  return `(f64.sub (local.tee $__clt_f64_rema ${a}) (f64.mul (f64.trunc (f64.div (local.get $__clt_f64_rema) ` +
-    `(local.tee $__clt_f64_remb ${b}))) (local.get $__clt_f64_remb)))`;
+  let d = 0;
+  for (const m of (a + " " + b).matchAll(/\$__clt_f64_rem(\d+)a\b/g)) d = Math.max(d, Number(m[1]) + 1);
+  const ta = `$__clt_f64_rem${d}a`, tb = `$__clt_f64_rem${d}b`;
+  return `(f64.copysign (f64.sub (local.tee ${ta} ${a}) (f64.mul (f64.trunc (f64.div (local.get ${ta}) ` +
+    `(local.tee ${tb} ${b}))) (local.get ${tb}))) (local.get ${ta}))`;
 }
 
 /** The `$__clt_*` temporaries a function body uses (sw68; a float `%`'s pair, sw224), as
@@ -642,7 +646,7 @@ export function consoleTempLocals(
   declared: { has(name: string): boolean },
 ): string[] {
   const names = new Set<string>();
-  for (const m of body.matchAll(/\$(__clt_(i32|i64|f64)_(?:\d+|rem[ab]))\b/g)) {
+  for (const m of body.matchAll(/\$(__clt_(i32|i64|f64)_(?:\d+|rem\d+[ab]))\b/g)) {
     if (!declared.has(m[1])) names.add(m[1]);
   }
   return [...names].sort().map((n) => `    (local $${n} ${n.split("_")[3]})`);

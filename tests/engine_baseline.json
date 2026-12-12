@@ -1519,6 +1519,11 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "4q_IntegerInference": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "4q_NumberToStringIntegers": {
     "wasmtime": "match",
     "wasmer": "match",

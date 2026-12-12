@@ -128,6 +128,7 @@ import { gateVarToLet, maskCode } from "./varscope.ts";
 import { findUntypedDeclarations } from "./decltypes.ts";
 import { MATHLIB_BYTES } from "./wasm/mathlib_bytes.ts";
 import { numberModelOn, readAliasesAsNumber } from "./number_model.ts";
+import { inferIntegerLocals } from "./int_infer.ts";
 import {
   i32LiteralRangeDiagnostic,
   implicitTruncDiagnostic,
@@ -28204,7 +28205,7 @@ ${sum}
         if (new RegExp(`\\$${t}\\b`).test(bodyWat) && !declMap.has(t)) declMap.set(t, "i32");
       }
       // console.log's argument temporaries (sw68)
-      for (const m of bodyWat.matchAll(/\$(__clt_(i32|i64|f64)_(?:\d+|rem[ab]))\b/g)) {
+      for (const m of bodyWat.matchAll(/\$(__clt_(i32|i64|f64)_(?:\d+|rem\d+[ab]))\b/g)) {
         if (!declMap.has(m[1])) declMap.set(m[1], m[2] as WatType);
       }
       this.scalarStrTempsUsed = savedScalarTemps;
@@ -28728,6 +28729,10 @@ export async function compileWasiTs(
   // `compileLibTs` path and keep the env imports for their host loader.)
   wat = internalizeDynrtHostImports(wat);
 
+  // Number model step D: provably-i32 `number` locals stored as i32 (src/int_infer.ts). Internal
+  // off switch for measuring, WASMTK_INFER=0; never a user hint.
+  if (host.env.get("WASMTK_INFER") !== "0") wat = inferIntegerLocals(wat);
+
   // Write WAT alongside the output for inspection / debugging — not beside a DEVICE (`-o NUL`,
   // `/dev/null`): there is no folder there, and the lines claimed files never written (review B8)
   const toDevice = host.isDevice(out);
@@ -28898,6 +28903,10 @@ export async function compileLibTs(tsPath: string, outPath?: string): Promise<Wa
 
   // #14 follow-up: export dynrt marshalling helpers for `any`-signature functions (modc path too).
   wat = injectDynrtMarshalExports(wat, transpiler);
+
+  // Number model step D: provably-i32 `number` locals stored as i32 (src/int_infer.ts). Internal
+  // off switch for measuring, WASMTK_INFER=0; never a user hint.
+  if (host.env.get("WASMTK_INFER") !== "0") wat = inferIntegerLocals(wat);
 
   // not beside a DEVICE (`-o NUL`): no folder there (review B8)
   const toDevice = host.isDevice(out);

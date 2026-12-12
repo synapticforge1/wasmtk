@@ -144,7 +144,7 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
   - returning the block-body arrow directly (`return (): number => { n += 1; return n; };`):
     "Unsupported statement: n += 1;" (a returned arrow's block body writing a captured variable).
   Beside sw221 (compiler-bugs.md).
-- **Step D IN PROGRESS 2026-12-11 (same branch; benchmarks + fixes committed).** Owner: "proceed with step D".
+- **Step D DONE 2026-12-11 (same branch; committed).** Owner: "proceed with step D".
   **Benchmarks with the switch on** (`bun scripts/migr/bench.ts --n5`: a third layout, `n5`, the
   source as written compiled with `WASMTK_NUMBER_MODEL=1`; the switch also on for `number`).
   At `a7de95d2`, median of 5, raw in `cmem/local/stepD-2026-12-11/`: `n5` = `number` (same
@@ -162,9 +162,23 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
     bignum shortest-digits search. An integer below 2^53 now takes an i64 digit loop (exact; JS
     prints those as plain digits). Test `4q_NumberToStringIntegers.ts` (2^31, 2^32, 2^53 ± 1,
     1e21, -0, a subnormal). **b6 4595 → 240 ms** (TS 72); typed b6 2072 → 244.
-  **Next: integer inference** (item 4), for what is left of b1 (2.7× the TS) and b6's counter;
-  b2 needs nothing (as fast as the TS). The rules prove integral AND in range AND never -0
-  (`0 * -5` and `-5 % 5` are -0 in JavaScript, and console.log prints `-0`).
+  **Integer inference** (item 4): `src/int_infer.ts`, a pass over the WAT before binaryen, on by
+  default in both modes (internal off switch `WASMTK_INFER=0`, for measuring). Design in the plan
+  § "Step D's inference design". Per function, flow-insensitive intervals (threshold widening
+  2^31 - 1 / 2^53 / unbounded, then narrowing), a guarded-loop refinement for counter updates, and
+  parameter intervals from every call site of a function only ever called directly. A proven
+  local is an i32: reads `f64.convert_i32_s` (exact, so no other semantics change), writes built
+  in i32 ops where every intermediate fits; a proven parameter never assigned gets an i32 copy at
+  entry (`$n__int`); a truncation / ToInt32 of a value that fits is built in i32 (indexes).
+  Found on the way: the float `%` result lacked the dividend's sign (`-4 % 4` was 0, JavaScript
+  -0; sw145's -0 part): `floatRemF64` wraps it in `f64.copysign`; the temporaries became
+  depth-indexed (`$__clt_f64_rem<d>a`), because the sign read of `a` follows `b`.
+  Test `4q_IntegerInference.ts` (counters at 2^31 by `<=` and `<`, down past -2^31, doubling,
+  -0 by `%` / `* -1` / negation, a fraction, an accumulator whose product leaves i32, a zero
+  modulus, a call site past 2^31, a fractional bound, a counter written in the body, a NaN bound,
+  grid indexes, an Int8Array store, printing); every case vs Deno, with the pass on and off.
+  Benchmarks (Deno ms, before inference → after; TS): b1 2204 → 1069 (797), b4 1136 → 734 (431),
+  b5 578 → 294 (155); Bun b4 377 and b5 149, the TS's speed. b2, b3, b6, b7 unchanged.
 - **Found 2026-12-10 (H48 measuring; step A's validation caught both, exit 1, no silent output):**
   the i32 intrinsic `__heapPtr()` stored into a `number` local (`local.set` f64 got i32), and used
   in f64 arithmetic (`(__heapPtr() - h0) / N`: `f64.sub` got an i32, a stray value at function

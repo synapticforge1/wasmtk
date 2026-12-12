@@ -49,8 +49,10 @@ model's switch (the same code path), so on 3.0.0 too. Also a cost: b1's `(acc + 
 computes the whole sum twice. Fix: evaluate the dividend (and the divisor) once into a local; it
 belongs with step E's exact float `%` (sw145), but is a bug now.
 Fixed 2026-12-11: `floatRemF64` (console_log.ts), used by wasic and the printer: inline, each side
-through `local.tee $__clt_f64_rema` / `_remb` (one pair per function serves any nesting: `a` is read
-back before `b` runs), declared by the `$__clt_*` body scan. Also fixed on the way: `const r: f32 =
+through `local.tee $__clt_f64_rem<d>a` / `<d>b`, declared by the `$__clt_*` body scan; `<d>` is
+the nesting depth (later the same day the result takes the dividend's sign with `f64.copysign`,
+sw145's -0 part, and that read of `a`'s temporary comes after `b` runs, so a `%` inside `b` must not
+share it). Also fixed on the way: `const r: f32 =
 a % g()` (an f32 slot, a `number` call) was an invalid module. Test: `4q_FloatRemainderOnce.ts`
 (declaration, print, template, loop condition, f32, `%=`, nesting, a method, a closure, async).
 

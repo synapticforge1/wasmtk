@@ -51,12 +51,19 @@ let m: number = 17.25;
 m %= seven();
 console.log("compound", m, calls);
 
-// nested on both sides (one pair of temporaries serves any nesting)
+// nested on both sides (each nesting depth has its own temporaries)
 calls = 0;
 const nest: number = (seven() % 4.25) % (three() % 2.5);
 console.log("nest", nest, calls);
 const deep: number = 100.25 % (17.25 % (5.5 % 2));
 console.log("deep", deep);
+
+// the result has the dividend's sign, -0 included, also when the divisor holds a `%` of its own
+// (the sign is read after the divisor runs: a shared temporary would have been overwritten)
+let neg6: number = -6;
+let pos7: number = 7;
+const signs: number = neg6 % (pos7 % 4);
+console.log("sign", signs, 1 / signs, -4 % 4, 1 / (-4 % 4), 4 % -4, 1 / (4 % -4), -7.5 % 2);
 
 // inside a class method, a closure and an async function (each body declares the temporaries)
 class Wheel {
