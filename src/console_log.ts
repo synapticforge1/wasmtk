@@ -621,13 +621,28 @@ function hoistCallingArgs(segments: LogSegment[]): { segments: LogSegment[]; pre
   return { segments: out, pre };
 }
 
-/** The `$__clt_*` temporaries a function body uses (sw68), as `(local …)` declarations. */
+/**
+ * A float `%` in f64: `a - trunc(a / b) * b`, inexact once the quotient passes 2^53 and for
+ * `% ±Infinity` / a `-0` result (sw145, the number model's exact `%`, step E). Each side is
+ * evaluated ONCE, through the function's `$__clt_f64_rema` / `_remb` temporaries: the formula
+ * written out repeated `a` and `b`, so `f() % 2` called `f` twice and `j++ % 2` incremented
+ * twice (sw224). Inline, not a helper call (V8 did not inline the call: b1 ran 20 % slower).
+ * One pair per function serves any nesting: `a` is stored and read back before `b` runs, so a
+ * `%` inside `b` may reuse both; `b` is read right after it is stored.
+ */
+export function floatRemF64(a: string, b: string): string {
+  return `(f64.sub (local.tee $__clt_f64_rema ${a}) (f64.mul (f64.trunc (f64.div (local.get $__clt_f64_rema) ` +
+    `(local.tee $__clt_f64_remb ${b}))) (local.get $__clt_f64_remb)))`;
+}
+
+/** The `$__clt_*` temporaries a function body uses (sw68; a float `%`'s pair, sw224), as
+ *  `(local …)` declarations. */
 export function consoleTempLocals(
   body: string,
   declared: { has(name: string): boolean },
 ): string[] {
   const names = new Set<string>();
-  for (const m of body.matchAll(/\$(__clt_(i32|i64|f64)_\d+)\b/g)) {
+  for (const m of body.matchAll(/\$(__clt_(i32|i64|f64)_(?:\d+|rem[ab]))\b/g)) {
     if (!declared.has(m[1])) names.add(m[1]);
   }
   return [...names].sort().map((n) => `    (local $${n} ${n.split("_")[3]})`);
@@ -4009,11 +4024,15 @@ function exprToWat(
     };
     const lW = operand(lhs);
     const rW = operand(rhs);
-    // A float `%`: WebAssembly has no `f64.rem` (an invalid module, ld02). The same formula as
-    // wasic's emitExpr, x - trunc(x / y) * y, so the two paths agree.
-    const opWat = op === "%" && (opType === "f64" || opType === "f32")
-      ? `(${opType}.sub ${lW} (${opType}.mul (${opType}.trunc (${opType}.div ${lW} ${rW})) ${rW}))`
-      : `(${watOp} ${lW} ${rW})`;
+    // A float `%`: WebAssembly has no `f64.rem` (an invalid module, ld02). wasic's form,
+    // `floatRemF64`, so the two paths agree and each side is evaluated once (sw224); an f32 runs
+    // in f64 and rounds once, as wasic's does (RB7).
+    const isFloatRem = op === "%" && (opType === "f64" || opType === "f32");
+    const opWat = !isFloatRem
+      ? `(${watOp} ${lW} ${rW})`
+      : opType === "f64"
+      ? floatRemF64(lW, rW)
+      : `(f32.demote_f64 ${floatRemF64(`(f64.promote_f32 ${lW})`, `(f64.promote_f32 ${rW})`)})`;
     // The result at the type the caller expects. A comparison yields i32 whatever its operands;
     // `1 << n` is i32 even where the caller asked for f64 (a literal-led print, a concat operand),
     // and returning it unconverted put an i32 on an f64 stack, an invalid module (H12, found with
@@ -5220,6 +5239,26 @@ export function getHelperWat(): string {
       (then
         (i32.store8 (local.get $ptr) (i32.const 48))
         (return (i32.add (i32.sub (local.get $ptr) (local.get $buf)) (i32.const 1)))))
+    ;; an integer below 2^53 (positive, finite and non-zero here): JavaScript prints its decimal
+    ;; digits, exactly; an i64 digit loop, not the bignum shortest-digits search below (number
+    ;; model step D, 2026-12-11: every printed or concatenated integral number took that path)
+    (if (i32.and (f64.lt (local.get $val) (f64.const 9007199254740992))
+                 (f64.eq (f64.trunc (local.get $val)) (local.get $val)))
+      (then
+        (local.set $f (i64.trunc_f64_u (local.get $val)))
+        (local.set $bits (local.get $f))
+        (loop $count
+          (local.set $ndig (i32.add (local.get $ndig) (i32.const 1)))
+          (local.set $bits (i64.div_u (local.get $bits) (i64.const 10)))
+          (br_if $count (i64.ne (local.get $bits) (i64.const 0))))
+        (local.set $i (local.get $ndig))
+        (loop $write
+          (local.set $i (i32.sub (local.get $i) (i32.const 1)))
+          (i32.store8 (i32.add (local.get $ptr) (local.get $i))
+            (i32.add (i32.const 48) (i32.wrap_i64 (i64.rem_u (local.get $f) (i64.const 10)))))
+          (local.set $f (i64.div_u (local.get $f) (i64.const 10)))
+          (br_if $write (i32.gt_s (local.get $i) (i32.const 0))))
+        (return (i32.add (i32.sub (local.get $ptr) (local.get $buf)) (local.get $ndig)))))
     ;; lazily allocate bignum scratch
     (if (i32.eqz (global.get $__d4s))
       (then (global.set $__d4s (call $__malloc (i32.const 1024)))))

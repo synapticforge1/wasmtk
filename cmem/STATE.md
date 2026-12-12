@@ -1,10 +1,10 @@
 # STATE: wasmtk
 
-Updated: 2026-12-11, step C done (committed on its branch, not pushed)
+Updated: 2026-12-11, step D in progress (benchmarks done; inference next), committed, not pushed
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Working branch: `feat/number-model-c-2026-12-11` (from `main` `ac03c832`, step C, committed, not pushed); step B merged to `main` 2026-12-11; `review/2026-12-10` pushed
+- Working branch: `feat/number-model-c-2026-12-11` (from `main` `ac03c832`, steps C and D, committed, not pushed); step B merged to `main` 2026-12-11; `review/2026-12-10` pushed
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5 (Node through fnm)
@@ -51,7 +51,9 @@ Updated: 2026-12-11, step C done (committed on its branch, not pushed)
   golden 579 / 0, wast clean, cross-check 1401, self-check ok); committed `0b85ed27`, not pushed.
 
 ## Next
-1. Step D (benchmarks with the switch on, integer inference). sw218 and steps B / C get their re-review with the next "review"
+1. Step D: integer inference (design in the plan § "Step D's inference design"; benchmarks with
+   the switch DONE, sw224 + the integer to-string path fixed: b1 3579 → 2204 ms, b6 4595 → 240;
+   next-work.md § "Step D"; full gate GREEN, wasi 522 / 522, golden 581 / 0, cross 1403). sw218 and steps B / C get their re-review with the next "review"
 2. H48: the ceiling run (allocate until the module traps), then the answer (memory-model-design.md)
 3. Steps D–F of the number model (E: exact float `%` = sw145/sw146; BG1); then P1 (deno-exit-plan.md)
 4. The H38 pass; H12 audit round 3 (43 open silent rows); `--self-check` on linux-x64 (WSL)

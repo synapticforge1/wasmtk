@@ -158,6 +158,28 @@ wasmtk's mathlib).
   (c)), which lets 9b's f64 inline fields stay on by default. Details: next-work.md § "Step C".
 - **D. Benchmarks** (item 8), then **integer inference** (item 4), each rule with an out-of-range
   test; size and time measured against C.
+  **Step D's inference design (2026-12-11, before code):** per function (and `_start`), under the
+  number model: a `number` local is held as an i32 only where an interval analysis PROVES every
+  value it can hold is an integer in [-2^31, 2^31 - 1] and never -0 (JavaScript's `0 * -5` and
+  `-5 % 5` are -0, and console.log prints `-0`); otherwise f64, exactly as today.
+  - Intervals over a small integer expression grammar: integer literals, proven locals, parens,
+    unary `-`, `+ - *` (interval arithmetic; a `*` or unary `-` that can give 0 from a
+    negative operand may be -0: not proven), `%` by a positive integer constant (dividend
+    proven ≥ 0: result in [0, c - 1]; otherwise may be -0), `x | 0` / `x & m` (i32 by
+    definition), `.length`, a typed-array element of an integer type. Anything else (`/`,
+    `Math.*`, a call, a field) is NOT integer: the local stays f64.
+  - Assignments iterate to a fixpoint with widening (a bound that keeps growing goes to ±∞, then
+    a `%` clamp narrows it); a local is proven when its interval is finite and inside i32.
+  - A counting loop `for (let i = a; i < n; i++)` (also `<=`, `+= k`, and `i` written
+    nowhere else) bounds `i` by `n`'s interval. `n` a parameter: the join of the arguments
+    at every call site of a function that is not exported and not used as a value (b1's
+    `run(5000000)`); else not proven (loop versioning, a guarded i32 copy, is a later rule).
+  - Emission: a proven local is an i32 local; its assignments emit pure i32 ops (proof means no
+    overflow, so no `$__i32_fit` check); every other use reads it as an integer `number`
+    (converted where an f64 is wanted; printed by the integer printer; an index as is).
+  - Tests: each rule with a program that drives the value OUT of range (or to -0, or to a
+    fraction) and must print Deno's output, so a wrong proof is a failing test, never a silent
+    one. Measured on b1, b4, b6 with `bench.ts --n5`.
 - **E. `undefined` (item 5), exact float `%` (item 6), and a checked `bigint`** (BG1, owner
   2026-12-10: a RangeError on i64 overflow, never a silent wrap; next-work.md).
 - **F. The corpus and the harnesses move once** (item 9, with the Bun transition's P6); README,
@@ -294,6 +316,11 @@ completed. N5: yes. N6: yes."
   programs keep compiling, with JavaScript's results.
 - ~~**N6.**~~ **DECIDED 2026-11-20: a library's exported `number` is always `f64`** (`bigint`
   stays `s64`); the loaders get a letter with the 4.0.0 fixtures.
+- **AssemblyScript compatibility: DROPPED (owner, 2026-12-11: "Drop the idea. Sounds like it would
+  be counter productive.").** Asked: keep the hints and wasMath so valid AssemblyScript compiles.
+  It would need a second dialect with AssemblyScript's results (i32 wraps, integer `/` truncates,
+  bare `i32` / `u8` without an alias, `load<T>` / `unchecked` / `changetype`, its own std lib), not
+  the hints kept; wasMath is wasmtk's own. N2, N4, N5 stand.
 - ~~**M2 / M4 (reopened)**~~ **DECIDED 2026-10-26 (owner: "i agree")** — option (c), with Bun
   KEPT as the reference: see § "Parity on the wasm side" below.
 

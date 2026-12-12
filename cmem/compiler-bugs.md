@@ -40,6 +40,20 @@ says "the same file" only with what a hard link shares too: both linked more tha
 size, mtime and birth time. outpath's hard-link case still refused (23 / 23). No corpus test: the
 IDs a folder gets cannot be arranged.
 
+## FIXED sw224 (found 2026-12-11, step D): a float `%` evaluated its dividend twice
+
+The f64 `%` is emitted as `a - trunc(a / b) * b` with `a` written out twice, so a dividend with a
+side effect runs twice: `f() % 2` calls `f` twice (`k` = 2, Deno 1); `j++ % 2` with `j = 5.5`
+gives `-0.5` and leaves `j = 7.5` (Deno `1.5`, `6.5`). Silent wrong, with and without the number
+model's switch (the same code path), so on 3.0.0 too. Also a cost: b1's `(acc + …) % 1000003`
+computes the whole sum twice. Fix: evaluate the dividend (and the divisor) once into a local; it
+belongs with step E's exact float `%` (sw145), but is a bug now.
+Fixed 2026-12-11: `floatRemF64` (console_log.ts), used by wasic and the printer: inline, each side
+through `local.tee $__clt_f64_rema` / `_remb` (one pair per function serves any nesting: `a` is read
+back before `b` runs), declared by the `$__clt_*` body scan. Also fixed on the way: `const r: f32 =
+a % g()` (an f32 slot, a `number` call) was an invalid module. Test: `4q_FloatRemainderOnce.ts`
+(declaration, print, template, loop condition, f32, `%=`, nesting, a method, a closure, async).
+
 ## FIXED sw222 (found 2026-12-11, step C; fixed by refusal, owner's option (c)): an imported `.wasm` module's own heap met wasic's
 
 `18_Multi-ScopeScaleAndMemoryLongevityTest` imports `18_symbol_table.wasm`, whose `insert_symbol`

@@ -21,7 +21,7 @@ wasMath deprecated when the conversion completes, N5 aliases read as `number`, N
 N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
 - **Step A DONE:** wasic validates its module before optimizing (`readBinary(…, { validate: true })`
   in `watToOptimisedWasm`); tool_rows case "a type-invalid module is a compile error" (61).
-- **Step B IN PROGRESS.** The check: `deno run -A scripts/migr/pncheck.ts [regex]` (plain-number
+- **Step B (DONE 2026-12-11, merged `ac03c832`).** The check: `deno run -A scripts/migr/pncheck.ts [regex]` (plain-number
   copies vs Deno). Baseline 383 / 447 match, 64 not; ~14 of those are deliberate refusals or
   feature gaps (both modes), 12 are step C's hint-only rules. Fixed so far (each probed vs Deno):
   - returned array literal takes the declared element type (`return [95, 88, 72]` of `number[]`)
@@ -36,7 +36,7 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
     `factory().method()` print path uses the call's own type
   - Checkpoints (the last after every fix above): typed wasi 513 / 513, golden 572 / 0 diverged,
     tool_rows 61.
-- **Resumed 2026-12-11 on `feat/number-model-b-2026-12-11` (from `2508ad31`; UNCOMMITTED).**
+- **Resumed 2026-12-11 on `feat/number-model-b-2026-12-11` (from `2508ad31`; merged `ac03c832`).**
   pncheck at the start 406 / 450. Fixed (each vs Deno; cases in `4o_NumberModelStepB.ts`):
   - `||=` / `&&=` on a double use JavaScript truthiness (`numTruthy`: NaN, ±0 false)
   - promises: `.then(cb)` / `.catch(cb)` convert an i32 value for an f64 callback (`resolveCb`'s
@@ -85,8 +85,8 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
   both versions): a local closure capturing a string (lifted by the inline-arrow pass, Phase 5g,
   not `injectClosureCaptures`); a module-level typed array read inside a function is refused
   (`Unsupported expression: fa[1]`).
-- **Step C IN PROGRESS 2026-12-11 on `feat/number-model-c-2026-12-11` (from `main` `ac03c832`;
-  UNCOMMITTED).** Part 1, the hint-only refusals a plain-number program hits, each now JavaScript's
+- **Step C DONE 2026-12-11 on `feat/number-model-c-2026-12-11` (from `main` `ac03c832`;
+  committed `0b85ed27`).** Part 1, the hint-only refusals a plain-number program hits, each now JavaScript's
   conversion (cases in `4p_NumberModelStepC.ts`, `4p_TypedArrayLengthRangeError.ts`):
   - float string index retired: `stringIndexWat` (5 sites); a `number` index goes through
     `$__f64_str_index` (integral → itself, else -1 = out of range = `undefined`; -0 is 0). The
@@ -144,6 +144,27 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
   - returning the block-body arrow directly (`return (): number => { n += 1; return n; };`):
     "Unsupported statement: n += 1;" (a returned arrow's block body writing a captured variable).
   Beside sw221 (compiler-bugs.md).
+- **Step D IN PROGRESS 2026-12-11 (same branch; benchmarks + fixes committed).** Owner: "proceed with step D".
+  **Benchmarks with the switch on** (`bun scripts/migr/bench.ts --n5`: a third layout, `n5`, the
+  source as written compiled with `WASMTK_NUMBER_MODEL=1`; the switch also on for `number`).
+  At `a7de95d2`, median of 5, raw in `cmem/local/stepD-2026-12-11/`: `n5` = `number` (same
+  bytes, same times); b4 / b5 now compile (step C) and beat typed (b4 Deno 1136 vs 2410 ms);
+  b2, b3, b7 as fast as the TS or faster; **b1 3579 ms (TS 807, typed 2461) and b6 4595 ms (TS
+  70)** the outliers. Found and fixed before inference (each vs Deno):
+  - sw224: a float `%` evaluated its dividend (and divisor) twice: silent wrong with side
+    effects, and b1 computed its whole sum twice. Now `floatRemF64` (console_log.ts, both
+    emitters): inline, each side through `local.tee $__clt_f64_rema` / `_remb`, declared by the
+    `$__clt_*` body scan (both assemblers). A helper CALL was tried first: Bun 2x faster, Deno 20 %
+    SLOWER (V8 did not inline it). Also fixed: `const r: f32 = a % g()` was an invalid module.
+    Test `4q_FloatRemainderOnce.ts` (methods, closures, async, nesting). b1 Deno 3579 → 2204 ms
+    (typed 2468), Bun 3581 → 1825.
+  - `$__f64_to_str` had no integer path: every integral number printed or concatenated ran the
+    bignum shortest-digits search. An integer below 2^53 now takes an i64 digit loop (exact; JS
+    prints those as plain digits). Test `4q_NumberToStringIntegers.ts` (2^31, 2^32, 2^53 ± 1,
+    1e21, -0, a subnormal). **b6 4595 → 240 ms** (TS 72); typed b6 2072 → 244.
+  **Next: integer inference** (item 4), for what is left of b1 (2.7× the TS) and b6's counter;
+  b2 needs nothing (as fast as the TS). The rules prove integral AND in range AND never -0
+  (`0 * -5` and `-5 % 5` are -0 in JavaScript, and console.log prints `-0`).
 - **Found 2026-12-10 (H48 measuring; step A's validation caught both, exit 1, no silent output):**
   the i32 intrinsic `__heapPtr()` stored into a `number` local (`local.set` f64 got i32), and used
   in f64 arithmetic (`(__heapPtr() - h0) / N`: `f64.sub` got an i32, a stray value at function

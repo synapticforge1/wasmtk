@@ -1514,6 +1514,16 @@
     "wasmer": "match",
     "wazero": "reject"
   },
+  "4q_FloatRemainderOnce": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4q_NumberToStringIntegers": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "51_AtCharCodeChain": {
     "wasmtime": "match",
     "wasmer": "match",

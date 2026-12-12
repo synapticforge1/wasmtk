@@ -174,6 +174,7 @@ import {
   setU64Resolver,
   type StructFieldLookup,
   unescapeString,
+  floatRemF64,
 } from "./console_log.ts";
 import { getInspectHelperWat } from "./inspect_wat.ts";
 
@@ -353,9 +354,8 @@ function floatRemWat(t: string, a: string, b: string): string {
     // `a` / `b` are f32 values here (a `%=` target, a boxed or captured load)
     return `(f32.demote_f64 ${floatRemWat("f64", `(f64.promote_f32 ${a})`, `(f64.promote_f32 ${b})`)})`;
   }
-  // wasm has no float remainder: `a - trunc(a / b) * b` (inexact once the quotient passes 2^53,
-  // and for `% ±Infinity` / a `-0` result: sw145, the number model's exact `%`, step E)
-  return `(${t}.sub ${a} (${t}.mul (${t}.trunc (${t}.div ${a} ${b})) ${b}))`;
+  // wasm has no float remainder: console_log's `floatRemF64` (each side evaluated once, sw224)
+  return floatRemF64(a, b);
 }
 
 function i32ToFloat(w: string, t: "f32" | "f64"): string {
@@ -28204,7 +28204,7 @@ ${sum}
         if (new RegExp(`\\$${t}\\b`).test(bodyWat) && !declMap.has(t)) declMap.set(t, "i32");
       }
       // console.log's argument temporaries (sw68)
-      for (const m of bodyWat.matchAll(/\$(__clt_(i32|i64|f64)_\d+)\b/g)) {
+      for (const m of bodyWat.matchAll(/\$(__clt_(i32|i64|f64)_(?:\d+|rem[ab]))\b/g)) {
         if (!declMap.has(m[1])) declMap.set(m[1], m[2] as WatType);
       }
       this.scalarStrTempsUsed = savedScalarTemps;
