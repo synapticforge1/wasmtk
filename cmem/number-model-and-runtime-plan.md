@@ -145,6 +145,7 @@ wasmtk's mathlib).
   b4, b6.
 - **B. `number` is f64 on every path** (item 1): the 27 invalid modules, the 3 IR errors, the 3
   silent-wrong, the 2 runtime failures — 35 programs, each a corpus test already.
+  **DONE 2026-12-11** (merged to `main`, `ac03c832`).
 - **C. Retire the hint-only rules** (item 3) and read the aliases as `number` (N5): the 19 refusals
   minus the 2-D printing gap (a feature, kept).
   **Staging decided 2026-12-11 (owner, asked: "Internal switch"):** N5 and D3's retirement are built
@@ -152,6 +153,9 @@ wasmtk's mathlib).
   green; `pncheck` and step D's benchmarks run with it on; step F flips the default and moves the
   corpus and the harnesses at once, as planned. (Not chosen: N5 on now, which pulls F's harness
   move into C with the gate red until then; inference before N5.)
+  **DONE 2026-12-11** (`0b85ed27`, on `feat/number-model-c-2026-12-11`): part 1 on by default,
+  N5 behind the switch; pncheck plain 438 / 454, `--n5` 454 / 471; sw222 refused (owner's option
+  (c)), which lets 9b's f64 inline fields stay on by default. Details: next-work.md § "Step C".
 - **D. Benchmarks** (item 8), then **integer inference** (item 4), each rule with an out-of-range
   test; size and time measured against C.
 - **E. `undefined` (item 5), exact float `%` (item 6), and a checked `bigint`** (BG1, owner

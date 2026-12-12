@@ -135,7 +135,15 @@ N3 researched (suggestion in the plan's § "N3"), owner's answer pending.
     factory arrow `: f32`); without the switch they stay refused, as staged.
   - D3 does not fire anywhere in the N5 corpus; it stays as a safety net (a truncation wasic made).
   **Now: `--n5` 454 / 471, plain 438 / 454.** The N5 misses = plain's 16 (12 deliberate refusals,
-  2 2-D printing, 2 N3) + `18` (sw222's refusal, deliberate). **Step C is done.**
+  2 2-D printing, 2 N3) + `18` (sw222's refusal, deliberate). **Step C is done** (`0b85ed27`).
+  Found, not fixed (feature gaps, both loud compile errors; probed 2026-12-11), a counter factory
+  `function counter(): () => number { let n: number = 0; … }`:
+  - `const c: () => number = counter();` where `counter` returns a closure held in a local
+    (`const step = (): number => { n += 1; return n; }; return step;`): "Unsupported
+    function-typed initialiser" (the unannotated form is the typed rule's untyped-declaration);
+  - returning the block-body arrow directly (`return (): number => { n += 1; return n; };`):
+    "Unsupported statement: n += 1;" (a returned arrow's block body writing a captured variable).
+  Beside sw221 (compiler-bugs.md).
 - **Found 2026-12-10 (H48 measuring; step A's validation caught both, exit 1, no silent output):**
   the i32 intrinsic `__heapPtr()` stored into a `number` local (`local.set` f64 got i32), and used
   in f64 arithmetic (`(__heapPtr() - h0) / N`: `f64.sub` got an i32, a stray value at function

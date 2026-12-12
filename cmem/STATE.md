@@ -47,7 +47,8 @@ Updated: 2026-12-11, step C done (committed on its branch, not pushed)
   work list done (wasMath i32 parameters ToInt32, the f32 asides match). **pncheck: plain 438 / 454,
   `--n5` 454 / 471**, the rest refusals / 2-D printing / N3, and `18` = sw222's refusal. sw222
   fixed by refusal (owner's option (c): a merged module with its own bump heap is refused; 9b's
-  f64 fields on by default), sw223 fixed, sw221 open.
+  f64 fields on by default), sw223 fixed, sw221 open. Full gate GREEN 2026-12-11 (wasi 520 / 520,
+  golden 579 / 0, wast clean, cross-check 1401, self-check ok); committed `0b85ed27`, not pushed.
 
 ## Next
 1. Step D (benchmarks with the switch on, integer inference). sw218 and steps B / C get their re-review with the next "review"
