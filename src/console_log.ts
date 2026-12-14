@@ -483,6 +483,39 @@ export function setBigCheckedOp(
   _bigCheckedOp = fn;
 }
 
+/** N3: the argument for a parameter that carries `undefined` as the tag NaN (`x?: number`), or
+ *  undefined for the plain path. Set by wasic.ts around parseConsoleLogArgs. */
+let _undefTagArg:
+  | ((p: unknown, arg: string, locals: Map<string, string>) => string | undefined)
+  | undefined = undefined;
+/** Inject the N3 argument rule. Pass `undefined` to clear it. */
+export function setUndefTagArg(
+  fn: ((p: unknown, arg: string, locals: Map<string, string>) => string | undefined) | undefined,
+): void {
+  _undefTagArg = fn;
+}
+
+/** N3: `typeof v` decided at run time (a value with a null kind), or undefined. Set by wasic.ts. */
+let _typeofResolver:
+  | ((v: string, locals: Map<string, string>) => { ptrWat: string; lenWat: string } | undefined)
+  | undefined = undefined;
+/** Inject the run-time typeof (N3). Pass `undefined` to clear it. */
+export function setTypeofResolver(
+  fn:
+    | ((v: string, locals: Map<string, string>) => { ptrWat: string; lenWat: string } | undefined)
+    | undefined,
+): void {
+  _typeofResolver = fn;
+}
+
+/** N3: an omitted parameter whose default is the tag (its default text is `undefined`). */
+function undefTagDefault(p: unknown): string | undefined {
+  const q = p as { undefTag?: boolean; defaultValue?: string };
+  return q.undefTag && q.defaultValue === "undefined"
+    ? "(f64.const -nan:0x800000000dead)"
+    : undefined;
+}
+
 /** Widen `wat` from numeric type `from` to `to`, or null when that would lose information (a float
  *  into an integer, i64 into i32). A lossy request means the console path guessed the argument's
  *  type wrong, which must be reported, not truncated. */
@@ -1715,6 +1748,8 @@ function parseSingleArg(
   const typeofPSAMatch = token.match(/^typeof\s+(\w+)$/);
   if (typeofPSAMatch) {
     const vn = typeofPSAMatch[1]!;
+    const rt = _typeofResolver?.(vn, locals);
+    if (rt) return [{ kind: "strexpr", ptrWat: rt.ptrWat, lenWat: rt.lenWat }];
     const t = locals.get(vn) ?? globals?.get(vn);
     let typeStr: string;
     if (t === "string") typeStr = "string";
@@ -1842,6 +1877,8 @@ function parseSingleArg(
         }
         return [`(i32.const ${_structLiteralAlloc(structName, initFields)})`];
       }
+      const tagged = sig?.params[i] && _undefTagArg?.(sig.params[i], a, locals);
+      if (tagged) return [tagged];
       return [
         intArgWat(
           exprToWat(
@@ -1868,6 +1905,11 @@ function parseSingleArg(
       for (let i = argList.length; i < baseParamCount; i++) {
         const param = sig.params[i];
         if (param.defaultValue !== undefined) {
+          const tagDefault = undefTagDefault(param);
+          if (tagDefault) {
+            watArgsList.push(tagDefault);
+            continue;
+          }
           // an earlier parameter in the default is that argument (ld78)
           const bound = bindDefaultParam(sig.params, argList, i);
           if (bound.unsafe) {
@@ -3419,6 +3461,8 @@ function exprToWat(
         }
         return [`(i32.const ${_structLiteralAlloc(structName2, initFields2)})`];
       }
+      const tagged = sig?.params[i] && _undefTagArg?.(sig.params[i], a, locals);
+      if (tagged) return [tagged];
       return [
         intArgWat(
           exprToWat(
@@ -3445,6 +3489,11 @@ function exprToWat(
       for (let i = argList.length; i < baseParamCount; i++) {
         const param = sig.params[i];
         if (param.defaultValue !== undefined) {
+          const tagDefault = undefTagDefault(param);
+          if (tagDefault) {
+            watArgsList.push(tagDefault);
+            continue;
+          }
           // an earlier parameter in the default is that argument (ld78)
           const bound = bindDefaultParam(sig.params, argList, i);
           if (bound.unsafe) {

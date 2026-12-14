@@ -1,4 +1,3 @@
-// @allow-output-diff: wasic zero-sentinel destructuring defaults differ from native TS
 // Phase 48: combined test
 import { i32, f64 } from "../../../src/wasmath.ts";
 
@@ -66,11 +65,12 @@ function main(): void {
   // Labeled continue
   console.log(labeledSum());
 
-  // Object destructuring with default
+  // Object destructuring with default: a default applies only to undefined, so a present 0
+  // stays 0 (N3, 2026-12-14: a zero sentinel gave 1080)
   const cfg: Config = { width: 800, height: 0 };
   const { width = 1920, height = 1080 }: Config = cfg;
   console.log(width);   // 800
-  console.log(height);  // 1080
+  console.log(height);  // 0
 
   // Exponent assignment
   let base: f64 = 2.0;
@@ -94,7 +94,7 @@ main();
 // high
 // 8
 // 800
-// 1080
+// 0
 // 256
 // false
 // false

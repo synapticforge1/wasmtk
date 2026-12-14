@@ -237,6 +237,11 @@ table/type ref would dangle), and `main.ts` surfaces thrown errors as a clean `â
   WIT `option<f64>`, never the raw tag (hosts do not keep NaN payloads). Not a side flag (b): one
   value through every path. Not a refusal (c): optional parameters are common TypeScript.
   Research and tests: number-model-n3.md.
+  **As built (2026-12-14, a judgment the owner may revisit):** the tag is the CALL convention of
+  an optional number parameter (the one slot with no flag; it held a zero sentinel). The callee
+  turns it into the `__null` flag nullable locals, globals and fields already had (b, since
+  Phase 24 / sw51) at entry, which is the barrier. Rebuilding those working flags as tags would
+  have rewritten every nullable path for no behaviour change; the tag still never crosses a host.
 - **The vulnerability gate is OSV.dev** (`scripts/check-vulns.ts`, `deno task check-vulns`): the
   lock's npm packages at their exact versions in one batch request (public names only); JSR has no
   advisory database, so JSR packages are reported as not covered and do not fail. Exit 1 on an

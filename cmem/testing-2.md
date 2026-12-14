@@ -6,7 +6,19 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-14, latest: BG1 (checked bigint), full gate GREEN on `feat/number-model-c-2026-12-11`
+> **2026-12-14, latest: N3 (`undefined` in a number), full gate GREEN on
+> `feat/number-model-n3-2026-12-14` (committed), Deno 2.9.9.** wasi **527/527** (+1:
+> `4t_UndefinedNumber`) · golden **586** / 0 diverged (10 re-recorded, each read: `5c`'s tag
+> arguments and entry barrier; `48_` ×2 the default only for undefined; `24_NullableFields` the
+> flag kinds, sw228; five `String()` paths picking `undefined` / `null` by kind; `4t` new) · wast
+> 64,506 / 0 / 22 ALL CLEAN · cross-check **1422** (+3: 4t, wasmtime / wasmer / wazero all
+> `match`: the tag never reaches a host) · bindgen **150** (+ optnum_50: Deno, Bun, Node) · pncheck
+> plain **447 / 461**, `--n5` **463 / 478** (the two N3 misses, `48_`, now match) · every other
+> suite at its count · 4 / 4 mutants killed (barrier, omitted argument, unwritten flag, typeof).
+> A gate runner must close the child's stdin and must not leave a stopped `dync` run's
+> `demo3.__dync.ts` behind: the conformance driver then runs it as a fixture and hangs.
+
+> **2026-12-14: BG1 (checked bigint), full gate GREEN on `feat/number-model-c-2026-12-11`
 > (`bb168237`), Deno 2.9.9.** wasi **526/526** (+1: `4s_BigIntChecked`) · golden **585** / 0
 > diverged (8 re-recorded: the checked `$__big_*` calls and helpers, the old `$__i64_pow` /
 > shift helpers gone, string addresses moved) · wast 64,506 / 0 / 22 ALL CLEAN · cross-check

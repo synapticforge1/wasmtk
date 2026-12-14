@@ -1544,6 +1544,11 @@
     "wasmer": "match",
     "wazero": "reject"
   },
+  "4t_UndefinedNumber": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "51_AtCharCodeChain": {
     "wasmtime": "match",
     "wasmer": "match",
