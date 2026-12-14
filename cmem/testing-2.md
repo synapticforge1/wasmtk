@@ -7,7 +7,7 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
 > **2026-12-14, latest: N3 (`undefined` in a number), full gate GREEN on
-> `feat/number-model-n3-2026-12-14` (committed), Deno 2.9.9.** wasi **527/527** (+1:
+> `feat/number-model-n3-2026-12-14` (`fc3c0411`, merged `fbb185cf`), Deno 2.9.9.** wasi **527/527** (+1:
 > `4t_UndefinedNumber`) · golden **586** / 0 diverged (10 re-recorded, each read: `5c`'s tag
 > arguments and entry barrier; `48_` ×2 the default only for undefined; `24_NullableFields` the
 > flag kinds, sw228; five `String()` paths picking `undefined` / `null` by kind; `4t` new) · wast

@@ -218,7 +218,7 @@ N3 researched; owner 2026-12-14: option (a), the reserved NaN (number-model-n3.m
   tag), every other suite at its count; pncheck plain 444 / 460, `--n5` 460 / 477 (+1 each, the
   same misses). Found: sw226 (compiler-bugs.md, OPEN, pre-existing).
   Left in step E then: N3, option (a) decided 2026-12-14 (number-model-n3.md).
-- **N3 BUILT 2026-12-14 on `feat/number-model-n3-2026-12-14` (from `main` `e20db2b5`).** Owner:
+- **N3 BUILT 2026-12-14 on `feat/number-model-n3-2026-12-14` (`fc3c0411`, merged `fbb185cf`).** Owner:
   "commit, then merge to main then proceed". What was built, the as-built choice and what is not
   built (arrays holding `undefined`): number-model-n3.md. Found: sw227, sw228 (compiler-bugs.md,
   FIXED). Counts: testing-2.md.

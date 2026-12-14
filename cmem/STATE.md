@@ -1,19 +1,18 @@
 # STATE: wasmtk
 
-Updated: 2026-12-14, N3 built and committed on `feat/number-model-n3-2026-12-14`, full gate GREEN
+Updated: 2026-12-14, N3 merged to `main` (`fbb185cf`), branch deleted; next: N3's rest (arrays), then step F
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Branch: `feat/number-model-n3-2026-12-14` (from `main` `e20db2b5`), N3 committed (owner: "yes"
-  to "commit"), not pushed. `main`: the number model steps B–E and BG1 (`3422923f`); not released
-  (4.0.0 waits on step F and a "review")
-- `feat/number-model-c-2026-12-11`: merged and deleted (GitHub and local), 2026-12-14
+- Branch: `main`; the number model steps B–E, BG1 and N3 merged (B 2026-12-11, C–E and BG1
+  `3422923f`, N3 `fbb185cf`, 2026-12-14); not released (4.0.0 waits on step F and a "review")
+- `feat/number-model-c-2026-12-11` and `feat/number-model-n3-2026-12-14`: merged and deleted
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5, Node 24 through fnm
 
 ## Now
-- N3 (owner 2026-12-14: option (a)): built; number-model-n3.md has what, the as-built choice
+- N3 (owner 2026-12-14: option (a)): built, merged (`fbb185cf`); number-model-n3.md has what, the as-built choice
   (the tag is an optional `number` parameter's call convention; inside, the existing `__null`
   flag) and what is not built (arrays holding `undefined`, refused today). Exports: WIT
   `option<f64>`, tested from Deno, Bun and Node. Destructuring defaults apply to undefined only.
@@ -35,11 +34,10 @@ Updated: 2026-12-14, N3 built and committed on `feat/number-model-n3-2026-12-14`
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
 
 ## Next
-1. The owner's word on N3's branch ("push" / "merge to main")
-2. N3's rest: arrays that hold `undefined` (`(number | undefined)[]`, `new Array(n)`, holes as
+1. N3's rest: arrays that hold `undefined` (`(number | undefined)[]`, `new Array(n)`, holes as
    the tag); an exported `number | undefined` RESULT as `option<f64>`
-3. Step F (the corpus and harnesses move, README, WIT / bindgen docs, the loaders' letter; 4.0.0)
-4. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
+2. Step F (the corpus and harnesses move, README, WIT / bindgen docs, the loaders' letter; 4.0.0)
+3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    sw226 with sw221; sw219; the H38 pass; H12 audit round 3; `--self-check` on linux-x64 (WSL)
 
 ## Waiting on owner
