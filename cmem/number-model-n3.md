@@ -64,7 +64,7 @@ Here the tag lives in MEMORY: an array has no flag word per element.
 - Test `4u_UndefinedArrays.ts` (vs Deno, switch on and off); 6/6 mutants killed.
 - **Still open:** an uninitialised `let x: number | undefined;` is refused.
 
-## Option result built 2026-12-14 (branch `feat/number-model-n3c-2026-12-14`; owner: "proceed")
+## Option result built 2026-12-14 (`08938ef0`, merged `9b14f67e`; owner: "proceed")
 
 - An EXPORTED function whose result is a nullable `number` (`number | undefined`, or `| null`:
   WIT has one option) is WIT `-> option<f64>` (`optF64Result`). Two flat values are past the

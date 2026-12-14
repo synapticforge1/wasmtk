@@ -227,7 +227,7 @@ N3 researched; owner 2026-12-14: option (a), the reserved NaN (number-model-n3.m
   (`$__f64_untag`), for-of; holes print `undefined` (documented): number-model-n3.md. Found:
   sw229, sw230 (FIXED), sw231 (OPEN, `.map` on a literal). Counts: testing-2.md.
   Left in N3: an exported `number | undefined` RESULT as `option<f64>`; then step F (4.0.0).
-- **N3's option result BUILT 2026-12-14 on `feat/number-model-n3c-2026-12-14` (`08938ef0`, pushed).**
+- **N3's option result BUILT 2026-12-14 on `feat/number-model-n3c-2026-12-14` (`08938ef0`, merged `9b14f67e`).**
   Owner: "commit, then merge to main then proceed". An exported nullable-number result returns
   a 16-byte area (discriminant byte, f64 at 8) + `cabi_post_`; bindgen reads it (its WIT parser
   dropped generic results silently; fixed). A README Breaking Changes row. number-model-n3.md
