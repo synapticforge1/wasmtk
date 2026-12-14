@@ -1,11 +1,11 @@
 # STATE: wasmtk
 
-Updated: 2026-12-14, the branch (steps C–E, BG1) pushed to GitHub, not merged; N3 decided: option (a), to build
+Updated: 2026-12-14, steps C–E and BG1 merged to `main` (`3422923f`), branch deleted; next: N3 option (a), on a new branch
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Working branch: `feat/number-model-c-2026-12-11` (from `main` `ac03c832`): steps C, D and E part 1
-  committed, then BG1 (2026-12-14); pushed to its own branch 2026-12-14. Step B merged to `main` 2026-12-11
+- Branch: `main`; the number model steps B–E and BG1 merged (B 2026-12-11, C–E and BG1 2026-12-14,
+  `3422923f`); not released (4.0.0 waits on N3, step F and a "review")
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5 (Node through fnm)
@@ -34,15 +34,14 @@ Updated: 2026-12-14, the branch (steps C–E, BG1) pushed to GitHub, not merged;
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
 
 ## Next
-1. "merge to main" when the owner says so (the branch is on GitHub)
-2. N3 (`undefined` in a number): build option (a) (owner 2026-12-14; number-model-n3.md); then step F (the corpus and harnesses move,
+1. N3 (`undefined` in a number): build option (a) on a new branch (owner 2026-12-14: "proceed")
+2. Then step F (the corpus and harnesses move,
    README, WIT / bindgen docs, the loaders' letter; 4.0.0)
 3. H48: the ceiling run (allocate until the module traps), then the answer (memory-model-design.md)
 4. P1 (deno-exit-plan.md); sw226 with sw221; sw219
 5. The H38 pass; H12 audit round 3 (43 open silent rows); `--self-check` on linux-x64 (WSL)
 
 ## Waiting on owner
-- "merge to main" for steps C–E and BG1
 - H48's two questions once drafted: the dynrt collector as the one heap; I17 (one definition)
 - Round 6's remaining groups; H6.5b; JSR provenance names pre-rewrite commits
 
