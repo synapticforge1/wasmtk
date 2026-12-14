@@ -7,7 +7,7 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
 > **2026-12-14, latest: N3's option result (an exported `number | undefined` result is WIT
-> `option<f64>`), full gate GREEN on `feat/number-model-n3c-2026-12-14` (committed on the branch).** wasi
+> `option<f64>`), full gate GREEN on `feat/number-model-n3c-2026-12-14` (`08938ef0`, pushed).** wasi
 > 528/528 · golden 587 / 0 diverged (no corpus program exports such a result) · wast ALL CLEAN ·
 > cross-check 1425 on baseline · bindgen **151** (+1: optnum_50's `.wit` result; `half` / `pick`
 > from Deno, Bun, Node) · pncheck plain 448 / 462, `--n5` 464 / 479 (unchanged) · every other

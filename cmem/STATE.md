@@ -1,6 +1,6 @@
 # STATE: wasmtk
 
-Updated: 2026-12-14, N3's option result built on `feat/number-model-n3c-2026-12-14` (committed, not pushed; gate GREEN); N3 complete; next: step F
+Updated: 2026-12-14, N3's option result built on `feat/number-model-n3c-2026-12-14` (`08938ef0`, pushed; gate GREEN); N3 complete; next: step F
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -12,7 +12,7 @@ Updated: 2026-12-14, N3's option result built on `feat/number-model-n3c-2026-12-
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5, Node 24 through fnm
 
 ## Now
-- N3's option result (owner: "proceed", "yes" to commit): built, committed on the branch. An
+- N3's option result (owner: "proceed", "yes", "push"): built, `08938ef0`, pushed. An
   exported `number | undefined` (or `| null`) result is WIT `option<f64>`: a 16-byte return area
   (discriminant byte, f64 at 8) + `cabi_post_`; bindgen reads it (its WIT parser silently dropped
   a generic result: fixed). README: a Breaking Changes row. Gate GREEN: wasi 528, golden 587 / 0,
@@ -40,13 +40,13 @@ Updated: 2026-12-14, N3's option result built on `feat/number-model-n3c-2026-12-
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
 
 ## Next
-1. Push / merge N3's option result when the owner says so
+1. Merge N3's option result when the owner says so
 2. Step F (the corpus and harnesses move, README, WIT / bindgen docs, the loaders' letter; 4.0.0)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    sw231; sw226 with sw221; sw219; the H38 pass; H12 audit round 3; `--self-check` on linux-x64 (WSL)
 
 ## Waiting on owner
-- "push" / "merge to main" for N3's option result
+- "merge to main" for N3's option result
 - H48's two questions once drafted: the dynrt collector as the one heap; I17 (one definition)
 - Round 6's remaining groups; H6.5b; JSR provenance names pre-rewrite commits
 
