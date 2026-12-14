@@ -6,6 +6,8 @@ export interface ModuleExports {
   area(w: number, h?: number): number;
   isMissing(x?: number): boolean;
   plusOne(x?: number): number;
+  half(x: number): number | undefined;
+  pick(x?: number): number | undefined;
 }
 
 export async function loadModule(
@@ -68,9 +70,26 @@ export async function loadModule(
   };
   _wasiMem = exp["memory"] as WebAssembly.Memory | undefined;
   (exp["_initialize"] as (() => void) | undefined)?.();
+  const _mem = exp["memory"] as WebAssembly.Memory;
   return {
     area(w: number, h?: number): number { return (_ex("area") as (...a: unknown[]) => unknown)(w, h === undefined ? 0 : 1, h ?? 0) as number; },
     isMissing(x?: number): boolean { return (_ex("isMissing") as (...a: unknown[]) => unknown)(x === undefined ? 0 : 1, x ?? 0) !== 0; },
     plusOne(x?: number): number { return (_ex("plusOne") as (...a: unknown[]) => unknown)(x === undefined ? 0 : 1, x ?? 0) as number; },
+    half(x: number): number | undefined {
+      const _r = (_ex("half") as (...a: unknown[]) => unknown)(x) as number;
+      const _v = new DataView(_mem.buffer);
+      const _o = _v.getUint8(_r) === 0 ? undefined : _v.getFloat64(_r + 8, true);
+      const _post = _ex("cabi_post_half") as ((p: number) => void) | undefined;
+      if (_post) _post(_r);
+      return _o;
+    },
+    pick(x?: number): number | undefined {
+      const _r = (_ex("pick") as (...a: unknown[]) => unknown)(x === undefined ? 0 : 1, x ?? 0) as number;
+      const _v = new DataView(_mem.buffer);
+      const _o = _v.getUint8(_r) === 0 ? undefined : _v.getFloat64(_r + 8, true);
+      const _post = _ex("cabi_post_pick") as ((p: number) => void) | undefined;
+      if (_post) _post(_r);
+      return _o;
+    },
   };
 }
