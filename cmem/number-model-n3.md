@@ -37,7 +37,7 @@ value was a ZERO sentinel (`f(1, 0)` saw `b === undefined` true; `undefined + 1`
 - Found on the way: sw227 (method calls dropped defaults, an invalid module), sw228.
 - Test `4t_UndefinedNumber.ts` (vs Deno, switch on and off).
 
-## Arrays built 2026-12-14 (branch `feat/number-model-n3b-2026-12-14`; owner: "proceed")
+## Arrays built 2026-12-14 (`de6fd931`, merged `6cdcb895`; owner: "proceed")
 
 Here the tag lives in MEMORY: an array has no flag word per element.
 - **Which arrays:** a source pre-pass (before `parseExternalDeclarations`) rewrites

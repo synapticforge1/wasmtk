@@ -1,18 +1,18 @@
 # STATE: wasmtk
 
-Updated: 2026-12-14, N3's arrays built on `feat/number-model-n3b-2026-12-14` (uncommitted, gate GREEN); next: the option result, then step F
+Updated: 2026-12-14, N3's arrays merged to `main` (`6cdcb895`), branch deleted; next: the option result, then step F
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Branch: `feat/number-model-n3b-2026-12-14` from `main` `b4cc914e`; main has the number model
-  steps B–E, BG1 and N3 (B 2026-12-11, C–E and BG1 `3422923f`, N3 `fbb185cf`, 2026-12-14); not
-  released (4.0.0 waits on step F and a "review")
+- Branch: `main`; the number model steps B–E, BG1, N3 and its arrays merged (B 2026-12-11,
+  C–E and BG1 `3422923f`, N3 `fbb185cf`, arrays `6cdcb895`, 2026-12-14); not released (4.0.0
+  waits on step F and a "review"); their branches deleted
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5, Node 24 through fnm
 
 ## Now
-- N3's arrays (owner: "proceed"): built, NOT committed. `(number | undefined)[]`,
+- N3's arrays (owner: "proceed"): built, merged (`de6fd931`, `6cdcb895`). `(number | undefined)[]`,
   `Array<number | undefined>`, `new Array(n)` (`.fill(v)`); the tag lives in the array's memory;
   tests, `typeof a[i]`, printing, for-of and element arguments see it; any other computed
   argument to an optional number is untagged (`$__f64_untag`), so arithmetic on undefined is NaN.
@@ -35,14 +35,12 @@ Updated: 2026-12-14, N3's arrays built on `feat/number-model-n3b-2026-12-14` (un
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
 
 ## Next
-1. Commit N3's arrays when the owner says so
-2. N3's last piece: an exported `number | undefined` RESULT as WIT `option<f64>`
-3. Step F (the corpus and harnesses move, README, WIT / bindgen docs, the loaders' letter; 4.0.0)
-4. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
+1. N3's last piece: an exported `number | undefined` RESULT as WIT `option<f64>`
+2. Step F (the corpus and harnesses move, README, WIT / bindgen docs, the loaders' letter; 4.0.0)
+3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    sw231; sw226 with sw221; sw219; the H38 pass; H12 audit round 3; `--self-check` on linux-x64 (WSL)
 
 ## Waiting on owner
-- "commit" / "push" / "merge to main" for N3's arrays
 - H48's two questions once drafted: the dynrt collector as the one heap; I17 (one definition)
 - Round 6's remaining groups; H6.5b; JSR provenance names pre-rewrite commits
 

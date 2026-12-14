@@ -7,7 +7,7 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
 > **2026-12-14, latest: N3's arrays (`(number | undefined)[]`, `new Array(n)`), full gate GREEN
-> on `feat/number-model-n3b-2026-12-14` (uncommitted), Deno 2.9.9.** wasi **528/528** (+1:
+> on `feat/number-model-n3b-2026-12-14` (`de6fd931`, merged `6cdcb895`), Deno 2.9.9.** wasi **528/528** (+1:
 > `4u_UndefinedArrays`) · golden **587** / 0 diverged (13 re-recorded, each read: 11 only the
 > array printer's `undefined` branch (one identical 6-line insertion), `4t` the `$__f64_untag`
 > helper and its 3 calls, `4u` new) · wast 64,506 / 0 / 22 ALL CLEAN · cross-check **1425** (+3:
