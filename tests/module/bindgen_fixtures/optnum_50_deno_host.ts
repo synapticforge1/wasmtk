@@ -1,0 +1,11 @@
+import { readFileSync } from "node:fs";
+import { loadModule } from "./optnum_50.deno.bindings.ts";
+const m = await loadModule(readFileSync(new URL("./optnum_50.wasm", import.meta.url)));
+console.log(m.area(3));
+console.log(m.area(3, 2));
+console.log(m.area(3, 0));
+console.log(m.isMissing(undefined));
+console.log(m.isMissing(NaN));
+console.log(m.isMissing(0));
+console.log(m.plusOne());
+console.log(m.plusOne(2));

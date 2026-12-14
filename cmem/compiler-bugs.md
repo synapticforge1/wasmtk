@@ -15,6 +15,25 @@
 
 > Closed sections (68) moved verbatim to [archive/compiler-bugs-to-2026-11-20.md](archive/compiler-bugs-to-2026-11-20.md) on 2026-11-20 (H38).
 
+## FIXED sw227 (found and fixed 2026-12-14, N3): a method call omitting a defaulted parameter
+
+`c.scale(3)` for `scale(v: number, by?: number)` (or `by: number = 2`) was an INVALID MODULE
+("type mismatch in call"): every method call path emitted only the arguments written. The same
+for a static method, a namespace function, `this.m()`, a chained receiver, a tag-dispatched
+override, `new C(…)` (both the fresh and the static instance) and a string-returning function
+or method. Loud, pre-existing (on `main` `e20db2b5`). Fixed: one `methodArgs` (wasic.ts) for all
+of them: the explicit arguments (a string as its pair, N3's tag), then each omitted default.
+Cases in `4t_UndefinedNumber.ts`.
+
+## FIXED sw228 (found and fixed 2026-12-14, N3): an unwritten nullable field read as present
+
+A class field `n: number | undefined` (or `| null`) that no constructor wrote had flag 0: `c.n
+=== undefined` was false, `c.n ?? 7` gave 0. Silent. And an omitted field's flag said 1 (null),
+so it printed `null` where JavaScript prints `undefined`. Now `$__new_<C>` and the static
+instance set every flag to 2 before the constructor, an omitted literal field is 2, and a
+field's flag is a KIND (`nullTestIsKind`): `=== null` and `=== undefined` tell them apart and
+the text is `undefined`. Cases in `4t_UndefinedNumber.ts`.
+
 ## OPEN sw226 (found 2026-12-14, BG1): a callback that captures a start-function local traps
 
 ```ts

@@ -10,6 +10,8 @@
  *   - `string` params → TextEncoder → `cabi_realloc(0,0,1,len)`, pass (ptr, len).
  *   - `string` returns → allocate 8-byte return area via `cabi_realloc(0,0,4,8)`, pass as
  *     trailing arg to the shim, read ptr+len back via DataView.
+ *   - `option<f64>` params (wasic's `x?: number`) → `(x === undefined ? 0 : 1, x ?? 0)`; a
+ *     trailing run of them is optional in the TypeScript signature (N3).
  *   - WIT `import` section → `ModuleImports` interface + env object wiring.
  *
  * CLI:
@@ -22,7 +24,7 @@ import { assertNotInput, defaultOutPath } from "./outpath.ts";
 // ── WIT type definitions ─────────────────────────────────────────────────────
 
 /** WIT primitive type that can appear as a parameter or return type in a world declaration. */
-export type WitType = "s32" | "s64" | "f32" | "f64" | "bool" | "string" | "any";
+export type WitType = "s32" | "s64" | "f32" | "f64" | "bool" | "string" | "any" | "option-f64";
 
 /** A single parameter in a WIT function signature with its camelCase TypeScript name and WIT type. */
 export interface WitParam {
@@ -87,6 +89,8 @@ function parseWitType(raw: string): WitType {
       return "string";
     case "any":
       return "any"; // #14 follow-up: wasmtk-extension WIT type — JS value boxed via the dynrt runtime
+    case "option<f64>":
+      return "option-f64"; // N3: `number | undefined`, passed as (discriminant, value)
     default:
       // Fail loud rather than marshalling an unknown/aggregate type as s32 (a silent
       // wrong binding). wasic emits only the subset above; anything else comes from a
@@ -189,13 +193,25 @@ function witTypeToTs(t: WitType): string {
       return "string";
     case "any":
       return "any"; // #14 follow-up: a dynamic value (number | string | boolean | … boxed handle)
+    case "option-f64":
+      return "number | undefined";
   }
+}
+
+/** A function's TypeScript parameter list; a trailing run of `option<f64>` params is optional
+ *  (`x?: number`), so a caller may leave them out as in the source. */
+function tsParamList(params: WitParam[]): string {
+  let firstOptional = params.length;
+  while (firstOptional > 0 && params[firstOptional - 1]!.type === "option-f64") firstOptional--;
+  return params.map((p, i) =>
+    i >= firstOptional ? `${p.name}?: number` : `${p.name}: ${witTypeToTs(p.type)}`
+  ).join(", ");
 }
 
 function genExportsInterface(fns: WitFunc[], name = "ModuleExports"): string {
   const lines = [`export interface ${name} {`];
   for (const fn of fns) {
-    const paramStr = fn.params.map((p) => `${p.name}: ${witTypeToTs(p.type)}`).join(", ");
+    const paramStr = tsParamList(fn.params);
     const retType = fn.result ? witTypeToTs(fn.result) : "void";
     lines.push(`  ${fn.tsName}(${paramStr}): ${retType};`);
   }
@@ -207,7 +223,7 @@ function genImportsInterface(fns: WitFunc[]): string {
   if (fns.length === 0) return "";
   const lines = [`export interface ModuleImports {`, `  env?: {`];
   for (const fn of fns) {
-    const paramStr = fn.params.map((p) => `${p.name}: ${witTypeToTs(p.type)}`).join(", ");
+    const paramStr = tsParamList(fn.params);
     const retType = fn.result ? witTypeToTs(fn.result) : "void";
     lines.push(`    ${fn.tsName}?: (${paramStr}) => ${retType};`);
   }
@@ -574,7 +590,7 @@ function genLoadModule(parsed: ParsedWit, runtime: "deno" | "node" | "bun"): str
     // `_ex(...)` resolves it at load time, tolerating the lossy kebab<->camel round-trip
     // for capital-heavy names (parseHTML/readJSON) that kebabToCamel can't recover.
     const wasmName = kebabToCamel(fn.name);
-    const paramStr = fn.params.map((p) => `${p.name}: ${witTypeToTs(p.type)}`).join(", ");
+    const paramStr = tsParamList(fn.params);
     const wasm = `(_ex("${wasmName}") as (...a: unknown[]) => unknown)`;
 
     // Build WASM call args
@@ -582,6 +598,8 @@ function genLoadModule(parsed: ParsedWit, runtime: "deno" | "node" | "bun"): str
       if (p.type === "any") return `_box(${p.name})`; // #14: JS value → boxed dynrt handle
       if (p.type === "string") return `..._writeStr(${p.name})`;
       if (p.type === "bool") return `${p.name} ? 1 : 0`;
+      // N3: option<f64> is (1, value) for a number, (0, 0) for undefined
+      if (p.type === "option-f64") return `${p.name} === undefined ? 0 : 1, ${p.name} ?? 0`;
       return p.name;
     }).join(", ");
 

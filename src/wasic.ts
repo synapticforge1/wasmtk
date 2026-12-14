@@ -162,6 +162,8 @@ import {
   setExprFallbackResolver,
   setFuncTableLookup,
   setBigCheckedOp,
+  setUndefTagArg,
+  setTypeofResolver,
   setI32SlotResolver,
   setInstanceofResolver,
   setLogicalResolver,
@@ -888,6 +890,9 @@ interface FuncParam {
   isRest?: boolean; // set when param is a rest parameter (...name: T[])
   isAny?: boolean; // #14 follow-up: param's declared type is `any` (a boxed dynrt handle); for WIT/bindgen marshalling
   isU64?: boolean; // wasMath L4: declared `u64` (an i64 whose bits print unsigned)
+  /** N3: a `number` param that can be `undefined` (`x?: number`, `x: number | undefined`): the
+   *  caller passes UNDEF_TAG_WAT for undefined; the body sees a `__null` flag. */
+  undefTag?: boolean;
 }
 
 interface StructField {
@@ -899,6 +904,8 @@ interface StructField {
   readonly?: boolean;
   /** Declared `T | null` (or `| undefined`). */
   nullable?: boolean;
+  /** Declared `name?: T`: can be absent, so a destructuring default can apply (N3). */
+  optional?: boolean;
   /** sw51 (option A, owner 2026-10-09): a nullable SCALAR field's flag word (i32, 1 = null), at
    *  the end of the record, so no user field moves. Pointer-valued fields need none (0 is null). */
   nullFlagOffset?: number;
@@ -1358,6 +1365,12 @@ const I32_FIT_NAMES: Record<string, string> = {
   "--": "dec",
 };
 /** The wasMath operation that wraps instead, named in the error. */
+/** N3 (number model, decided 2026-12-14): `undefined` in a `number` slot that has no flag word of
+ *  its own (an optional parameter) is this NaN: sign set, payload 0xdead. A callee turns it into
+ *  its `__null` flag (kind 2) and a canonical NaN at entry: the read barrier. */
+const UNDEF_TAG_WAT = "(f64.const -nan:0x800000000dead)";
+const UNDEF_TAG_BITS = "(i64.const 0xfff800000000dead)";
+
 const I32_WRAP_NAMES: Record<string, string> = {
   "+": "add",
   "-": "sub",
@@ -4267,11 +4280,17 @@ class WasicTranspiler {
           isU64,
         };
       }
+      // N3: a `number` that can be undefined carries the tag NaN, not a zero sentinel
+      const undefTag = resolvedType === "f64" && !structType && !arrElemMatch &&
+          (isOptional || /(?:^|\|)\s*undefined\s*(?:\||$)/.test(typeAnnotation))
+        ? true
+        : undefined;
       if (isOptional) {
         return {
           name,
           type: resolvedType,
-          defaultValue: "0",
+          defaultValue: undefTag ? "undefined" : "0",
+          undefTag,
           arrayElemType,
           arrayStructElemType,
           structType,
@@ -4289,6 +4308,7 @@ class WasicTranspiler {
         structType,
         isAny,
         isU64,
+        undefTag,
       };
     });
   }
@@ -6457,7 +6477,7 @@ class WasicTranspiler {
       offset += 4;
     }
     // Detect plain data fields (skip method fields already handled)
-    const fieldRe = /(?:(readonly)\s+)?(\w+)\??:\s*([\w\[\]]+)(\s*\|\s*(?:null|undefined)\b)?/g;
+    const fieldRe = /(?:(readonly)\s+)?(\w+)(\?)?:\s*([\w\[\]]+)(\s*\|\s*(?:null|undefined)\b)?/g;
     let fm: RegExpExecArray | null;
     while ((fm = fieldRe.exec(body)) !== null) {
       const isReadonly = fm[1] === "readonly";
@@ -6465,7 +6485,7 @@ class WasicTranspiler {
       if (methodFieldNames.has(fieldName)) continue; // already handled as method field
       // Skip fields already inherited from extends
       if (fields.some((f) => f.name === fieldName)) continue;
-      const originalTypeName = fm[3].trim();
+      const originalTypeName = fm[4].trim();
       const type = mapType(originalTypeName);
       // string fields store ptr+len pair (8 bytes); f64/i64 need 8 bytes; all else 4.
       const size = (type === "f64" || type === "i64" || type === "string") ? 8 : 4;
@@ -6478,7 +6498,8 @@ class WasicTranspiler {
         size,
         tsType: originalTypeName,
         ...(isReadonly ? { readonly: true } : {}),
-        ...(fm[4] ? { nullable: true } : {}),
+        ...(fm[5] || (fm[3] && type === "f64") ? { nullable: true } : {}), // N3: `z?: number`
+        ...(fm[3] ? { optional: true } : {}),
       };
       // Phase 42: track struct pointer fields (PascalCase → i32 pointer to another struct)
       if (
@@ -6857,7 +6878,7 @@ class WasicTranspiler {
   }
 
   /** sw51: gives every nullable SCALAR field (i32 / bool / i64 / f32 / f64) a 4-byte flag word
-   *  after the last field (1 = null), and returns the record's new size, rounded to 8 when it
+   *  after the last field (1 null, 2 undefined), and returns the record's new size, rounded to 8 when it
    *  holds an 8-byte field. A string, struct, array or embedded-tuple field is a pointer or has
    *  its own layout: 0 already means null there. */
   private placeNullFlags(fields: StructField[], end: number): number {
@@ -7033,10 +7054,10 @@ class WasicTranspiler {
               }
             }
             const fm = line.match(
-              /^(?:(?:private|protected|public|readonly)\s+)*(\w+)\s*[!?]?\s*:\s*([\w\[\]]+)(\s*\|\s*(?:null|undefined)\b)?/,
+              /^(?:(?:private|protected|public|readonly)\s+)*(\w+)\s*([!?])?\s*:\s*([\w\[\]]+)(\s*\|\s*(?:null|undefined)\b)?/,
             );
             if (fm) {
-              const type = mapType(fm[2]);
+              const type = mapType(fm[3]);
               // a string field is its (ptr, len) pair, as an interface's is; it was one word, so the
               // next field sat on its length (`new Item("hi", 7)` printed "hihihih", ld101)
               const size = (type === "f64" || type === "i64" || type === "string") ? 8 : 4;
@@ -7045,16 +7066,17 @@ class WasicTranspiler {
               // an array field `items: T[]` holds an array pointer: remember its element type, as an
               // interface's field does, so `this.items.push(x)`, `.length` and `[i]` are known (ld103,
               // 2026-10-23: a class's array field was a plain i32 and all three were refused)
-              const arrElem = fm[2].endsWith("[]") ? fm[2].slice(0, -2).trim() : null;
+              const arrElem = fm[3].endsWith("[]") ? fm[3].slice(0, -2).trim() : null;
               const isArr = arrElem !== null && !arrElem.endsWith("]");
               fields.push({
                 name: fm[1],
                 type,
                 offset: fieldOffset,
                 size,
-                tsType: fm[2],
+                tsType: fm[3],
                 ...(isReadonly ? { readonly: true } : {}),
-                ...(fm[3] ? { nullable: true } : {}),
+                ...(fm[4] || (fm[2] === "?" && type === "f64") ? { nullable: true } : {}), // N3: `z?: number`
+                ...(fm[2] === "?" ? { optional: true } : {}),
                 ...(isArr
                   ? {
                     arrayIsString: arrElem === "string",
@@ -8067,9 +8089,7 @@ ${arms.join("\n")}
     const emitCall = (cls: string): string => {
       const fn2 = this.resolveMethodFunc(cls, method) ?? `${cls}_${method}`;
       const fn2Def = this.functions.find((f) => f.name === fn2);
-      const eArgs = args.map((a, i) =>
-        this.emitExpr(a, locals, fn2Def?.params[i + 1]?.type ?? ("i32" as WatType))
-      );
+      const eArgs = this.methodArgs(fn2Def, args, locals, 1, "i32" as WatType);
       return `(call $${fn2} ${objWat} ${eArgs.join(" ")})`.trim();
     };
     if (this.classHeaderSize === 0) return emitCall(stn);
@@ -8193,11 +8213,8 @@ ${arms.join("\n")}
     this.classNewWrappers.add(cls);
     const ctorFn = this.functions.find((f) => f.name === `${cls}_constructor`);
     const args = ctorFn && argsStr ? this.splitArgs(argsStr) : [];
-    const emitted = args.map((a, i) => {
-      const pt = ctorFn!.params[i + 1]?.type ?? ("i32" as WatType);
-      // a string parameter takes the (ptr, len) pair (ld101)
-      return pt === "string" ? this.emitStringArg(a, locals) : this.emitExpr(a, locals, pt);
-    });
+    // a string parameter takes the (ptr, len) pair (ld101); an omitted one its default
+    const emitted = ctorFn ? this.methodArgs(ctorFn, args, locals, 1, "i32" as WatType) : [];
     return `(call $__new_${cls} ${emitted.join(" ")})`.replace(/ \)$/, ")");
   }
 
@@ -8230,6 +8247,8 @@ ${arms.join("\n")}
       if (this.classHeaderSize > 0 && tag !== undefined) {
         body.push(`(i32.store (local.get $__obj) (i32.const ${tag}))`);
       }
+      // a flagged field the constructor does not write is undefined (N3, 2026-12-14: it was 0)
+      body.push(...this.nullFlagDefaults(cd.struct, "__obj"));
       if (ctorFn) body.push(`(call $${cls}_constructor (local.get $__obj) ${passed.join(" ")})`);
       body.push(`(local.get $__obj)`);
       out.push(
@@ -8333,7 +8352,7 @@ ${arms.join("\n")}
       if (field.nullFlagOffset === undefined) continue;
       const raw = initFields[field.name]?.trim();
       if (raw === undefined || raw === "null" || raw === "undefined") {
-        view.setInt32(field.nullFlagOffset, 1, true);
+        view.setInt32(field.nullFlagOffset, raw === "null" ? 1 : 2, true); // the kind (N3)
       }
     }
     const encoded = Array.from(bytes).map((b) => `\\${b.toString(16).padStart(2, "0")}`).join("");
@@ -8635,8 +8654,10 @@ ${arms.join("\n")}
     return -1;
   }
 
-  /** Emit a single flat field bind: `(local.set $local (load … offset))`, with the Phase 48
-   *  zero-sentinel `= default` fallback when a default is present. */
+  /** Emit a single flat field bind: `(local.set $local (load … offset))`. A `= default` applies
+   *  when the field is undefined, as in JavaScript (N3, 2026-12-14; it applied whenever the field
+   *  was 0): a flagged field's kind 2; an optional field with no flag (a pointer, an integer) its
+   *  0, the only sign it has; a field that is always there, never. */
   private emitFlatFieldBind(
     field: StructField,
     baseWat: string,
@@ -8646,7 +8667,12 @@ ${arms.join("\n")}
   ): string {
     const loadOp = memLoadOp(field.type);
     const loadWat = `(${loadOp} (i32.add ${baseWat} (i32.const ${field.offset})))`;
-    if (defaultExpr !== null) {
+    if (defaultExpr !== null && field.nullFlagOffset !== undefined) {
+      const defWat = this.emitExpr(defaultExpr, locals, field.type);
+      const undef = `(i32.eq (i32.load (i32.add ${baseWat} (i32.const ${field.nullFlagOffset}))) (i32.const 2))`;
+      return `(local.set $${localName} (if (result ${watBaseType(field.type)}) ${undef} (then ${defWat}) (else ${loadWat})))`;
+    }
+    if (defaultExpr !== null && (field.optional || field.nullable)) {
       const defWat = this.emitExpr(defaultExpr, locals, field.type);
       const eqzWat = field.type === "f64"
         ? `(f64.eq ${loadWat} (f64.const 0.0))`
@@ -8732,8 +8758,12 @@ ${arms.join("\n")}
         // A flagged field (sw51) binds a nullable local: its `__null` is the field's flag.
         if (field.nullFlagOffset !== undefined) {
           this.nullableVarInnerType.set(localName, field.type);
+          const flag = `(i32.load (i32.add ${baseWat} (i32.const ${field.nullFlagOffset})))`;
+          // with a default, undefined became the default: only null (kind 1) is left (N3)
           stmts.push(
-            `(local.set $${localName}__null (i32.load (i32.add ${baseWat} (i32.const ${field.nullFlagOffset}))))`,
+            `(local.set $${localName}__null ${
+              defaultExpr !== null ? `(i32.and ${flag} (i32.const 1))` : flag
+            })`,
           );
         }
       }
@@ -8860,12 +8890,12 @@ ${arms.join("\n")}
     return out;
   }
 
-  /** sw51: for a constructor that writes only the fields it is given: every flag starts at 1
+  /** sw51: for a constructor that writes only the fields it is given: every flag starts at 2
    *  (an omitted field is undefined); each given field then writes its own. */
   private nullFlagDefaults(def: StructDef, baseLocal: string): string[] {
     return def.fields
       .filter((f) => f.nullFlagOffset !== undefined)
-      .map((f) => `(i32.store offset=${f.nullFlagOffset} (local.get $${baseLocal}) (i32.const 1))`);
+      .map((f) => `(i32.store offset=${f.nullFlagOffset} (local.get $${baseLocal}) (i32.const 2))`);
   }
 
   /** sw51: a field initialiser's value WAT and, for a flagged field, its flag WAT: `null` stores
@@ -9559,9 +9589,9 @@ ${arms.join("\n")}
     // A value that can be null (a nullable local, a flagged field) reads `null` then (sw51).
     const nt = this.nullPrintTest(expr, locals);
     if (nt) {
-      const [nOff, nLen] = this.allocString("null");
+      const [nOff, nLen] = this.nullTextPair(nt);
       stmts.push(
-        `(if ${nt} (then (local.set $__tmpl_num_ptr (i32.const ${nOff})) (local.set $__tmpl_num_len (i32.const ${nLen}))))`,
+        `(if ${nt} (then (local.set $__tmpl_num_ptr ${nOff}) (local.set $__tmpl_num_len ${nLen})))`,
       );
     }
   }
@@ -9815,12 +9845,7 @@ ${arms.join("\n")}
                 const rawArgs2 = e.slice(strFnM2![1].length + 1, e.endsWith(")") ? -1 : e.length)
                   .trim();
                 const argList2 = rawArgs2 ? this.splitArgs(rawArgs2) : [];
-                const watArgs2 = argList2.flatMap((a, i) => {
-                  const p = strFn2.params[i];
-                  if (!p) return [this.emitExpr(a.trim(), locals, "i32")];
-                  if (p.type === "string") return [this.emitStringArg(a, locals)];
-                  return [this.emitExpr(a.trim(), locals, p.type)];
-                });
+                const watArgs2 = this.methodArgs(strFn2, argList2, locals, 0, "i32" as WatType);
                 tmplStmts.push(
                   watArgs2.length > 0
                     ? `(call $${strFn2.name} ${watArgs2.join(" ")})`
@@ -9978,12 +10003,7 @@ ${arms.join("\n")}
         if (strFn) {
           const rawArgs = callM[2]?.trim() ?? "";
           const argList = rawArgs ? this.splitArgs(rawArgs) : [];
-          const watArgs = argList.flatMap((a, i) => {
-            const p = strFn.params[i];
-            if (!p) return [this.emitExpr(a.trim(), locals, "i32")];
-            if (p.type === "string") return [this.emitStringArg(a, locals)];
-            return [this.emitExpr(a.trim(), locals, p.type)];
-          });
+          const watArgs = this.methodArgs(strFn, argList, locals, 0, "i32" as WatType);
           const callWat = watArgs.length > 0
             ? `(call $${callee} ${watArgs.join(" ")})`
             : `(call $${callee})`;
@@ -10010,11 +10030,7 @@ ${arms.join("\n")}
         : undefined;
       if (mc && strFn && parenDepthNeverNegative(mc.args)) {
         const argList = mc.args.trim() ? this.splitArgs(mc.args.trim()) : [];
-        const watArgs = argList.map((a, i) => {
-          const p = strFn.params[i + 1];
-          if (p?.type === "string") return this.emitStringPtrLen(a.trim(), locals);
-          return this.emitExpr(a.trim(), locals, p?.type ?? "i32");
-        });
+        const watArgs = this.methodArgs(strFn, argList, locals, 1, "i32" as WatType);
         const recvWat = this.emitExpr(mc.receiver, locals, "i32");
         return [
           `(call $${fnName} ${recvWat} ${watArgs.join(" ")})`.trim(),
@@ -10644,12 +10660,7 @@ ${arms.join("\n")}
             this.needsStringRetGlobals = true;
             const rawArgsCP = callCP[2]?.trim() ?? "";
             const argListCP = rawArgsCP ? this.splitArgs(rawArgsCP) : [];
-            const watArgsCP = argListCP.flatMap((a, i) => {
-              const p = fnCP.params[i];
-              if (!p) return [this.emitExpr(a.trim(), locals, "i32")];
-              if (p.type === "string") return [this.emitStringArg(a, locals)];
-              return [this.emitExpr(a.trim(), locals, p.type)];
-            });
+            const watArgsCP = this.methodArgs(fnCP, argListCP, locals, 0, "i32" as WatType);
             stmts.push(
               watArgsCP.length > 0
                 ? `(call $${calleeCP} ${watArgsCP.join(" ")})`
@@ -10756,6 +10767,7 @@ ${arms.join("\n")}
     i: number,
     locals: Map<string, WatType>,
   ): string {
+    if (fn.params[i]!.undefTag && fn.params[i]!.defaultValue === "undefined") return UNDEF_TAG_WAT;
     const bound = bindDefaultParam(fn.params, args, i);
     if (bound.unsafe) {
       this.diagnostics.push(
@@ -11018,6 +11030,53 @@ ${arms.join("\n")}
       ? e
       : t;
   }
+  /** N3: the argument for an undefTag parameter when it can be undefined: `undefined` is the tag;
+   *  a nullable `number` local or global is the tag while its flag is set. Else undefined (the
+   *  plain value path). */
+  private undefTagArg(
+    p: FuncParam | undefined,
+    arg: string,
+    locals: Map<string, WatType>,
+  ): string | undefined {
+    if (!p?.undefTag) return undefined;
+    const a = arg.trim();
+    if (a === "undefined" || a === "void 0") return UNDEF_TAG_WAT;
+    if (/^\w+$/.test(a) && this.nullableVarInnerType.get(a) === "f64") {
+      const flag = this.nullTestWat(a, locals);
+      if (flag) return `(select ${UNDEF_TAG_WAT} ${this.emitExpr(a, locals, "f64")} ${flag})`;
+    }
+    return undefined;
+  }
+
+  /** A method call's arguments after its receiver (`skip` 1) or a static one's (`skip` 0): the
+   *  explicit ones (a string as its pair, N3's tag), then each omitted parameter's default. A
+   *  method call filled no default before 2026-12-14 (`c.scale(3)` for `scale(v, by?)` was an
+   *  invalid module). */
+  private methodArgs(
+    fn: FuncDef | undefined,
+    args: string[],
+    locals: Map<string, WatType>,
+    skip: 0 | 1,
+    fallback: WatType,
+  ): string[] {
+    const out = args.flatMap((a, i) => {
+      const p = fn?.params[i + skip];
+      const pt = p?.type ?? fallback;
+      if (pt === "string") return [this.emitStringArg(a, locals)]; // a string argument (ld101)
+      const tagged = this.undefTagArg(p, a, locals);
+      if (tagged) return [tagged];
+      return [this.emitExpr(a, locals, pt)];
+    });
+    if (!fn) return out;
+    const base = fn.params.length - (fn.closureCaptures?.length ?? 0);
+    const full = skip ? ["this", ...args] : args;
+    for (let i = full.length; i < base; i++) {
+      if (fn.params[i]!.defaultValue === undefined || fn.params[i]!.isRest) break;
+      out.push(this.emitDefaultArg(fn, full, i, locals));
+    }
+    return out;
+  }
+
   private literalArgType(p: FuncParam | undefined, arg: string, paramType: WatType): WatType {
     // A `T[][]` literal's rows are laid out as `T` too (its rows were i32 words: `t([[1, 2], [3]])`
     // for `number[][]` read garbage, step B, `6d_Array2DAliases`)
@@ -11725,7 +11784,7 @@ ${prefixed}
         // A value that can be null reads `null` (sw51): its value's text otherwise.
         const nt = this.nullPrintTest(arg, locals);
         if (nt) {
-          const [nOff, nLen] = this.allocString("null");
+          const [nOffW, nLenW] = this.nullTextPair(nt);
           const t = watBaseType(
             (/^\w+$/.test(arg)
               ? this.nullableVarInnerType.get(arg)
@@ -11738,7 +11797,7 @@ ${prefixed}
             : `(call $__i32_to_new_str ${this.emitExpr(arg, locals, "i32")})`;
           this.needsNumericHelpers = true;
           this.strOfHelpers.add(val.includes("bool") ? "bool" : t === "f64" ? "f64" : "i32");
-          return `(if (result i32 i32) ${nt} (then (i32.const ${nOff}) (i32.const ${nLen})) (else ${val}))`;
+          return `(if (result i32 i32) ${nt} (then ${nOffW} ${nLenW}) (else ${val}))`;
         }
         const rawT = this.inferExprType(arg, locals);
         if (rawT === "string" || this.isStringExpr(arg, locals)) {
@@ -12132,12 +12191,7 @@ ${prefixed}
       if (strFn) {
         const rawArgs = callM[2]?.trim() ?? "";
         const argList = rawArgs ? this.splitArgs(rawArgs) : [];
-        const watArgs = argList.flatMap((a, i) => {
-          const p = strFn.params[i];
-          if (!p) return [this.emitExpr(a.trim(), locals, "i32")];
-          if (p.type === "string") return [this.emitStringArg(a, locals)];
-          return [this.emitExpr(a.trim(), locals, p.type)];
-        });
+        const watArgs = this.methodArgs(strFn, argList, locals, 0, "i32" as WatType);
         const callExpr = watArgs.length > 0
           ? `(call $${callee} ${watArgs.join(" ")})`
           : `(call $${callee})`;
@@ -12155,12 +12209,7 @@ ${prefixed}
         : undefined;
       if (mc && strFn && parenDepthNeverNegative(mc.args)) {
         const argList = mc.args.trim() ? this.splitArgs(mc.args.trim()) : [];
-        const watArgs = argList.map((a, i) => {
-          const p = strFn.params[i + 1];
-          return p?.type === "string"
-            ? this.emitStringArg(a, locals)
-            : this.emitExpr(a.trim(), locals, p?.type ?? "i32");
-        });
+        const watArgs = this.methodArgs(strFn, argList, locals, 1, "i32" as WatType);
         const recvWat = this.emitExpr(mc.receiver, locals, "i32");
         return `(call $${fnName} ${
           [recvWat, ...watArgs].join(" ")
@@ -13880,11 +13929,7 @@ ${prefixed}
         const fn = this.functions.find((f) => f.name === funcName);
         if (fn) {
           const args = argsStr ? this.splitArgs(argsStr) : [];
-          const emittedArgs = args.flatMap((a, i) => {
-            const pt = fn.params[i + 1]?.type ?? defaultType;
-            if (pt === "string") return [this.emitStringArg(a, locals)]; // a string argument (ld101)
-            return [this.emitExpr(a, locals, pt)];
-          });
+          const emittedArgs = this.methodArgs(fn, args, locals, 1, defaultType);
           return `(call $${funcName} (local.get $__self) ${emittedArgs.join(" ")})`.trim();
         }
       }
@@ -14478,9 +14523,7 @@ ${prefixed}
         if (fn && fn.result !== "string") {
           const recvWat = this.emitExpr(chained.receiver, locals, "i32");
           const cArgs = chained.args.trim() ? this.splitArgs(chained.args.trim()) : [];
-          const emitted = cArgs.map((a, i) =>
-            this.emitExpr(a, locals, fn.params[i + 1]?.type ?? defaultType)
-          );
+          const emitted = this.methodArgs(fn, cArgs, locals, 1, defaultType);
           return `(call $${funcName} ${recvWat} ${emitted.join(" ")})`.trim();
         }
       }
@@ -14513,11 +14556,7 @@ ${prefixed}
         const fn = this.functions.find((f) => f.name === funcName);
         if (fn) {
           const baseWat = cv.ptr < 0 ? `(local.get $${receiver})` : `(i32.const ${cv.ptr})`;
-          const emittedArgs = args.flatMap((a, i) => {
-            const pt = fn.params[i + 1]?.type ?? defaultType;
-            if (pt === "string") return [this.emitStringArg(a, locals)]; // a string argument (ld101)
-            return [this.emitExpr(a, locals, pt)];
-          });
+          const emittedArgs = this.methodArgs(fn, args, locals, 1, defaultType);
           return `(call $${funcName} ${baseWat} ${emittedArgs.join(" ")})`.trim();
         }
       }
@@ -14530,10 +14569,7 @@ ${prefixed}
           const funcName = `${receiver}_${methodName}`;
           const fn = this.functions.find((f) => f.name === funcName);
           if (fn) {
-            const emittedArgs = args.flatMap((a, i) => {
-              const pt = fn.params[i]?.type ?? defaultType;
-              return [this.emitExpr(a, locals, pt)];
-            });
+            const emittedArgs = this.methodArgs(fn, args, locals, 0, defaultType);
             return `(call $${funcName} ${emittedArgs.join(" ")})`.trim();
           }
         }
@@ -14565,10 +14601,7 @@ ${prefixed}
         const funcName = `${receiver}_${methodName}`;
         const fn = this.functions.find((f) => f.name === funcName);
         if (fn) {
-          const emittedArgs = args.flatMap((a, i) => {
-            const pt = fn.params[i]?.type ?? defaultType;
-            return [this.emitExpr(a, locals, pt)];
-          });
+          const emittedArgs = this.methodArgs(fn, args, locals, 0, defaultType);
           return `(call $${funcName} ${emittedArgs.join(" ")})`.trim();
         }
       }
@@ -14799,6 +14832,8 @@ ${prefixed}
         if (
           paramType === "i32" && (fn.isPhase18Import || (fn.wasmathWat && this.numberModel))
         ) return [this.emitToInt32(a, locals)];
+        const tagged = this.undefTagArg(fn.params[i], a, locals);
+        if (tagged) return [tagged];
         return [this.emitExpr(a, locals, this.literalArgType(fn.params[i], a, paramType))];
       });
       // Fill in default values for omitted trailing params
@@ -15028,6 +15063,11 @@ ${prefixed}
         const varN = (tcm[1] ?? tcm[6])!;
         const op = (tcm[2] ?? tcm[5])!;
         const typeName = (tcm[3] ?? tcm[4])!;
+        const tn = this.typeofNullable(varN, locals); // N3: decided at run time
+        if (tn) {
+          const m = tn.test(typeName);
+          return op === "!=" || op === "!==" ? `(i32.eqz ${m})` : m;
+        }
         const actual = this.resolveTypeofString(varN, locals);
         const matches = actual === typeName;
         const result = (op === "!=" || op === "!==") ? !matches : matches;
@@ -15957,9 +15997,10 @@ ${prefixed}
 
   /** Whether `nullTestWat`'s result is a KIND (0, 1 null, 2 undefined) that a strict `=== null` /
    *  `=== undefined` can tell apart (sw123): a nullable local's or global's `__null`, a literal, an
-   *  out-of-range test. A string's test and a field's flag word only say "nullish". */
+   *  out-of-range test, a field's flag word (its omitted value is 2 since N3, 2026-12-14). A
+   *  string's test only says "nullish". */
   private nullTestIsKind(w: string): boolean {
-    return /^\((?:local|global)\.get \$\w+__null\)$/.test(w) || /^\(i32\.(?:const \d|shl )/.test(w);
+    return /^\((?:local|global)\.get \$\w+__null\)$/.test(w) || /^\(i32\.(?:const \d|shl |load )/.test(w);
   }
 
   /**
@@ -16027,6 +16068,45 @@ ${prefixed}
       this.fieldOfExpr(e, locals)?.nullable;
     if (t !== "i32" && t !== "f64" && t !== "bool" && !nullableStrField) return undefined;
     return this.nullTestWat(e, locals);
+  }
+
+  /** The text of a null-or-undefined value whose test is `nt` (nullPrintTest), as two i32s: a
+   *  value that knows its kind reads `undefined` for kind 2 (it read `null`, N3, 2026-12-14). */
+  private nullTextPair(nt: string): [string, string] {
+    const [nOff, nLen] = this.allocString("null");
+    if (!this.nullTestIsKind(nt)) return [`(i32.const ${nOff})`, `(i32.const ${nLen})`];
+    const [uOff, uLen] = this.allocString("undefined");
+    const k2 = this.nullKindIs(nt, 2);
+    return [
+      `(select (i32.const ${uOff}) (i32.const ${nOff}) ${k2})`,
+      `(select (i32.const ${uLen}) (i32.const ${nLen}) ${k2})`,
+    ];
+  }
+
+  /** N3: `typeof v` of a value with a `__null` kind (a nullable number or boolean local, an
+   *  optional number param), at run time: `undefined` for kind 2, `object` for null (kind 1),
+   *  else its type. undefined when `v` has no kind (typeof is then the compile-time text). */
+  private typeofNullable(
+    v: string,
+    locals: Map<string, WatType>,
+  ): { ptrWat: string; lenWat: string; test: (name: string) => string } | undefined {
+    const inner = this.nullableVarInnerType.get(v);
+    if (!inner || inner === "string") return undefined;
+    const w = this.nullTestWat(v, locals);
+    if (!w || !this.nullTestIsKind(w)) return undefined;
+    const own = this.resolveTypeofString(v, locals);
+    const [tp, tl] = this.allocString(own);
+    const [up, ul] = this.allocString("undefined");
+    const [op, ol] = this.allocString("object");
+    const k1 = this.nullKindIs(w, 1), k2 = this.nullKindIs(w, 2);
+    const sel = (u: number, o: number, t: number) =>
+      `(select (i32.const ${u}) (select (i32.const ${o}) (i32.const ${t}) ${k1}) ${k2})`;
+    return {
+      ptrWat: sel(up, op, tp),
+      lenWat: sel(ul, ol, tl),
+      test: (name) =>
+        name === "undefined" ? k2 : name === "object" ? k1 : name === own ? `(i32.eqz ${w})` : `(i32.const 0)`,
+    };
   }
 
   /** sw51: console_log's null printer (setNullPrintResolver): a nullable local or flagged field
@@ -17639,15 +17719,16 @@ ${prefixed}
         const setLocal = `(local.set $${varName} (i32.const ${ptr}))`;
         if (ctorFn) {
           const args = argsStr ? this.splitArgs(argsStr) : [];
-          const emittedArgs = args.flatMap((a, i) => {
-            const pt = ctorFn.params[i + 1]?.type ?? ("i32" as WatType);
-            // a string parameter takes the (ptr, len) pair: `new Item("hi", 7)` was refused (ld101)
-            if (pt === "string") return [this.emitStringArg(a, locals)];
-            return [this.emitExpr(a, locals, pt)];
-          });
+          // a string parameter takes the (ptr, len) pair: `new Item("hi", 7)` was refused (ld101)
+          const emittedArgs = this.methodArgs(ctorFn, args, locals, 1, "i32" as WatType);
           const ctorCall = `(call $${constructorName} (i32.const ${ptr}) ${emittedArgs.join(" ")})`
             .trim();
-          return `${setLocal}\n      ${ctorCall}`;
+          // a flagged field the constructor does not write is undefined (N3)
+          const flags = this.classDefs.get(cv.className)?.struct.fields
+            .filter((f) => f.nullFlagOffset !== undefined)
+            .map((f) => `(i32.store offset=${f.nullFlagOffset} (i32.const ${ptr}) (i32.const 2))`) ??
+            [];
+          return [setLocal, ...flags, ctorCall].join("\n      ");
         }
         return setLocal;
       }
@@ -19504,6 +19585,10 @@ ${prefixed}
       );
       setI32SlotResolver((tok, locs) => this.i32SlotForConsole(tok, locs as Map<string, WatType>));
       setBigCheckedOp((op, l, r) => r === undefined ? this.bigUnary("neg", l) : this.bigBinary(op, l, r));
+      setTypeofResolver((v, locs) => this.typeofNullable(v, locs as Map<string, WatType>));
+      setUndefTagArg((p, a, locs) =>
+        this.undefTagArg(p as FuncParam, a, locs as Map<string, WatType>)
+      );
       setNullishResolver((tok, locs) => {
         const nlLocals = locs as Map<string, WatType>;
         const qqAt = this.findBinaryOp(tok, "??");
@@ -19547,6 +19632,8 @@ ${prefixed}
       setObjectInspectResolver(undefined);
       setI32SlotResolver(undefined);
       setBigCheckedOp(undefined);
+      setUndefTagArg(undefined);
+      setTypeofResolver(undefined);
       const { statements, needsHelpers, needsStrGather, needsArrPrintHelper, needsJoinHelper } =
         emitConsoleLog(segments, allocator, "    ", 1, this.iovBase, this.scratchBase);
       if (needsHelpers) this.needsNumericHelpers = true;
@@ -20052,6 +20139,10 @@ ${prefixed}
       );
       setI32SlotResolver((tok, locs) => this.i32SlotForConsole(tok, locs as Map<string, WatType>));
       setBigCheckedOp((op, l, r) => r === undefined ? this.bigUnary("neg", l) : this.bigBinary(op, l, r));
+      setTypeofResolver((v, locs) => this.typeofNullable(v, locs as Map<string, WatType>));
+      setUndefTagArg((p, a, locs) =>
+        this.undefTagArg(p as FuncParam, a, locs as Map<string, WatType>)
+      );
       setNullishResolver((tok, locs) => {
         const nlLocals = locs as Map<string, WatType>;
         const qqAt = this.findBinaryOp(tok, "??");
@@ -20095,6 +20186,8 @@ ${prefixed}
       setObjectInspectResolver(undefined);
       setI32SlotResolver(undefined);
       setBigCheckedOp(undefined);
+      setUndefTagArg(undefined);
+      setTypeofResolver(undefined);
       const {
         statements,
         needsHelpers,
@@ -20203,11 +20296,7 @@ ${prefixed}
             )
           );
         if (fn) {
-          const emittedArgs = args.flatMap((a, i) => {
-            const pt = fn.params[i + 1]?.type ?? ("i32" as WatType);
-            if (pt === "string") return [this.emitStringArg(a, locals)]; // a string argument (ld101)
-            return [this.emitExpr(a, locals, pt)];
-          });
+          const emittedArgs = this.methodArgs(fn, args, locals, 1, ("i32" as WatType));
           // the instance's version of an overridden or abstract method (ld74, ld79)
           const call = this.needsTagDispatch(this.currentMethodClass, methodName)
             ? this.emitTagDispatch(
@@ -20244,11 +20333,7 @@ ${prefixed}
         const fn = this.functions.find((f) => f.name === funcName);
         if (fn) {
           const baseWat = cv.ptr < 0 ? `(local.get $${receiver})` : `(i32.const ${cv.ptr})`;
-          const emittedArgs = args.flatMap((a, i) => {
-            const pt = fn.params[i + 1]?.type ?? ("i32" as WatType);
-            if (pt === "string") return [this.emitStringArg(a, locals)]; // a string argument (ld101)
-            return [this.emitExpr(a, locals, pt)];
-          });
+          const emittedArgs = this.methodArgs(fn, args, locals, 1, ("i32" as WatType));
           const call = `(call $${funcName} ${baseWat} ${emittedArgs.join(" ")})`.trim();
           const hasResult2 = fn.result !== null && fn.result !== "never" && fn.result !== "string";
           return hasResult2 ? `(drop ${call})` : call;
@@ -20262,10 +20347,7 @@ ${prefixed}
           const funcName = `${receiver}_${methodName}`;
           const fn = this.functions.find((f) => f.name === funcName);
           if (fn) {
-            const emittedArgs = args.flatMap((a, i) => {
-              const pt = fn.params[i]?.type ?? ("f64" as WatType);
-              return [this.emitExpr(a, locals, pt)];
-            });
+            const emittedArgs = this.methodArgs(fn, args, locals, 0, "f64" as WatType);
             const call = `(call $${funcName} ${emittedArgs.join(" ")})`.trim();
             return fn.result ? `(drop ${call})` : call;
           }
@@ -20302,10 +20384,7 @@ ${prefixed}
         const funcName = `${receiver}_${methodName}`;
         const fn = this.functions.find((f) => f.name === funcName);
         if (fn) {
-          const emittedArgs = args.flatMap((a, i) => {
-            const pt = fn.params[i]?.type ?? ("i32" as WatType);
-            return [this.emitExpr(a, locals, pt)];
-          });
+          const emittedArgs = this.methodArgs(fn, args, locals, 0, "i32" as WatType);
           const call = `(call $${funcName} ${emittedArgs.join(" ")})`.trim();
           return fn.result ? `(drop ${call})` : call;
         }
@@ -20500,6 +20579,8 @@ ${prefixed}
         const emittedArgsList = args.flatMap((a, i) => {
           const pt = fn.params[i]?.type ?? "f64" as WatType;
           if (pt === "string") return [this.emitStringArg(a, locals)];
+          const tagged = this.undefTagArg(fn.params[i], a, locals);
+          if (tagged) return [tagged];
           return [this.emitExpr(a, locals, this.literalArgType(fn.params[i], a, pt))]; // sw128
         });
         // Fill in default values for omitted trailing params
@@ -25268,6 +25349,11 @@ ${sum}
     const locals = new Map<string, WatType>();
     for (const p of fn.params) {
       locals.set(p.name, p.type);
+      // N3: an undefTag param is a nullable local in the body (its `__null` set at entry)
+      if (p.undefTag) {
+        this.nullableVarInnerType.set(p.name, "f64");
+        locals.set(`${p.name}__null`, "i32");
+      }
       if (p.type === "string") this.stringVars.add(p.name);
       // A param declared with a string-enum type (`level: LogLevel`) carries the synthetic i32 tag;
       // remember the enum so a display context can map it back to the member text. `structType`
@@ -25346,7 +25432,10 @@ ${sum}
     // _start is always exported (IIFE pattern parses it with exported=false, but WASI requires it).
     // Exported string-returning functions are NOT exported directly; a cabi shim wrapper
     // (emitted in toWat) exports them under the original name with the canonical out-parameter convention.
-    const isExportedStringRet = fn.exported && fn.result === "string" && fn.name !== "_start";
+    // (N3: so is one taking a `number | undefined`, which crosses as `option<f64>`: an i32
+    // discriminant and the f64.)
+    const isExportedStringRet = fn.exported && fn.name !== "_start" &&
+      (fn.result === "string" || fn.params.some((p) => p.undefTag));
     const exportAttr = (!isExportedStringRet && (fn.exported || fn.name === "_start"))
       ? `(export "${fn.name}") `
       : "";
@@ -26422,6 +26511,13 @@ ${sum}
         );
       }
     }
+    const undefTagParams = fn.params.filter((p) => p.undefTag);
+    for (const p of undefTagParams) {
+      if (!seenLocals.has(`${p.name}__null`)) {
+        seenLocals.set(`${p.name}__null`, "i32");
+        uniqueLocals.push([`${p.name}__null`, "i32"]);
+      }
+    }
     const localDecls = uniqueLocals
       .map(([n, t]) => `    (local $${n} ${watBaseType(t)})`)
       .join("\n");
@@ -26448,9 +26544,15 @@ ${sum}
       [...declaredLocals.map(([n]) => n), ...fn.params.map((p) => p.name)]
         .filter((n) => this.moduleGlobals.has(n)),
     );
+    // N3, the read barrier: the tag becomes the flag (kind 2) and a canonical NaN, so arithmetic on
+    // an undefined param is NaN on every engine, whatever it does with a NaN's payload.
+    const undefPrologue = undefTagParams.map((p) =>
+      `    (if (i64.eq (i64.reinterpret_f64 (local.get $${p.name})) ${UNDEF_TAG_BITS})\n` +
+      `      (then (local.set $${p.name}__null (i32.const 2)) (local.set $${p.name} (f64.const nan))))\n`
+    ).join("");
     let body: string;
     try {
-      body = boxedParams
+      body = undefPrologue + boxedParams
         .map((p) =>
           `    (local.set $${this.boxSlot(p.name)} (call $__box_${
             this.boxType(p.name)
@@ -27051,6 +27153,9 @@ ${sum}
         if (p.isAny) {
           // #14 follow-up: `any` is a wasmtk-extension WIT type — bindgen marshals JS↔boxed handle.
           paramParts.push(`${toKebabCase(p.name)}: any`);
+        } else if (p.undefTag) {
+          // N3: `number | undefined` is the component model's option (discriminant, value)
+          paramParts.push(`${toKebabCase(p.name)}: option<f64>`);
         } else if (p.type === "string") {
           // Phase 50: emit WIT-native string type (bindgen maps this to ptr+len WASM ABI)
           paramParts.push(`${toKebabCase(p.name)}: string`);
@@ -28572,23 +28677,34 @@ ${sum}
     // pointer (i32). A paired no-op `cabi_post_<name>` export lets the host release the buffer
     // after reading it (the bump allocator has no free, so the body is empty — but the export must
     // exist to satisfy the Canonical ABI contract and keep future P2 componentization mechanical).
+    // N3: an `option<f64>` parameter is (discriminant, value); the shim passes the tag for none.
     const exportedStringRetFns = this.functions.filter(
-      (f) => f.exported && !f.isClosureFactory && f.result === "string" && f.name !== "_start",
+      (f) =>
+        f.exported && !f.isClosureFactory && f.name !== "_start" &&
+        (f.result === "string" || f.params.some((p) => p.undefTag)),
     );
     const shimsWat = exportedStringRetFns.map((fn) => {
       const paramDecls = fn.params.flatMap((p) =>
         p.type === "string"
           ? [`(param $${p.name}_ptr i32)`, `(param $${p.name}_len i32)`]
+          : p.undefTag
+          ? [`(param $${p.name}__some i32)`, `(param $${p.name} f64)`]
           : [`(param $${p.name} ${watBaseType(p.type)})`]
       );
       const callArgParts = fn.params.flatMap((p) =>
         p.type === "string"
           ? [`(local.get $${p.name}_ptr)`, `(local.get $${p.name}_len)`]
+          : p.undefTag
+          ? [`(select (local.get $${p.name}) ${UNDEF_TAG_WAT} (local.get $${p.name}__some))`]
           : [`(local.get $${p.name})`]
       );
       const callExpr = callArgParts.length > 0
         ? `(call $${fn.name} ${callArgParts.join(" ")})`
         : `(call $${fn.name})`;
+      if (fn.result !== "string") {
+        const res = fn.result === null || fn.result === "never" ? "" : ` (result ${watBaseType(fn.result)})`;
+        return `  (func $${fn.name}__cabi (export "${fn.name}") ${paramDecls.join(" ")}${res}\n    ${callExpr}\n  )`;
+      }
       return [
         `  (func $${fn.name}__cabi (export "${fn.name}") ${paramDecls.join(" ")} (result i32)`,
         `    (local $__ret i32)`,

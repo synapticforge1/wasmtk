@@ -57,6 +57,21 @@ async function run(
   };
 }
 
+/** runNode's stderr when no Node could be started at all. */
+const NO_NODE = "no node";
+
+/** Runs a `.ts` file on Node (24+ strips types): `node` on PATH, else fnm's default Node. */
+async function runNode(
+  file: string,
+): Promise<{ success: boolean; stdout: string; stderr: string }> {
+  for (const [cmd, pre] of [["node", []], ["fnm", ["exec", "--using=default", "node"]]] as const) {
+    try {
+      return await run(cmd, [...pre, file]);
+    } catch { /* not installed: the next way */ }
+  }
+  return { success: false, stdout: "", stderr: NO_NODE };
+}
+
 /**
  * Compile a fixture library with `wasmtk modc`, never grading a STALE build (2026-09-30). The
  * fixture's `.wasm` / `.wit` are gitignored and survive between runs, and `modc` used to exit 0 on a
@@ -478,6 +493,63 @@ console.log(m.isEven(3));
   ok("isEven(3) = false", lines[5]?.trim() === "false");
 }
 
+// ── N3: an exported `number | undefined` is WIT option<f64> (Deno and Bun) ──
+
+async function testIntegrationOptionalNumber() {
+  console.log(yellow(bold("\n── Integration: optnum_50 option<f64> exports (Deno, Bun, Node)")));
+  const src = join(FIXTURES, "optnum_50.ts");
+  const wasm = join(FIXTURES, "optnum_50.wasm");
+  const compileResult = await compileFixture(src, wasm);
+  ok("modc compile succeeded", compileResult.success);
+  if (!compileResult.success) {
+    console.log(red("    stderr: " + compileResult.stderr.slice(0, 300)));
+    return;
+  }
+  let witSrc = "";
+  try {
+    witSrc = await Deno.readTextFile(join(FIXTURES, "optnum_50.wit"));
+  } catch { /**/ }
+  ok(".wit has option<f64>", witSrc.includes("h: option<f64>"));
+  const expected = ["9", "6", "0", "true", "false", "false", "NaN", "3"];
+  for (const runtime of ["deno", "bun", "node"] as const) {
+    const binding = join(FIXTURES, `optnum_50.${runtime}.bindings.ts`);
+    const host = join(FIXTURES, `optnum_50_${runtime}_host.ts`);
+    await Deno.writeTextFile(binding, generateBindings(witSrc, { runtime }));
+    await Deno.writeTextFile(
+      host,
+      `import { readFileSync } from "node:fs";
+import { loadModule } from "${rel(binding)}";
+const m = await loadModule(readFileSync(new URL("${rel(wasm)}", import.meta.url)));
+console.log(m.area(3));
+console.log(m.area(3, 2));
+console.log(m.area(3, 0));
+console.log(m.isMissing(undefined));
+console.log(m.isMissing(NaN));
+console.log(m.isMissing(0));
+console.log(m.plusOne());
+console.log(m.plusOne(2));
+`,
+    );
+    // Node: on PATH, else through fnm (this machine's setup); neither is a skip, said aloud
+    const r = runtime === "deno"
+      ? await run("deno", ["run", "--allow-read", host])
+      : runtime === "bun"
+      ? await run("bun", ["run", host])
+      : await runNode(host);
+    if (r.stderr === NO_NODE) {
+      console.log(yellow("  - node: no Node found (PATH or fnm), skipped"));
+      continue;
+    }
+    ok(`${runtime}: host runner succeeded`, r.success);
+    if (!r.success) console.log(red("    stderr: " + r.stderr.slice(0, 300)));
+    const lines = r.stdout.trim().split("\n").map((l) => l.trim());
+    ok(
+      `${runtime}: undefined / NaN / 0 cross as themselves`,
+      expected.every((e, i) => lines[i] === e),
+    );
+  }
+}
+
 // ── 11. Integration: strings fixture ─────────────────────────────────────────
 
 async function testIntegrationStrings() {
@@ -748,6 +820,7 @@ testGenBindingsAnyFunction();
 await testIntegrationMath();
 await testIntegrationKebab();
 await testIntegrationBool();
+await testIntegrationOptionalNumber();
 await testIntegrationStrings();
 await testIntegrationImports();
 await testIntegrationFnAny();

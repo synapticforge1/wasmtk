@@ -6,7 +6,40 @@ suggestion below.
 
 **DECIDED 2026-12-14 (owner: "I agree with option (a)"):** option (a) as suggested — the reserved
 NaN inside the module, the read barrier on optional-typed reads into arithmetic, WIT
-`option<f64>` at the boundary, and the tests listed at the end. Not yet built (step E's last item).
+`option<f64>` at the boundary, and the tests listed at the end. BUILT 2026-12-14 (below), except
+the arrays.
+
+## Built 2026-12-14 (branch `feat/number-model-n3-2026-12-14`; owner: "commit, then merge to main then proceed")
+
+Where wasic already had a flag word, it stays: nullable locals and globals (`$x__null`),
+flagged fields (sw51) and nullable results were option (b) before N3, and they work. The tag
+was needed only where `undefined` had NO flag: an optional `number` parameter, whose omitted
+value was a ZERO sentinel (`f(1, 0)` saw `b === undefined` true; `undefined + 1` was 1).
+- **Parameters (the tag):** `x?: number` / `x: number | undefined` (f64, not a pointer) is
+  `FuncParam.undefTag`; its default text is `undefined`. A caller passes `UNDEF_TAG_WAT`
+  (`-nan:0x800000000dead`) for an omitted argument, `undefined`, or a nullable local whose flag
+  is set (`undefTagArg`; both console call paths through `setUndefTagArg`). The callee's
+  prologue is the READ BARRIER: tag → `$x__null = 2` and `$x = nan`; the body then sees an
+  ordinary nullable local, so every existing test, `??`, print path works on it.
+- **Exports:** such a parameter crosses as WIT `option<f64>`, core `(i32 discriminant, f64)`:
+  the function is exported through a `$f__cabi` shim (the one string results use), which passes
+  the tag for none. bindgen: `WitType` `option-f64`, a trailing run is `x?: number`, the call
+  passes `(x === undefined ? 0 : 1, x ?? 0)`. Tested from Deno, Bun and Node 24 (`optnum_50`;
+  Node runs from PATH or fnm, `runNode`). A `number | undefined` RESULT is not
+  exported as an option yet.
+- **Fields:** `z?: number` is flagged like `z: number | undefined`; an omitted or unwritten
+  field's flag is 2, so a field flag is a kind (sw228). `typeof` of a value with a kind is
+  decided at run time (`typeofNullable`; console via `setTypeofResolver`); a template,
+  concatenation and `String()` give `undefined` for kind 2 (`nullTextPair`).
+- **Destructuring defaults** apply to undefined only (`emitFlatFieldBind`): a flagged field's
+  kind 2, an optional unflagged field's 0, never for a field always present. `48_ObjectDestruct…`
+  and `48_Phase48Combined` match Deno now (their `@allow-output-diff` removed).
+- Found on the way: sw227 (method calls dropped defaults, an invalid module), sw228.
+- **Not built (the decision's list):** `(number | undefined)[]` and `new Array(n)` are refused
+  today ("Unsupported statement"/"expression"), loud: an array that holds `undefined` is a
+  feature still to build (holes would be the tag, read through the barrier). An uninitialised
+  `let x: number | undefined;` is refused too.
+- Test `4t_UndefinedNumber.ts` (vs Deno, switch on and off).
 
 ## N3: `undefined` in a number (research and tests, 2026-11-20; owner: "research and test then suggest")
 
