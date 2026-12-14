@@ -35,7 +35,8 @@ in 0 s. The trap still bites; a gate script must switch to `deno test` when a fi
 `deno run x.ts` with `wasmtk run x.ts` compares Deno with Deno and always agrees (2026-10-23: three
 "open" rows looked fixed that way, and four silent bugs were hidden behind them). Compile it:
 `wasmtk wasic x.ts -o x.wasm`, then `wasmtk run x.wasm`. The `.wat` text is written beside the
-`.wasm` (`-o x.wat` writes the BINARY under that name).
+`.wasm` (`-o x.wat` writes the BINARY under that name). Caught again 2026-12-14 (N3's arrays): a
+probe "matched Deno" through `run x.ts` while its compiled module was invalid (sw229).
 
 **Typed-declaration rule (2026-09-28): every wasi test states its declarations' types.** A new test
 with `let x = 1` now fails to COMPILE, which reads as a test failure for the wrong reason. Type

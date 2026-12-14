@@ -6,8 +6,8 @@ suggestion below.
 
 **DECIDED 2026-12-14 (owner: "I agree with option (a)"):** option (a) as suggested — the reserved
 NaN inside the module, the read barrier on optional-typed reads into arithmetic, WIT
-`option<f64>` at the boundary, and the tests listed at the end. BUILT 2026-12-14 (below), except
-the arrays.
+`option<f64>` at the boundary, and the tests listed at the end. BUILT 2026-12-14 (below): the
+parameters, the arrays and the option result. N3 is complete.
 
 ## Built 2026-12-14 (branch `feat/number-model-n3-2026-12-14`; owner: "commit, then merge to main then proceed")
 

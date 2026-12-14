@@ -26,7 +26,7 @@ Read STATE.md first. Open another file only when the task matches its line. Spli
 - `math-cr-sweep.md`: correctly rounded Math
 - `wasm-number-types.md`, `wasm-math-plan.md`: wasMath and the declared-type rule
 - `number-model-and-runtime-plan.md`: plain numbers and the Bun move (measured)
-- `number-model-n3.md`: N3, `undefined` in a number (the owner's open decision)
+- `number-model-n3.md`: N3, `undefined` in a number (decided, built: parameters, fields, arrays, the option result)
 - `deno-exit-plan.md`: leaving Deno for Bun and Node
 - `wasic-modularization-plan.md`: splitting src/wasic.ts (H12)
 - `offload-inventory.md`: what binaryang, a runtime or a loader could own
