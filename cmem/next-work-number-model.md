@@ -222,3 +222,8 @@ N3 researched; owner 2026-12-14: option (a), the reserved NaN (number-model-n3.m
   "commit, then merge to main then proceed". What was built, the as-built choice and what is not
   built (arrays holding `undefined`): number-model-n3.md. Found: sw227, sw228 (compiler-bugs.md,
   FIXED). Counts: testing-2.md.
+- **N3 arrays BUILT 2026-12-14 on `feat/number-model-n3b-2026-12-14` (uncommitted).** Owner:
+  "proceed". `(number | undefined)[]`, `new Array(n)` (`.fill(v)`), the barrier at the sink
+  (`$__f64_untag`), for-of; holes print `undefined` (documented): number-model-n3.md. Found:
+  sw229, sw230 (FIXED), sw231 (OPEN, `.map` on a literal). Counts: testing-2.md.
+  Left in N3: an exported `number | undefined` RESULT as `option<f64>`; then step F (4.0.0).

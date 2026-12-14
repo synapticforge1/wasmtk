@@ -1745,6 +1745,12 @@ function parseSingleArg(
   }
 
   // ── Phase 35: typeof x → compile-time type-name string literal
+  // N3: `typeof a[i]` of an array that can hold `undefined` is decided at run time
+  const typeofElM = token.match(/^typeof\s+(\w+\[[^\[\]]+\])$/);
+  if (typeofElM) {
+    const rt = _typeofResolver?.(typeofElM[1]!, locals);
+    if (rt) return [{ kind: "strexpr", ptrWat: rt.ptrWat, lenWat: rt.lenWat }];
+  }
   const typeofPSAMatch = token.match(/^typeof\s+(\w+)$/);
   if (typeofPSAMatch) {
     const vn = typeofPSAMatch[1]!;
@@ -5771,6 +5777,12 @@ export function getArrPrintHelperWat(): string {
       (then (local.set $v (f64.promote_f32 (f32.load (i32.add (local.get $a) (i32.shl (local.get $i) (i32.const 2))))))))
     (if (i32.eq (local.get $kind) (i32.const 1))
       (then (local.set $v (f64.load (i32.add (local.get $a) (i32.shl (local.get $i) (i32.const 3)))))))
+    ;; N3: the tag NaN is an undefined element (a hole, \`[1, undefined]\`): "undefined"
+    (if (i64.eq (i64.reinterpret_f64 (local.get $v)) (i64.const 0xfff800000000dead))
+      (then
+        (i64.store (local.get $dest) (i64.const 0x656e696665646e75)) ;; "undefine"
+        (i32.store8 offset=8 (local.get $dest) (i32.const 100)) ;; "d"
+        (return (i32.const 9))))
     (if (i32.and (f64.eq (local.get $v) (f64.const 0))
                  (i64.lt_s (i64.reinterpret_f64 (local.get $v)) (i64.const 0)))
       (then

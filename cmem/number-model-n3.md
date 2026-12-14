@@ -35,11 +35,36 @@ value was a ZERO sentinel (`f(1, 0)` saw `b === undefined` true; `undefined + 1`
   kind 2, an optional unflagged field's 0, never for a field always present. `48_ObjectDestruct…`
   and `48_Phase48Combined` match Deno now (their `@allow-output-diff` removed).
 - Found on the way: sw227 (method calls dropped defaults, an invalid module), sw228.
-- **Not built (the decision's list):** `(number | undefined)[]` and `new Array(n)` are refused
-  today ("Unsupported statement"/"expression"), loud: an array that holds `undefined` is a
-  feature still to build (holes would be the tag, read through the barrier). An uninitialised
-  `let x: number | undefined;` is refused too.
 - Test `4t_UndefinedNumber.ts` (vs Deno, switch on and off).
+
+## Arrays built 2026-12-14 (branch `feat/number-model-n3b-2026-12-14`; owner: "proceed")
+
+Here the tag lives in MEMORY: an array has no flag word per element.
+- **Which arrays:** a source pre-pass (before `parseExternalDeclarations`) rewrites
+  `name: (number | undefined)[]` / `Array<number | undefined>` to `number[]` and puts the name in
+  `undefElemArrays` (name-based: a FIELD of that type is not covered). `name: number[] = new
+  Array(n)` becomes `__arr_undef__(n)` (n tags; the name joins the set), `new Array(n).fill(v)`
+  `__arr_fill__(n, v)`; both are appended TS helpers with JavaScript's RangeError length check.
+  Only where the declaration says `number[]` (`string[]` stays refused).
+- **Writes:** `undefined` stored as an f64 is the tag (`arrayElemWat`, the emitExpr literal).
+- **Tests and reads:** "is undefined" of `a[i]` is out of range OR the element is the tag
+  (`arrOobTestWat`, so `===`, `==`, `??`, templates, `String()`, `nullPrintTest`); `typeof a[i]`
+  at run time (`typeofNullable`, console via the resolver); `$__arr_elem_str` prints the tag
+  `undefined` (console_log.ts). A for-of item over such an array is a nullable local whose flag
+  is set from the tag (`forOfUndefItem`, both pre-scans).
+- **The barrier, at the sink:** a tag means `undefined` only in a callee's prologue, so
+  `undefTagArg` passes the tag for an element read that is undefined, and wraps every other
+  computed argument in `$__f64_untag` (tag → plain NaN): `isUndef(a[i]! * 2)` is false. Only
+  when the source writes `undefined` / `void 0` or has such an array (`untagArgs`).
+- **Differences, documented, not built:** `new Array(n)` holes are explicit `undefined` (Deno
+  prints `<n empty items>`; `forEach` / `in` see them as elements); a value asserted `x as number`
+  or stored in a plain `number` is a number (`NaN`, Deno: `undefined`).
+- Found on the way: `a[i] as number` of an f64 array was converted as an i32 (invalid module);
+  `q[0]! - 2` was refused (postfix `!` now stripped in the pre-pass); `[1, 2].map(cb)` on a
+  LITERAL ignores the callback (prints `[ 1, 2 ]`), NOT fixed (pre-existing, sw231); sw229, sw230 fixed.
+- Test `4u_UndefinedArrays.ts` (vs Deno, switch on and off); 6/6 mutants killed.
+- **Still open:** an exported `number | undefined` RESULT as `option<f64>`; an uninitialised
+  `let x: number | undefined;` is refused.
 
 ## N3: `undefined` in a number (research and tests, 2026-11-20; owner: "research and test then suggest")
 
