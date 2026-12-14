@@ -127,8 +127,10 @@ import { dataExtent, type ExternalFuncDef, mergeWasmWat, type WasmWatType } from
 import { gateVarToLet, maskCode } from "./varscope.ts";
 import { findUntypedDeclarations } from "./decltypes.ts";
 import { MATHLIB_BYTES } from "./wasm/mathlib_bytes.ts";
+import { numberModelOn, readAliasesAsNumber } from "./number_model.ts";
+import { inferIntegerLocals } from "./int_infer.ts";
+import { addF64Fmod } from "./f64_fmod.ts";
 import {
-  floatStringIndexDiagnostic,
   i32LiteralRangeDiagnostic,
   implicitTruncDiagnostic,
   intDivisionDiagnostic,
@@ -155,9 +157,11 @@ import {
   parseConsoleLogArgs,
   SCRATCH_BASE,
   setConsoleDiagnosticSink,
+  setToInt32Resolver,
   setEnumStrVarResolver,
   setExprFallbackResolver,
   setFuncTableLookup,
+  setBigCheckedOp,
   setI32SlotResolver,
   setInstanceofResolver,
   setLogicalResolver,
@@ -173,6 +177,7 @@ import {
   setU64Resolver,
   type StructFieldLookup,
   unescapeString,
+  floatRemF64,
 } from "./console_log.ts";
 import { getInspectHelperWat } from "./inspect_wat.ts";
 
@@ -352,9 +357,8 @@ function floatRemWat(t: string, a: string, b: string): string {
     // `a` / `b` are f32 values here (a `%=` target, a boxed or captured load)
     return `(f32.demote_f64 ${floatRemWat("f64", `(f64.promote_f32 ${a})`, `(f64.promote_f32 ${b})`)})`;
   }
-  // wasm has no float remainder: `a - trunc(a / b) * b` (inexact once the quotient passes 2^53,
-  // and for `% ±Infinity` / a `-0` result: sw145, the number model's exact `%`, step E)
-  return `(${t}.sub ${a} (${t}.mul (${t}.trunc (${t}.div ${a} ${b})) ${b}))`;
+  // wasm has no float remainder: console_log's `floatRemF64` (each side evaluated once, sw224)
+  return floatRemF64(a, b);
 }
 
 function i32ToFloat(w: string, t: "f32" | "f64"): string {
@@ -1344,6 +1348,8 @@ const WASIC_BINARY_OPS = [
  *  JavaScript's result, and a value that does not fit an i32 slot throws a RangeError naming the
  *  operator. The wasMath operation each one names for deliberate wrapping: */
 const I32_FIT_NAMES: Record<string, string> = {
+  // a typed array's runtime length, JavaScript's ToIndex (step C): `$__i32_fit_ta_len`
+  ta_len: "ta_len",
   "+": "add",
   "-": "sub",
   "*": "mul",
@@ -1360,6 +1366,51 @@ const I32_WRAP_NAMES: Record<string, string> = {
   "++": "add",
   "--": "sub",
 };
+
+/**
+ * BG1 (owner, 2026-12-10): a bigint is an i64, and an operation whose JavaScript result leaves
+ * the i64 range throws a RangeError instead of wrapping. The checked helper of each operator, by
+ * its key in `i32FitUsed` (`big<op>`; a `w` suffix is the wrapping form `BigInt.asIntN` asks for,
+ * which still throws JavaScript's own errors: division by zero, a negative exponent).
+ */
+const BIG_HELPERS: Record<string, string> = {
+  "big+": "add",
+  "big-": "sub",
+  "big*": "mul",
+  "big/": "div",
+  "big/w": "div_w",
+  "big%": "rem",
+  "bigneg": "neg",
+  "big**": "pow",
+  "big**w": "pow_w",
+  "big*k": "mulk",
+  "big<<": "shl",
+  "big<<w": "shl_w",
+  "big>>": "shr",
+  "big>>w": "shr_w",
+  "big++": "inc",
+  "big--": "dec",
+};
+const BIG_MIN = "-9223372036854775808";
+const BIG_MAX = "9223372036854775807";
+/** JavaScript's own messages (V8's), for the errors a bigint operation throws at any size. */
+const BIG_DIV_ZERO = "Division by zero";
+const BIG_NEG_EXP = "Exponent must be positive";
+/** The operator a `big<op>` key names, as written in the source. */
+function bigOpText(key: string): string {
+  const op = key.slice(3).replace(/[wk]$/, "");
+  return op === "neg" ? "unary -" : op;
+}
+/** Each message a `big<op>` helper can throw (all allocated when it is first used). */
+function bigMessages(key: string): string[] {
+  const wrap = key.endsWith("w");
+  const op = bigOpText(key);
+  const over = `the result of '${op}' does not fit a 64-bit bigint (BigInt.asIntN(64, …) wraps it)`;
+  if (op === "/") return wrap ? [BIG_DIV_ZERO] : [BIG_DIV_ZERO, over];
+  if (op === "%") return [BIG_DIV_ZERO];
+  if (op === "**") return wrap ? [BIG_NEG_EXP] : [BIG_NEG_EXP, over];
+  return wrap ? [] : [over];
+}
 
 /** sw44 (2026-10-06): the Error family a `throw` can carry, by kind number. 0 is "not an Error"
  *  (a thrown string, number or boolean). `$__exn_kind` holds the kind of the exception in flight;
@@ -2433,6 +2484,10 @@ class WasicTranspiler {
   /** Runs `fn` with terminal emit diagnostics suppressed (for speculative/guarded probes). */
   /** `$__str_index` and its "undefined" text are needed (sw71). */
   private needsStrIndex = false;
+  /** `$__f64_str_index`: a `number` string index, JavaScript's rule (step C). */
+  private needsF64StrIndex = false;
+  /** The number model's N5 is on (`WASMTK_NUMBER_MODEL=1`, src/number_model.ts): D3 retires. */
+  private readonly numberModel = numberModelOn();
   /** `$__str_is_nullish` is called: a string compared with null / undefined (sw71). */
   private needsStrNullish = false;
   private quietEmit<T>(fn: () => T): T {
@@ -2480,9 +2535,23 @@ class WasicTranspiler {
 
   private useI32Fit(op: string): void {
     if (this.i32FitUsed.has(op)) return;
-    const msg = `the result of '${op}' does not fit an i32 (wasMath's i32.${
-      I32_WRAP_NAMES[op]
-    } wraps it)`;
+    if (op.startsWith("big")) {
+      // BG1: a bigint helper; `pow` checks its products with `mul_ovf`
+      const msgs = bigMessages(op);
+      if (msgs.length > 0 && this.mode === "library") this.needsExceptionTag = true;
+      else if (msgs.length > 0) {
+        for (const m of msgs) {
+          this.allocString(m);
+          this.allocStringDecoded(`RangeError: ${m}\n`);
+        }
+        this.hasConsoleLog = true;
+      }
+      this.i32FitUsed.set(op, msgs[0] ?? "");
+      return;
+    }
+    const msg = op === "ta_len"
+      ? "Invalid typed array length"
+      : `the result of '${op}' does not fit an i32 (wasMath's i32.${I32_WRAP_NAMES[op]} wraps it)`;
     if (this.mode === "library") {
       // a LIBRARY throws (a program it is merged into may catch it); its message is built when
       // thrown (i32FitThrowWat)
@@ -2591,6 +2660,26 @@ class WasicTranspiler {
   }
 
   /** A `%` at the top level of `s` with an unsigned side: an unsigned value up to 2³² − 1. */
+  /**
+   * The type of a compound numeric operand when it is KNOWN to be a float or a bigint, else null
+   * (the caller's old resolution stands): a float literal or a name declared f64 / f32 inside
+   * makes it f64; a bigint literal or an i64 name, i64; otherwise a top-level `/` makes it f64
+   * (JavaScript's division always gives a float; an i32 `/` is refused anyway). Parentheses
+   * around the whole are looked through.
+   */
+  private compoundNumType(s: string, locals: Map<string, WatType>): WatType | null {
+    let inner = s.trim();
+    while (inner.startsWith("(") && inner.endsWith(")") && parenDepthNeverNegative(inner.slice(1, -1))) {
+      inner = inner.slice(1, -1).trim();
+    }
+    const ids = [...inner.matchAll(/(?<![\w.$])([A-Za-z_$][\w$]*)(?![\w$(])/g)].map((m) => m[1]!);
+    const declOf = (n: string) => watBaseType((locals.get(n) ?? this.moduleGlobals.get(n)?.type) as WatType);
+    if (/(?:^|[^\w.])\d+\.\d/.test(inner) || ids.some((n) => /^f(64|32)$/.test(declOf(n) ?? ""))) return "f64";
+    if (/(?:^|[^\w.])\d+n\b/.test(inner) || ids.some((n) => declOf(n) === "i64")) return "i64";
+    if (this.findBinaryOp(inner, "/") > 0) return "f64";
+    return null;
+  }
+
   private isUnsignedRem(s: string): boolean {
     let u = s.trim();
     while (u.startsWith("(") && u.endsWith(")") && parenDepthNeverNegative(u.slice(1, -1))) {
@@ -2615,8 +2704,33 @@ class WasicTranspiler {
 
   /** `$__i32_fit_<op>(v: f64) -> i32`: v, or a RangeError when it is outside the i32 range. */
   private i32FitHelpersWat(): string {
-    return [...this.i32FitUsed].map(([op, msg]) =>
-      op === "++" || op === "--"
+    const big = [...this.i32FitUsed.keys()].filter((k) => k.startsWith("big"));
+    const bigWat = big.map((k) => this.bigHelperWat(k));
+    if (big.some((k) => k === "big*" || k === "big**")) {
+      bigWat.unshift(`
+  ;; BG1: whether a * b leaves the i64 range (no i128: the product divided back by a)
+  (func $__big_mul_ovf (param $a i64) (param $b i64) (result i32)
+    (if (i64.eqz (local.get $a)) (then (return (i32.const 0))))
+    (if (i32.and (i64.eq (local.get $a) (i64.const -1)) (i64.eq (local.get $b) (i64.const ${BIG_MIN})))
+      (then (return (i32.const 1))))
+    (i64.ne (i64.div_s (i64.mul (local.get $a) (local.get $b)) (local.get $a)) (local.get $b))
+  )`);
+    }
+    return [...bigWat, ...[...this.i32FitUsed].filter(([op]) => !op.startsWith("big")).map(([op, msg]) =>
+      op === "ta_len"
+        ? `
+  ;; a typed array's length, JavaScript's ToIndex: the integer part (NaN is 0), or a RangeError
+  ;; below 0 or past what an i32 length holds
+  (func $__i32_fit_ta_len (param $v f64) (result i32)
+    (local $m i32)
+    (local.set $v (f64.trunc (local.get $v)))
+    (if (f64.ne (local.get $v) (local.get $v)) (then (return (i32.const 0))))
+    (if (i32.or (f64.lt (local.get $v) (f64.const 0)) (f64.gt (local.get $v) (f64.const 2147483647)))
+      (then
+        ${this.i32FitThrowWat(msg)}))
+    (i32.trunc_f64_s (local.get $v))
+  )`
+        : op === "++" || op === "--"
         ? `
   ;; sw119: an i32's '${op}', or a RangeError at the type's limit
   (func $__i32_${I32_FIT_NAMES[op]} (param $v i32) (result i32)
@@ -2643,7 +2757,255 @@ class WasicTranspiler {
             : ""}
     (i32.trunc_f64_s (local.get $v))
   )`
-    ).join("\n");
+    )].join("\n");
+  }
+
+  /** BG1: the checked (or, with a `w` key, wrapping) i64 helper of one bigint operator. */
+  private bigHelperWat(key: string): string {
+    const [zeroMsg, overMsg] = key === "big/" || key === "big%"
+      ? [BIG_DIV_ZERO, bigMessages(key)[1]]
+      : [undefined, bigMessages(key).at(-1)];
+    const wrap = key.endsWith("w");
+    const opText = bigOpText(key);
+    const name = BIG_HELPERS[key]!;
+    const g = (v: string) => `(local.get $${v})`;
+    const throwIf = (cond: string, msg: string | undefined) =>
+      msg ? `\n    (if ${cond}\n      (then\n        ${this.i32FitThrowWat(msg)}))` : "";
+    const over = (cond: string) => (wrap ? "" : throwIf(cond, overMsg));
+    const head = (params: string) =>
+      `\n  ;; BG1: bigint '${opText}'${wrap ? ", wrapped to 64 bits (BigInt.asIntN)" : ", or a RangeError out of the i64 range"}` +
+      `\n  (func $__big_${name} ${params} (result i64)\n    (local $m i32) (local $r i64)`;
+    const ab = "(param $a i64) (param $b i64)";
+    const isMin = (v: string) => `(i64.eq ${g(v)} (i64.const ${BIG_MIN}))`;
+    // a left shift of a by c (0 ≤ c), checked: the bits shifted out must all be the sign
+    const shiftLeft = (c: string) =>
+      `\n    (if (i64.eqz ${g("a")}) (then (return (i64.const 0))))` +
+      (wrap
+        ? `\n    (if (i64.ge_u ${c} (i64.const 64)) (then (return (i64.const 0))))`
+        : `${throwIf(`(i64.ge_u ${c} (i64.const 64))`, overMsg)}`) +
+      `\n    (local.set $r (i64.shl ${g("a")} ${c}))` +
+      over(`(i64.ne (i64.shr_s ${g("r")} ${c}) ${g("a")})`) +
+      `\n    ${g("r")}\n  )`;
+    switch (name) {
+      case "add":
+        return head(ab) +
+          `\n    (local.set $r (i64.add ${g("a")} ${g("b")}))` +
+          over(`(i64.lt_s (i64.and (i64.xor ${g("a")} ${g("r")}) (i64.xor ${g("b")} ${g("r")})) (i64.const 0))`) +
+          `\n    ${g("r")}\n  )`;
+      case "sub":
+        return head(ab) +
+          `\n    (local.set $r (i64.sub ${g("a")} ${g("b")}))` +
+          over(`(i64.lt_s (i64.and (i64.xor ${g("a")} ${g("b")}) (i64.xor ${g("a")} ${g("r")})) (i64.const 0))`) +
+          `\n    ${g("r")}\n  )`;
+      case "mul":
+        return head(ab) + over(`(call $__big_mul_ovf ${g("a")} ${g("b")})`) +
+          `\n    (i64.mul ${g("a")} ${g("b")})\n  )`;
+      case "mulk": // a · c of a literal c: a must lie in [lo, hi], computed when compiled
+        return head("(param $a i64) (param $c i64) (param $lo i64) (param $hi i64)") +
+          over(`(i32.or (i64.lt_s ${g("a")} ${g("lo")}) (i64.gt_s ${g("a")} ${g("hi")}))`) +
+          `\n    (i64.mul ${g("a")} ${g("c")})\n  )`;
+      case "div":
+      case "div_w":
+        return head(ab) + throwIf(`(i64.eqz ${g("b")})`, zeroMsg ?? BIG_DIV_ZERO) +
+          `\n    (if (i32.and ${isMin("a")} (i64.eq ${g("b")} (i64.const -1)))\n      (then` +
+          (wrap ? ` (return ${g("a")})))` : `\n        ${this.i32FitThrowWat(overMsg!)}))`) +
+          `\n    (i64.div_s ${g("a")} ${g("b")})\n  )`;
+      case "rem": // min % -1n is 0n, which i64.rem_s gives without a trap
+        return head(ab) + throwIf(`(i64.eqz ${g("b")})`, zeroMsg) +
+          `\n    (i64.rem_s ${g("a")} ${g("b")})\n  )`;
+      case "neg":
+        return head("(param $a i64)") + over(isMin("a")) +
+          `\n    (i64.sub (i64.const 0) ${g("a")})\n  )`;
+      case "inc":
+        return head("(param $a i64)") + over(`(i64.eq ${g("a")} (i64.const ${BIG_MAX}))`) +
+          `\n    (i64.add ${g("a")} (i64.const 1))\n  )`;
+      case "dec":
+        return head("(param $a i64)") + over(isMin("a")) +
+          `\n    (i64.sub ${g("a")} (i64.const 1))\n  )`;
+      case "pow":
+      case "pow_w": {
+        // by squaring; a square is taken only while bits remain, so one that overflows is a
+        // factor of the result (|a| ≥ 2), and the result itself is checked at each product
+        const mulChk = (x: string, y: string) =>
+          wrap ? "" : throwIf(`(call $__big_mul_ovf ${x} ${y})`, overMsg);
+        return head(ab) + throwIf(`(i64.lt_s ${g("b")} (i64.const 0))`, BIG_NEG_EXP) +
+          `\n    (local.set $r (i64.const 1))` +
+          `\n    (block $done\n      (loop $sq` +
+          `\n        (br_if $done (i64.eqz ${g("b")}))` +
+          `\n        (if (i32.wrap_i64 (i64.and ${g("b")} (i64.const 1)))\n          (then${
+            mulChk(g("r"), g("a"))
+          }\n            (local.set $r (i64.mul ${g("r")} ${g("a")}))))` +
+          `\n        (local.set $b (i64.shr_u ${g("b")} (i64.const 1)))` +
+          `\n        (br_if $done (i64.eqz ${g("b")}))${mulChk(g("a"), g("a"))}` +
+          `\n        (local.set $a (i64.mul ${g("a")} ${g("a")}))` +
+          `\n        (br $sq)))` +
+          `\n    ${g("r")}\n  )`;
+      }
+      case "shl":
+      case "shl_w": // a negative count shifts right (rounding down), as JavaScript's does
+        return head("(param $a i64) (param $c i64)") +
+          `\n    (if (i64.lt_s ${g("c")} (i64.const 0))\n      (then` +
+          `\n        (if (i64.le_s ${g("c")} (i64.const -64)) (then (return (i64.shr_s ${g("a")} (i64.const 63)))))` +
+          `\n        (return (i64.shr_s ${g("a")} (i64.sub (i64.const 0) ${g("c")})))))` +
+          shiftLeft(g("c"));
+      case "shr":
+      case "shr_w": // a negative count shifts left, checked like '<<'
+        return head("(param $a i64) (param $c i64)") +
+          `\n    (if (i64.ge_s ${g("c")} (i64.const 0))\n      (then` +
+          `\n        (if (i64.ge_s ${g("c")} (i64.const 64)) (then (return (i64.shr_s ${g("a")} (i64.const 63)))))` +
+          `\n        (return (i64.shr_s ${g("a")} ${g("c")}))))` +
+          `\n    (local.set $c (i64.sub (i64.const 0) ${g("c")}))` +
+          shiftLeft(g("c"));
+    }
+    throw new Error(`bigHelperWat: unknown key ${key}`);
+  }
+
+  /** BG1: `L op R` of two bigints (i64s), checked; with `wrap` (`BigInt.asIntN`'s operand),
+   *  JavaScript's result wrapped to 64 bits. */
+  private bigBinary(op: string, L: string, R: string, wrap = false): string {
+    if (wrap && (op === "+" || op === "-" || op === "*")) {
+      return `(i64.${I32_FIT_NAMES[op]} ${L} ${R})`;
+    }
+    // A literal operand needs less (the checks cost an LCG loop ~40% before these, b7_bigint):
+    // a divisor other than 0 and -1 cannot fail, and a product by c only fails outside the range
+    // of the other side that c maps into the i64 range, two compares (no division)
+    const lit = (w: string): bigint | null => {
+      const m = w.trim().match(/^\(i64\.const (-?\d+)\)$/);
+      return m ? BigInt(m[1]!) : null;
+    };
+    const rc = lit(R);
+    if ((op === "/" || op === "%") && rc !== null && rc !== 0n && (op === "%" || rc !== -1n)) {
+      return `(i64.${op === "/" ? "div_s" : "rem_s"} ${L} ${R})`;
+    }
+    if (op === "*") {
+      const lc = lit(L);
+      const [x, c] = rc !== null ? [L, rc] : lc !== null ? [R, lc] : [null, null];
+      if (x !== null && c !== null) {
+        if (c === 0n || c === 1n) return `(i64.mul ${L} ${R})`;
+        // the a with MIN ≤ a · c ≤ MAX: [lo, hi], by floor / ceil division
+        const floorDiv = (n: bigint, d: bigint) => {
+          const q = n / d;
+          return (n % d !== 0n && (n < 0n) !== (d < 0n)) ? q - 1n : q;
+        };
+        const ceilDiv = (n: bigint, d: bigint) => -floorDiv(-n, d);
+        const min = BigInt(BIG_MIN), max = BigInt(BIG_MAX);
+        // (clamped: for c = -1, MIN / c is 2⁶³, past what an i64.const holds)
+        const clamp = (v: bigint) => (v > max ? max : v < min ? min : v);
+        const [lo, hi] = (c > 0n
+          ? [ceilDiv(min, c), floorDiv(max, c)]
+          : [ceilDiv(max, c), floorDiv(min, c)]).map(clamp);
+        this.useI32Fit("big*k");
+        return `(call $__big_mulk ${x} (i64.const ${c}) (i64.const ${lo}) (i64.const ${hi}))`;
+      }
+    }
+    const key = `big${op}${wrap && op !== "%" ? "w" : ""}`;
+    this.useI32Fit(key);
+    return `(call $__big_${BIG_HELPERS[key]} ${L} ${R})`;
+  }
+
+  /** `v ++` / `v --` of a number of type `t`: an i32's (sw119) and a bigint's (BG1) checked at
+   *  the type's limit, a float's plain. */
+  private numStep(op: "++" | "--", t: string, getWat: string): string {
+    const b = watBaseType(t as WatType);
+    if (b === "i32") return this.i32Step(op, getWat);
+    if (b === "i64") return this.bigUnary(op, getWat);
+    return `(${b}.${op === "++" ? "add" : "sub"} ${getWat} (${b}.const 1))`;
+  }
+
+  /** BG1: bigint `-a`, `a++` (`inc`), `a--` (`dec`), checked unless wrapped. */
+  private bigUnary(op: "neg" | "++" | "--", A: string, wrap = false): string {
+    if (wrap) {
+      return op === "neg"
+        ? `(i64.sub (i64.const 0) ${A})`
+        : `(i64.${op === "++" ? "add" : "sub"} ${A} (i64.const 1))`;
+    }
+    const key = op === "neg" ? "bigneg" : `big${op}`;
+    this.useI32Fit(key);
+    return `(call $__big_${BIG_HELPERS[key]} ${A})`;
+  }
+
+  /**
+   * BG1: a bigint expression whose result is taken mod 2⁶⁴ (`BigInt.asIntN(64, e)`), so its
+   * ring operations (`+ - *`, unary `-`, `**`'s base, `<<`'s left side) wrap: the low 64 bits of
+   * JavaScript's result depend only on the low 64 bits of their operands. Every other operand
+   * (a divisor, a shift count, an exponent, a call's argument) needs its exact value, so it is
+   * emitted checked; `/` itself wraps (`min / -1n` is `min`), and its operands are exact.
+   */
+  private emitBigWrapped(expr: string, locals: Map<string, WatType>): string {
+    let u = expr.trim();
+    while (u.startsWith("(") && u.endsWith(")") && parenDepthNeverNegative(u.slice(1, -1))) {
+      u = u.slice(1, -1).trim();
+    }
+    const exact = (s: string) => this.emitExpr(s, locals, "i64");
+    // a comparison, a logical operator, a conditional or a bitwise one at the top: not a ring
+    // tree (`& | ^` keep the low bits too, but they are rare here), so the value is exact
+    const notRing = ["||", "&&", "??", "|", "^", "&", "===", "!==", "==", "!=", "<=", ">=", "<", ">"];
+    if (notRing.some((o) => this.findBinaryOp(u, o) > 0) || this.findDepth0LTR(u, "?") !== -1) {
+      return exact(u);
+    }
+    // the lowest precedence first; within a level the rightmost operator (left-associative)
+    const split = (ops: string[]): [string, number] | null => {
+      let best: [string, number] | null = null;
+      for (const o of ops) {
+        const i = this.findBinaryOp(u, o);
+        if (i > 0 && (!best || i > best[1])) best = [o, i];
+      }
+      return best;
+    };
+    for (const level of [["<<", ">>"], ["+", "-"], ["*", "/", "%"]]) {
+      const s = split(level);
+      if (!s) continue;
+      const [op, i] = s;
+      const lhs = u.slice(0, i), rhs = u.slice(i + op.length);
+      if (op === "+" || op === "-" || op === "*") {
+        return this.bigBinary(op, this.emitBigWrapped(lhs, locals), this.emitBigWrapped(rhs, locals), true);
+      }
+      if (op === "<<") return this.bigBinary(op, this.emitBigWrapped(lhs, locals), exact(rhs), true);
+      return this.bigBinary(op, exact(lhs), exact(rhs), true); // `>> / %`: exact operands
+    }
+    const pw = this.findDepth0LTR(u, "**");
+    if (pw > 0) {
+      return this.bigBinary("**", this.emitBigWrapped(u.slice(0, pw), locals), exact(u.slice(pw + 2)), true);
+    }
+    if (u.startsWith("-") && !/^-\d/.test(u)) {
+      return this.bigUnary("neg", this.emitBigWrapped(u.slice(1), locals), true);
+    }
+    return exact(u);
+  }
+
+  /** `BigInt.asIntN(bits, e)` / `BigInt.asUintN(bits, e)` with a literal `bits` (BG1): JavaScript's
+   *  explicit wrap, the escape from the checked bigint operators. Null when `expr` is not one. */
+  private emitBigIntAsN(expr: string, locals: Map<string, WatType>): string | null {
+    const m = expr.trim().match(/^BigInt\.as(Int|Uint)N\s*\(([\s\S]*)\)$/);
+    if (!m || !parenDepthNeverNegative(m[2]!)) return null;
+    const args = this.splitArgs(m[2]!);
+    const fn = `BigInt.as${m[1]}N`;
+    if (args.length !== 2 || !/^\d+$/.test(args[0]!.trim())) {
+      this.diagnostics.push(
+        `${fn}: the bit count must be an integer literal (${expr.trim().slice(0, 60)})`,
+      );
+      return "(i64.const 0)";
+    }
+    const bits = Number(args[0]!.trim());
+    const x = args[1]!;
+    if (m[1] === "Uint") {
+      // 64 bits and more give values up to 2⁶⁴ − 1, which an i64 (a bigint here) does not hold
+      if (bits >= 64) {
+        this.diagnostics.push(
+          `${fn}(${bits}, …): the result can exceed the i64 a bigint is here; use wasMath's u64`,
+        );
+        return "(i64.const 0)";
+      }
+      const mask = bits === 0 ? 0n : (1n << BigInt(bits)) - 1n;
+      return `(i64.and ${this.emitBigWrapped(x, locals)} (i64.const ${mask}))`;
+    }
+    // more than 64 bits: the value itself, which an i64 holds only when it is exact (checked)
+    if (bits > 64) return this.emitExpr(x, locals, "i64");
+    const w = this.emitBigWrapped(x, locals);
+    if (bits === 64) return w;
+    if (bits === 0) return `(block (result i64) (drop ${w}) (i64.const 0))`;
+    const k = 64 - bits;
+    return `(i64.shr_s (i64.shl ${w} (i64.const ${k})) (i64.const ${k}))`;
   }
 
   private useF64Radix(): void {
@@ -4162,7 +4524,7 @@ class WasicTranspiler {
 
       // Phase 5f: detect closure factory — body is `return (params) => expr;`
       const factoryParams = this.parseParams(rawParams);
-      const returnedArrow = this.parseReturnArrow(name, bodyLines, factoryParams);
+      const returnedArrow = this.parseReturnArrow(name, bodyLines, factoryParams, rawResult, rawParams);
       if (returnedArrow) this.functions.push(returnedArrow);
       let resultTsName = rawResult !== "void" && rawResult !== "" ? rawResult : undefined;
       let autoResultType: WatType | undefined;
@@ -4530,6 +4892,8 @@ class WasicTranspiler {
     factoryName: string,
     bodyLines: string[],
     factoryParams?: Array<{ name: string; type: WatType }>,
+    factoryRawResult?: string,
+    factoryRawParams?: string,
   ): FuncDef | undefined {
     const retLine = bodyLines.find((l) => /^return\s+\(/.test(l) && l.includes("=>"));
     if (!retLine) return undefined;
@@ -4554,6 +4918,49 @@ class WasicTranspiler {
 
     let bodyStart = afterClose + restMatch[0].length;
     while (bodyStart < body.length && body[bodyStart] === " ") bodyStart++;
+
+    // An unannotated returned arrow (step C, 2026-12-11): the factory's declared function type
+    // says what it returns (`function f(…): Scaler { return (v: number) => … }`). Inferred from
+    // its body alone, a call of a closure in it was an i32, so `inner(y) * 2` of a `number`
+    // `inner` was an f64 refused as "returned from an integer function".
+    const fnSigOf = (t: string | undefined): { result: WatType | null } | undefined => {
+      const s = (t ?? "").trim();
+      if (!s) return undefined;
+      if (s.startsWith("(")) return /=>/.test(s) ? this.parseFuncTypeSig(s) : undefined;
+      return this.namedFuncTypeAliases.get(s);
+    };
+    if (result === null && rawResult === "") {
+      const fs = fnSigOf(factoryRawResult);
+      if (fs) result = fs.result;
+    }
+    // The closures in scope, by what they return, for inferring a call of one: the factory's
+    // function-typed params (`original: Scaler`) and its body's arrows (`const inner = (x:
+    // number): number => …`, `const g: Scaler = …`).
+    const calleeFns: FuncDef[] = [];
+    const addCallee = (name: string, res: WatType | null): void => {
+      calleeFns.push({ name, params: [], result: res, exported: false, bodyLines: [] } as FuncDef);
+    };
+    for (const p of splitTopLevelCommasStringAware(factoryRawParams ?? "")) {
+      const c = p.indexOf(":");
+      if (c < 0) continue;
+      const fs = fnSigOf(p.slice(c + 1));
+      const pn = p.slice(0, c).replace(/[?\s]/g, "");
+      if (fs && /^\w+$/.test(pn)) addCallee(pn, fs.result);
+    }
+    for (const bl of bodyLines) {
+      const am = bl.match(/^(?:const|let)\s+(\w+)\s*=\s*\(/);
+      if (am) {
+        const rest = bl.slice(bl.indexOf("=") + 1).trim();
+        const [, ac] = WasicTranspiler.extractParamBlock(rest, 0);
+        const rm = rest.slice(ac).match(/^\s*:\s*(\w+(?:\[\])*)\s*=>/);
+        if (rm) addCallee(am[1], rm[1] === "void" ? null : mapType(rm[1]) as WatType);
+        continue;
+      }
+      const tm = bl.match(/^(?:const|let)\s+(\w+)\s*:\s*(\w+)\s*=/);
+      const fs = tm ? this.namedFuncTypeAliases.get(tm[2]) : undefined;
+      if (tm && fs) addCallee(tm[1], fs.result);
+    }
+    const inferFns = calleeFns.length ? [...calleeFns, ...this.functions] : this.functions;
 
     // Infer the result type when no explicit annotation was given (e.g. `(val: i32) => val * x`).
     // A minimal locals map from the parsed params so inferInitType can resolve identifiers.
@@ -4580,6 +4987,8 @@ class WasicTranspiler {
           if (t !== "string") paramLocals.set(bm[1], t);
         }
       }
+      // a closure in scope is inferred by what it RETURNS (calleeFns), not as its i32 pointer
+      for (const c of calleeFns) paramLocals.delete(c.name);
       return paramLocals;
     };
 
@@ -4609,13 +5018,13 @@ class WasicTranspiler {
             if (vm) scope.set(vm[1], mapType(vm[2]) as WatType);
           }
           const retExpr = retLine.replace(/^return\s+/, "").replace(/;$/, "").trim();
-          result = inferInitType(retExpr, scope, this.enumValues, this.functions);
+          result = inferInitType(retExpr, scope, this.enumValues, inferFns);
         }
       }
     } else {
       const rawExpr = body.slice(bodyStart).trim().replace(/;$/, "");
       if (result === null) {
-        result = inferInitType(rawExpr, inferenceScope(), this.enumValues, this.functions);
+        result = inferInitType(rawExpr, inferenceScope(), this.enumValues, inferFns);
       }
       innerBodyLines = result !== null ? [`return ${rawExpr};`] : [`${rawExpr};`];
     }
@@ -5121,10 +5530,10 @@ class WasicTranspiler {
       let anonM: RegExpExecArray | null;
       while ((anonM = anonRe.exec(typeArgStr)) !== null) {
         const fname = anonM[1];
-        // 'number' in anonymous struct type args maps to i32 (pointer/id semantics),
-        // not f64 — these fields are typically namePtr, typeId, scopeId, addr etc.
+        // `number` in an inline element type is a number, f64 (step C, 2026-12-11; it was i32,
+        // "pointer/id semantics", which laid out `{ b: number }` holding 2.5 as an i32 word: 9b).
         const rawFtype = anonM[2];
-        const ftype = (rawFtype === "number") ? "i32" : (mapType(rawFtype) as WatType);
+        const ftype = mapType(rawFtype) as WatType;
         const fsize = (ftype === "f64" || ftype === "i64") ? 8 : 4;
         if (fsize === 8 && anonOffset % 8 !== 0) anonOffset += 4;
         anonFields.push({ name: fname, type: ftype, offset: anonOffset, size: fsize });
@@ -9739,9 +10148,8 @@ ${arms.join("\n")}
       /^(\w+)\[([^\]]+)\]\.(toLowerCase|toUpperCase)\s*\(\s*\)$/,
     );
     if (strSubCaseMatch && locals.get(strSubCaseMatch[1]) === "string") {
-      this.checkStringIndex(initExpr, strSubCaseMatch[2], locals);
       this.needsStringExtHelpers = true;
-      const idxWat = this.emitExpr(strSubCaseMatch[2].trim(), locals, "i32");
+      const idxWat = this.stringIndexWat(strSubCaseMatch[2], locals);
       const caseHelper = strSubCaseMatch[3] === "toLowerCase"
         ? "$__str_to_lower"
         : "$__str_to_upper";
@@ -9757,10 +10165,9 @@ ${arms.join("\n")}
     // str[idx] — single-character substring (same as charAt)
     const strSubscriptMatch = initExpr.match(/^(\w+)\[([^\]]+)\]$/);
     if (strSubscriptMatch && locals.get(strSubscriptMatch[1]) === "string") {
-      this.checkStringIndex(initExpr, strSubscriptMatch[2], locals);
       this.needsStringExtHelpers = true;
       this.needsStrIndex = true;
-      const idxWat = this.emitExpr(strSubscriptMatch[2].trim(), locals, "i32");
+      const idxWat = this.stringIndexWat(strSubscriptMatch[2], locals);
       return [
         `(call $__str_index (local.get $${strSubscriptMatch[1]}_ptr) (local.get $${
           strSubscriptMatch[1]
@@ -10189,10 +10596,9 @@ ${arms.join("\n")}
           (locals.get(charSubCP[1]) === "string" || this.moduleStringConsts.has(charSubCP[1])) &&
           !this.arrayVars.has(charSubCP[1])
         ) {
-          this.checkStringIndex(part, charSubCP[2], locals);
           this.needsStringExtHelpers = true;
           this.needsStrIndex = true;
-          const idxWat = this.emitArrayIndex(charSubCP[2].trim(), locals);
+          const idxWat = this.stringIndexWat(charSubCP[2], locals);
           const sc = this.moduleStringConsts.get(charSubCP[1]);
           const ptrW = sc ? `(i32.const ${sc[0]})` : `(local.get $${charSubCP[1]}_ptr)`;
           const lenW = sc ? `(i32.const ${sc[1]})` : `(local.get $${charSubCP[1]}_len)`;
@@ -10961,7 +11367,11 @@ ${arms.join("\n")}
     // inferInitType sees only locals), or arithmetic with a bigint literal (`2n ** b`). Not across
     // a comparison or logical operator, and not with a string in it.
     if (!hasTopLevelBoolOp(e) && !/["'`]/.test(e)) {
-      const lead = e.match(/^(\w+)(?![\w.([])/)?.[1];
+      // BigInt.asIntN / asUintN, alone (BG1)
+      const asN = e.match(/^BigInt\.as(?:Int|Uint)N\s*\(([\s\S]*)\)$/);
+      if (asN && parenDepthNeverNegative(asN[1]!)) return "i64";
+      // (a unary `-` before the lead too: `-max` of a bigint global, BG1)
+      const lead = e.match(/^-?\s*(\w+)(?![\w.([])/)?.[1];
       if (lead && !locals.has(lead) && this.moduleGlobals.get(lead)?.type === "i64") return "i64";
       if (/(^|[^\w.])\d+n\b/.test(e) && /^[\w\s()+\-*/%&|^<>~n]+$/.test(e)) return "i64";
     }
@@ -11187,19 +11597,20 @@ ${prefixed}
     return null;
   }
 
-  /** A string index must be an integer (owner, 2026-10-15): a float one, `s[pos]` with `pos: f64`,
-   *  is a compile error, since JavaScript gives `undefined` for a fractional index and wasm would
-   *  truncate it. Narrows D3, which keeps the conversion for ARRAY indices and positions. */
-  private checkStringIndex(expr: string, idx: string, locals: Map<string, WatType>): void {
+  /** A string index as the i32 `$__str_index` / `$__str_char_code_at` take. A FLOAT index,
+   *  `s[pos]` with `pos: number` (step C, 2026-12-11; it was the owner's float-index refusal of
+   *  2026-10-15, a hint-only rule): JavaScript's rule, an integral value indexes and anything else
+   *  (1.5, NaN, ±Infinity) is `undefined`. `$__f64_str_index` gives -1 for those, which both
+   *  helpers read as out of range; -0 indexes 0, as `s[-0]` does. */
+  private stringIndexWat(idx: string, locals: Map<string, WatType>): string {
     // Judged by what the index EMITS at i32: a float arrives truncated. inferExprType alone called
     // `i + 1` of an i32 `i` an f64.
     const mark = this.diagnostics.length;
     const w = this.quietEmit(() => this.emitExpr(idx.trim(), locals, "i32")).trim();
     this.diagnostics.length = mark;
-    if (/^\(i32\.trunc_(?:sat_)?f(?:64|32)_[su]\b/.test(w)) {
-      const msg = floatStringIndexDiagnostic(expr, idx);
-      if (!this.diagnostics.includes(msg)) this.diagnostics.push(msg);
-    }
+    if (!/^\(i32\.trunc_(?:sat_)?f(?:64|32)_[su]\b/.test(w)) return this.emitExpr(idx.trim(), locals, "i32");
+    this.needsF64StrIndex = true;
+    return `(call $__f64_str_index ${this.emitExpr(idx.trim(), locals, "f64")})`;
   }
 
   /** A STRING argument as its (ptr, len) pair: what emitStringPtrLen reads directly, else a
@@ -11476,10 +11887,9 @@ ${prefixed}
       (locals.get(strCharSub[1]) === "string" || this.moduleStringConsts.has(strCharSub[1])) &&
       !this.arrayVars.has(strCharSub[1])
     ) {
-      this.checkStringIndex(expr, strCharSub[2], locals);
       this.needsStringExtHelpers = true;
       this.needsStrIndex = true;
-      const idxWat = this.emitArrayIndex(strCharSub[2].trim(), locals);
+      const idxWat = this.stringIndexWat(strCharSub[2], locals);
       const sc = this.moduleStringConsts.get(strCharSub[1]);
       const ptrW = sc ? `(i32.const ${sc[0]})` : `(local.get $${strCharSub[1]}_ptr)`;
       const lenW = sc ? `(i32.const ${sc[1]})` : `(local.get $${strCharSub[1]}_len)`;
@@ -12101,10 +12511,8 @@ ${prefixed}
       if (inc) {
         const { name, op, pre, t, isLocal } = inc;
         const get = isLocal ? `(local.get $${name})` : `(global.get $${name})`;
-        // an i32's step is checked at the type's limit (sw119)
-        const nv = t === "i32"
-          ? this.i32Step(op, get)
-          : `(${t}.${op === "++" ? "add" : "sub"} ${get} (${t}.const 1))`;
+        // an i32's step is checked at the type's limit (sw119), and a bigint's (BG1)
+        const nv = this.numStep(op, t, get);
         const set = isLocal ? `(local.set $${name} ${nv})` : `(global.set $${name} ${nv})`;
         if (pre) {
           return isLocal ? `(local.tee $${name} ${nv})` : `(block (result ${t}) ${set} ${get})`;
@@ -13652,6 +14060,12 @@ ${prefixed}
       return defaultType === "i32" ? `(i32.trunc_f64_s ${callW})` : callW;
     }
 
+    // BigInt.asIntN / asUintN (BG1): the explicit 64-bit wrap
+    if (expr.startsWith("BigInt.as")) {
+      const w = this.emitBigIntAsN(expr, locals);
+      if (w !== null) return this.convertWat(w, "i64", defaultType);
+    }
+
     // Math.* constants and functions
     if (expr.startsWith("Math.")) {
       // Constants
@@ -14377,6 +14791,14 @@ ${prefixed}
             return [`(i32.const ${ptr})`];
           }
         }
+        // An imported `.wasm` function's i32 parameter takes ToInt32 of the argument, as a call
+        // from JavaScript does (the JS API's ToWebAssemblyValue). A `number` argument (an f64
+        // field, `lookup_symbol(target.namePtr)`) went in as an f64: an invalid module (step C).
+        // So does a wasMath function's, under N5 (its TypeScript body takes `a | 0`; without N5
+        // a float argument is refused, D3, "passed to 'i32.div'").
+        if (
+          paramType === "i32" && (fn.isPhase18Import || (fn.wasmathWat && this.numberModel))
+        ) return [this.emitToInt32(a, locals)];
         return [this.emitExpr(a, locals, this.literalArgType(fn.params[i], a, paramType))];
       });
       // Fill in default values for omitted trailing params
@@ -14466,10 +14888,11 @@ ${prefixed}
       if (innerType === "f64" || innerType === "f32") {
         return `(${innerType}.neg ${this.emitExpr(inner, locals, innerType)})`;
       }
-      // a bigint: `i64.sub` (2026-10-13; `-x` of a bigint parameter was `i32.sub` of an i64)
+      // a bigint: `i64.sub` (2026-10-13; `-x` of a bigint parameter was `i32.sub` of an i64),
+      // checked: `-min` has no i64 (BG1)
       if (innerType === "i64" || watBaseType(this.inferExprType(inner, locals)) === "i64") {
         return this.convertWat(
-          `(i64.sub (i64.const 0) ${this.emitExpr(inner, locals, "i64")})`,
+          this.bigUnary("neg", this.emitExpr(inner, locals, "i64")),
           "i64",
           defaultType,
         );
@@ -14486,16 +14909,17 @@ ${prefixed}
       if (powIdx !== -1) {
         const lhs = expr.slice(0, powIdx).trim();
         const rhs = expr.slice(powIdx + 2).trim();
-        // bigint `**` (ld30, 2026-10-13): wasMath's i64 power by squaring, wrapped to 64 bits like
-        // every bigint here; a negative exponent traps where JavaScript throws a RangeError.
+        // bigint `**` (ld30, 2026-10-13): power by squaring in i64; since BG1 a result out of the
+        // i64 range and a negative exponent each throw a RangeError, as JavaScript's do.
         if (
           watBaseType(this.inferExprType(lhs, locals)) === "i64" ||
           watBaseType(this.inferExprType(rhs, locals)) === "i64"
         ) {
-          this.mathHelpers.add("i64_pow");
-          const w = `(call $__i64_pow ${this.emitExpr(lhs, locals, "i64")} ${
-            this.emitExpr(rhs, locals, "i64")
-          })`;
+          const w = this.bigBinary(
+            "**",
+            this.emitExpr(lhs, locals, "i64"),
+            this.emitExpr(rhs, locals, "i64"),
+          );
           return this.convertWat(w, "i64", defaultType);
         }
         this.needsMathLib38 = true;
@@ -14864,10 +15288,10 @@ ${prefixed}
           })()
           : null;
         // bigint `&` `|` `^` `<<` `>>` (ld31, 2026-10-13): i64 operations, not i32 ones handed an
-        // i64 (an invalid module). A bigint is an i64 here, so a result is JavaScript's wrapped to
-        // 64 bits, as `+` / `*` already are; the shifts go through helpers because `i64.shl` takes
-        // its count mod 64 and JavaScript's count is unbounded (and negative shifts the other way).
-        // `>>>` on a bigint is a TypeError in JavaScript.
+        // i64 (an invalid module). `& | ^` cannot leave the i64 range; the shifts go through
+        // helpers because `i64.shl` takes its count mod 64 and JavaScript's count is unbounded
+        // (and negative shifts the other way), and a left shift out of the range throws a
+        // RangeError (BG1). `>>>` on a bigint is a TypeError in JavaScript.
         if (alwaysI32) {
           const big = (s: string) => watBaseType(this.inferExprType(s, locals)) === "i64";
           if (big(lhs) || big(rhs)) {
@@ -14880,11 +15304,8 @@ ${prefixed}
             }
             const L = this.emitExpr(lhs, locals, "i64"), R = this.emitExpr(rhs, locals, "i64");
             let w: string;
-            if (op === "<<" || op === ">>") {
-              const h = op === "<<" ? "i64_shl" : "i64_shr";
-              this.mathHelpers.add(h);
-              w = `(call $__${h} ${L} ${R})`;
-            } else w = `(i64.${i32suf} ${L} ${R})`;
+            if (op === "<<" || op === ">>") w = this.bigBinary(op, L, R);
+            else w = `(i64.${i32suf} ${L} ${R})`;
             return this.convertWat(w, "i64", defaultType);
           }
         }
@@ -14918,29 +15339,32 @@ ${prefixed}
           }
           // A KNOWN float / bigint inside only: inferExprType's fallback is f64, which made
           // `((z + 5) % 7) + 6` of i32s float arithmetic (caught by the date bundle's golden).
-          if (inner !== lhs.trim() && !_lhsCastType) {
-            const ids = [...inner.matchAll(/(?<![\w.$])([A-Za-z_$][\w$]*)(?![\w$(])/g)].map((m) =>
-              m[1]!
-            );
-            const declOf = (n: string) =>
-              watBaseType((locals.get(n) ?? this.moduleGlobals.get(n)?.type) as WatType);
-            if (
-              /(?:^|[^\w.])\d+\.\d/.test(inner) ||
-              ids.some((n) => /^f(64|32)$/.test(declOf(n) ?? ""))
-            ) {
-              _lhsParenType = "f64";
-            } else if (/(?:^|[^\w.])\d+n\b/.test(inner) || ids.some((n) => declOf(n) === "i64")) {
-              _lhsParenType = "i64";
-            }
+          // Also a left operand LED BY A LITERAL (`1 / w > 3`, `2 * w < 1`): with no leading name
+          // its type fell to the context's, i32 in a condition, and `2 / n > 0` compared the
+          // truncated quotient (0 > 0, false; Infinity trapped) — step E, 2026-12-11.
+          if ((inner !== lhs.trim() || /^[-+]?\.?\d/.test(inner)) && !_lhsCastType) {
+            _lhsParenType = this.compoundNumType(inner, locals);
           }
         }
         const lhsType: WatType = alwaysI32 || _boolEquality
           ? "i32"
           // a class instance's method call is its result, not its receiver's pointer (step B)
           : (_lhsIsStrSlice ? "string" : (_lhsCastType ?? _lhsParenType ??
+            // a bigint with no leading name: `BigInt.asIntN(64, x) === y` (BG1), `-a < 0n` (an
+            // invalid module: i32 ops over i64s)
+            (/^(-|BigInt\.as(?:Int|Uint)N\s*\()/.test(lhs.trim()) &&
+                watBaseType(this.inferExprType(lhs.trim().replace(/^-(?!\d)/, ""), locals)) ===
+                  "i64"
+              ? "i64" as WatType
+              : undefined) ??
             // an unsigned value (`(n >>> 0)`, a `%` of one) is an i32, never the context's type:
             // in an f32 slot `(n >>> 0) % 10` ran as f32 arithmetic on a signed value (RB5)
             (this.isUnsignedValue(lhs) ? "i32" : undefined) ?? _dotFieldType ??
+            // a TUPLE element, `p[0]` of a `[number, number]`: its field's type, not the tuple's
+            // pointer (number model step C: `p[0] + p[1]` converted two f64 loads as i32s)
+            (/^\w+\[\d+\]$/.test(lhs.trim()) && !this.arrayVars.has(_lhsLeadId ?? "")
+              ? this.fieldOfExpr(lhs, locals)?.type as WatType | undefined
+              : undefined) ??
             this.instanceMethodResult(lhs) ??
             // a field of a call's result, `c.bump().n * 2`: the field's type, not `c`'s (step B)
             this.callResultField(lhs, locals)?.field.type ??
@@ -14987,19 +15411,12 @@ ${prefixed}
           const rhsLit1 = rhs.match(/^["'](.*)["']$/);
           const lhsLit1 = lhs.match(/^["'](.*)["']$/);
           const rhsSubM = rhs.match(/^(\w+)\[([^\]]+)\]$/);
-          // a float index refused here too (the owner's rule; checkStringIndex)
-          if (lhsSubM && locals.get(lhsSubM[1]) === "string") {
-            this.checkStringIndex(lhs, lhsSubM[2], locals);
-          }
-          if (rhsSubM && locals.get(rhsSubM[1]) === "string") {
-            this.checkStringIndex(rhs, rhsSubM[2], locals);
-          }
           if (
             lhsSubM && locals.get(lhsSubM[1]) === "string" && rhsLit1 && rhsLit1[1].length === 1
           ) {
             this.needsStringExtHelpers = true;
             const charCode = rhsLit1[1].charCodeAt(0);
-            const idxWat = this.emitExpr(lhsSubM[2].trim(), locals, "i32");
+            const idxWat = this.stringIndexWat(lhsSubM[2], locals);
             const codeWat = `(call $__str_char_code_at (local.get $${lhsSubM[1]}_ptr) (local.get $${
               lhsSubM[1]
             }_len) ${idxWat})`;
@@ -15013,7 +15430,7 @@ ${prefixed}
           ) {
             this.needsStringExtHelpers = true;
             const charCode = lhsLit1[1].charCodeAt(0);
-            const idxWat = this.emitExpr(rhsSubM[2].trim(), locals, "i32");
+            const idxWat = this.stringIndexWat(rhsSubM[2], locals);
             const codeWat = `(call $__str_char_code_at (local.get $${rhsSubM[1]}_ptr) (local.get $${
               rhsSubM[1]
             }_len) ${idxWat})`;
@@ -15060,9 +15477,14 @@ ${prefixed}
             this.arrayVars.has(rhsT.match(/^\w+/)![0])) &&
           (rhsBase === "f64" || rhsBase === "f32")) ||
           (/^(?:this|\w+)(?:\[[^\]]+\])?(?:\.\w+)+$/.test(rhsT) &&
+            /^f(64|32)$/.test(this.fieldOfExpr(rhsT, locals)?.type ?? "")) ||
+          // a tuple element declared float, `p[1]` of a `[number, number]` (step C)
+          (/^\w+\[\d+\]$/.test(rhsT) && !this.arrayVars.has(rhsT.match(/^\w+/)![0]) &&
             /^f(64|32)$/.test(this.fieldOfExpr(rhsT, locals)?.type ?? ""));
         const rhsKnownFloat = /^-?\d+\.\d*([eE][+-]?\d+)?$|^-?\d+[eE][+-]?\d+$/.test(rhsT) ||
-          (/^\w+$/.test(rhsT) && (rhsBase === "f64" || rhsBase === "f32")) || rhsDeclFloat;
+          (/^\w+$/.test(rhsT) && (rhsBase === "f64" || rhsBase === "f32")) || rhsDeclFloat ||
+          // a compound right operand that is a float: `0 < 2 / n` compared a truncated quotient
+          (!/^\w+$/.test(rhsT) && this.compoundNumType(rhsT, locals) === "f64");
         const numType: WatType = watBaseType(lhsType) === "f32" &&
             (watBaseType(defaultType as WatType) === "f64" || rhsBase === "f64")
           ? "f64"
@@ -15091,6 +15513,12 @@ ${prefixed}
         // out of the i32 range used to TRAP in a `trunc_f64_s` (`4294967298.7 | 0` is 2).
         const operand = (s: string) =>
           alwaysI32 ? this.emitToInt32(s, locals) : this.emitExpr(s, locals, numType);
+        // BG1: bigint `+ - * / %` are checked: a result out of the i64 range, and a division by
+        // zero, throw a RangeError (they wrapped, and `min / -1n` or `/ 0n` trapped); at i64, as
+        // the plain op was
+        if (baseType === "i64" && !alwaysI32 && /^[+\-*/%]$/.test(op)) {
+          return this.bigBinary(op, operand(lhs), operand(rhs));
+        }
         // The owner's rule 4 of 2026-10-19 (sw119; on by default, owner 2026-10-23): `+ - *` of
         // i32s give JavaScript's result, computed in f64 (operands are emitted in f64, so a whole
         // chain stays exact); an f64 context keeps it, and an i32 slot (declaration, field,
@@ -17167,13 +17595,25 @@ ${prefixed}
           );
           stmts.push(`(i32.store (local.get $${varName}) (i32.const ${n}))`);
         } else {
-          // Runtime length: new Int32Array(n) — n may be a variable or expression
-          const lenWat = this.emitExpr(argsStr, locals, "i32");
+          // Runtime length: new Int32Array(n) — n may be a variable or expression, evaluated once.
+          // A `number` length converts as JavaScript's ToIndex (step C, 2026-12-11; it was
+          // refused as float-to-int): the integer part, a RangeError when negative.
+          const mark = this.diagnostics.length;
+          const probe = this.quietEmit(() => this.emitExpr(argsStr, locals, "i32")).trim();
+          this.diagnostics.length = mark;
+          let lenWat: string;
+          if (/^\(i32\.trunc_(?:sat_)?f(?:64|32)_[su]\b/.test(probe)) {
+            this.useI32Fit("ta_len");
+            lenWat = `(call $__i32_fit_ta_len ${this.emitExpr(argsStr, locals, "f64")})`;
+          } else {
+            lenWat = this.emitExpr(argsStr, locals, "i32");
+          }
           const sizeWat = shift === 0
-            ? `(i32.add (i32.const 8) ${lenWat})`
-            : `(i32.add (i32.const 8) (i32.shl ${lenWat} (i32.const ${shift})))`;
+            ? `(i32.add (i32.const 8) (local.get $__ta_len))`
+            : `(i32.add (i32.const 8) (i32.shl (local.get $__ta_len) (i32.const ${shift})))`;
+          stmts.push(`(local.set $__ta_len ${lenWat})`);
           stmts.push(`(local.set $${varName} (call $__malloc ${sizeWat}))`);
-          stmts.push(`(i32.store (local.get $${varName}) ${lenWat})`);
+          stmts.push(`(i32.store (local.get $${varName}) (local.get $__ta_len))`);
         }
         return stmts.join("\n      ");
       }
@@ -17364,8 +17804,7 @@ ${prefixed}
       );
       let powWat: string;
       if (eaType === "i64") {
-        this.mathHelpers.add("i64_pow");
-        powWat = `(call $__i64_pow ${getWat} ${this.emitExpr(eaRhs, locals, "i64")})`;
+        powWat = this.bigBinary("**", getWat, this.emitExpr(eaRhs, locals, "i64")); // BG1
       } else {
         this.needsMathLib38 = true;
         const base = eaType === "i32"
@@ -17423,12 +17862,14 @@ ${prefixed}
       // into x is checked like any other
       // `x %= (n >>> 0)`: the remainder by the UNSIGNED value, as `x = x % (…)` gives it (re-review
       // 2 of RB3: `7 %= (-1 >>> 0)` was 0, JavaScript's is 7)
+      // BG1: a bigint's `+= -= *= /= %= <<= >>=` is `x = x op (e)`, checked like the operator
       if (
         (opType === "i32" && !alwaysI32 && /^[+\-*]=$/.test(op)) ||
-        (opType === "i32" && op === "%=" && this.isUnsignedValue(rhs))
+        (opType === "i32" && op === "%=" && this.isUnsignedValue(rhs)) ||
+        (watBaseType(varType) === "i64" && /^([+\-*/%]|<<|>>)=$/.test(op))
       ) {
         return this.emitStatementCore(
-          `${varName} = ${varName} ${op[0]} (${rhs});`,
+          `${varName} = ${varName} ${op.slice(0, -1)} (${rhs});`,
           locals,
           funcResult,
         );
@@ -18085,7 +18526,9 @@ ${prefixed}
           const endArg = args[2];
           const helperKey = `fill_${taInfoS.elemType}`;
           this.typedArrHelpers.add(helperKey);
-          const valWat = this.emitExpr(val, locals, taInfoS.elemType);
+          const valWat = taInfoS.elemType === "i32"
+            ? this.emitToInt32(val, locals) // ToInt32, as the element store (step C)
+            : this.emitExpr(val, locals, taInfoS.elemType);
           const startWat = startArg
             ? this.emitExpr(startArg.trim(), locals, "i32")
             : "(i32.const 0)";
@@ -18232,15 +18675,13 @@ ${prefixed}
       const taInfoW = this.typedArrayVars.get(arrWriteMatch[1]);
       if (taInfoW) {
         const idxWat = this.emitArrayIndex(arrWriteMatch[2], locals);
-        // An integer typed array's element store converts modulo 2^n, as in JavaScript: a literal
-        // that does not fit i32 (`u32[0] = 4000000000`) is wrapped, not refused (sw160)
-        this.toInt32Depth++;
-        let valWat: string;
-        try {
-          valWat = this.emitExpr(arrWriteMatch[3], locals, taInfoW.elemType);
-        } finally {
-          this.toInt32Depth--;
-        }
+        // An integer typed array's element store converts as JavaScript does, ToInt32, then the
+        // store's width wraps it: a literal that does not fit i32 (`u32[0] = 4000000000`) is
+        // wrapped, not refused (sw160); a `number` (NaN, ±Infinity 0) and an i32 `+ - *` that
+        // leaves the range wrap too (step C, 2026-12-11: the number was refused as float-to-int).
+        const valWat = taInfoW.elemType === "i32"
+          ? this.emitToInt32(arrWriteMatch[3], locals)
+          : this.emitExpr(arrWriteMatch[3], locals, taInfoW.elemType);
         const addrWat = taInfoW.shift === 0
           ? `(i32.add (i32.add (local.get $${arrWriteMatch[1]}) (i32.const 8)) ${idxWat})`
           : `(i32.add (i32.add (local.get $${
@@ -18958,6 +19399,12 @@ ${prefixed}
       setConsoleDiagnosticSink((msg) => {
         if (this.emitDiagSuppressDepth === 0) this.diagnostics.push(msg);
       });
+      // N5: a call argument into an i32 parameter takes ToInt32 (src/number_model.ts)
+      setToInt32Resolver(
+        this.numberModel
+          ? (arg, locs) => this.emitToInt32(arg, locs as Map<string, WatType>)
+          : undefined,
+      );
       // H12 (2026-09-30): an expression console_log.ts's exprToWat has no handler for goes to
       // emitExpr, the more complete emitter, before it may fall to a stub. Speculative: every
       // diagnostic it raises is rolled back, a stub or `unreachable` in its output is a refusal,
@@ -19055,7 +19502,9 @@ ${prefixed}
       setObjectInspectResolver((tok, locs) =>
         this.inspectConsoleArg(tok, locs as Map<string, WatType>)
       );
-      setI32SlotResolver((tok, locs) => this.i32SlotForConsole(tok, locs as Map<string, WatType>));      setNullishResolver((tok, locs) => {
+      setI32SlotResolver((tok, locs) => this.i32SlotForConsole(tok, locs as Map<string, WatType>));
+      setBigCheckedOp((op, l, r) => r === undefined ? this.bigUnary("neg", l) : this.bigBinary(op, l, r));
+      setNullishResolver((tok, locs) => {
         const nlLocals = locs as Map<string, WatType>;
         const qqAt = this.findBinaryOp(tok, "??");
         if (qqAt === -1) return undefined;
@@ -19088,6 +19537,7 @@ ${prefixed}
       setInstanceofResolver(undefined);
       setStringExprResolver(undefined);
       setConsoleDiagnosticSink(undefined);
+      setToInt32Resolver(undefined);
       setExprFallbackResolver(undefined);
       setNullishResolver(undefined);
       setLogicalResolver(undefined);
@@ -19095,7 +19545,9 @@ ${prefixed}
       setU64Resolver(undefined);
       setEnumStrVarResolver(undefined);
       setObjectInspectResolver(undefined);
-      setI32SlotResolver(undefined);      const { statements, needsHelpers, needsStrGather, needsArrPrintHelper, needsJoinHelper } =
+      setI32SlotResolver(undefined);
+      setBigCheckedOp(undefined);
+      const { statements, needsHelpers, needsStrGather, needsArrPrintHelper, needsJoinHelper } =
         emitConsoleLog(segments, allocator, "    ", 1, this.iovBase, this.scratchBase);
       if (needsHelpers) this.needsNumericHelpers = true;
       if (needsStrGather) this.needsStrGatherHelper = true;
@@ -19495,6 +19947,12 @@ ${prefixed}
       setConsoleDiagnosticSink((msg) => {
         if (this.emitDiagSuppressDepth === 0) this.diagnostics.push(msg);
       });
+      // N5: a call argument into an i32 parameter takes ToInt32 (src/number_model.ts)
+      setToInt32Resolver(
+        this.numberModel
+          ? (arg, locs) => this.emitToInt32(arg, locs as Map<string, WatType>)
+          : undefined,
+      );
       // H12 (2026-09-30): an expression console_log.ts's exprToWat has no handler for goes to
       // emitExpr, the more complete emitter, before it may fall to a stub. Speculative: every
       // diagnostic it raises is rolled back, a stub or `unreachable` in its output is a refusal,
@@ -19592,7 +20050,9 @@ ${prefixed}
       setObjectInspectResolver((tok, locs) =>
         this.inspectConsoleArg(tok, locs as Map<string, WatType>)
       );
-      setI32SlotResolver((tok, locs) => this.i32SlotForConsole(tok, locs as Map<string, WatType>));      setNullishResolver((tok, locs) => {
+      setI32SlotResolver((tok, locs) => this.i32SlotForConsole(tok, locs as Map<string, WatType>));
+      setBigCheckedOp((op, l, r) => r === undefined ? this.bigUnary("neg", l) : this.bigBinary(op, l, r));
+      setNullishResolver((tok, locs) => {
         const nlLocals = locs as Map<string, WatType>;
         const qqAt = this.findBinaryOp(tok, "??");
         if (qqAt === -1) return undefined;
@@ -19625,6 +20085,7 @@ ${prefixed}
       setInstanceofResolver(undefined);
       setStringExprResolver(undefined);
       setConsoleDiagnosticSink(undefined);
+      setToInt32Resolver(undefined);
       setExprFallbackResolver(undefined);
       setNullishResolver(undefined);
       setLogicalResolver(undefined);
@@ -19632,7 +20093,9 @@ ${prefixed}
       setU64Resolver(undefined);
       setEnumStrVarResolver(undefined);
       setObjectInspectResolver(undefined);
-      setI32SlotResolver(undefined);      const {
+      setI32SlotResolver(undefined);
+      setBigCheckedOp(undefined);
+      const {
         statements,
         needsHelpers,
         needsStrGather,
@@ -19675,83 +20138,32 @@ ${prefixed}
       return fin ? `(block\n${fin}\n${br})` : br;
     }
 
-    // Post/pre increment/decrement as standalone statements: i++, i--, ++i, --i
-    if (/^(\w+)\+\+;?$/.test(line) || /^\+\+(\w+);?$/.test(line)) {
-      const v = line.replace(/[+;]/g, "").trim();
-      // Phase 5h: boxed capture — update through heap pointer
-      if (this.currentBoxedCaptures.has(v)) {
-        const bt = this.boxType(v);
-        if (bt === "i32") return this.boxStore(v, this.i32Step("++", this.boxLoad(v))); // sw119
-        return this.boxStore(v, `(${bt}.add ${this.boxLoad(v)} (${bt}.const 1))`);
-      }
-      // Mutable closure capture — update through $__closure_ptr
-      {
+    // Post/pre increment/decrement as standalone statements: i++, i--, ++i, --i. An i32's step is
+    // checked at the type's limit (sw119), and a bigint's (BG1): numStep.
+    {
+      const stepM = line.match(/^(?:(\w+)(\+\+|--)|(\+\+|--)(\w+));?$/);
+      if (stepM) {
+        const v = (stepM[1] ?? stepM[4])!;
+        const op = (stepM[2] ?? stepM[3]) as "++" | "--";
+        // Phase 5h: boxed capture — update through heap pointer
+        if (this.currentBoxedCaptures.has(v)) {
+          return this.boxStore(v, this.numStep(op, this.boxType(v), this.boxLoad(v)));
+        }
+        // Mutable closure capture — update through $__closure_ptr
         const ccl = this.currentClosureCaptureLayout.get(v);
         if (ccl) {
-          const loadOp = memLoadOp(ccl.type);
-          const storeOp = memStoreOp(ccl.type);
-          const addOp = ccl.type === "f64" ? "f64.add" : ccl.type === "i64" ? "i64.add" : "i32.add";
-          const one = ccl.type === "f64"
-            ? "f64.const 1"
-            : ccl.type === "i64"
-            ? "i64.const 1"
-            : "i32.const 1";
-          const cur = `(${loadOp} offset=${ccl.offset} (local.get $__closure_ptr))`;
-          if (ccl.type === "i32") { // sw119
-            return `(${storeOp} offset=${ccl.offset} (local.get $__closure_ptr) ${
-              this.i32Step("++", cur)
-            })`;
-          }
-          return `(${storeOp} offset=${ccl.offset} (local.get $__closure_ptr) (${addOp} ${cur} (${one})))`;
+          const cur = `(${memLoadOp(ccl.type)} offset=${ccl.offset} (local.get $__closure_ptr))`;
+          return `(${memStoreOp(ccl.type)} offset=${ccl.offset} (local.get $__closure_ptr) ${
+            this.numStep(op, ccl.type, cur)
+          })`;
         }
-      }
-      // an i32's step is checked at the type's limit (sw119)
-      if (this.moduleGlobals.has(v)) {
-        const vt = watBaseType(this.moduleGlobals.get(v)!.type);
-        if (vt === "i32") return `(global.set $${v} ${this.i32Step("++", `(global.get $${v})`)})`;
-        return `(global.set $${v} (${vt}.add (global.get $${v}) (${vt}.const 1)))`;
-      }
-      const vt = watBaseType(locals.get(v) ?? "i32");
-      if (vt === "i32") return `(local.set $${v} ${this.i32Step("++", `(local.get $${v})`)})`;
-      return `(local.set $${v} (${vt}.add (local.get $${v}) (${vt}.const 1)))`;
-    }
-    if (/^(\w+)--;?$/.test(line) || /^--(\w+);?$/.test(line)) {
-      const v = line.replace(/[-;]/g, "").trim();
-      // Phase 5h: boxed capture — update through heap pointer
-      if (this.currentBoxedCaptures.has(v)) {
-        const bt = this.boxType(v);
-        if (bt === "i32") return this.boxStore(v, this.i32Step("--", this.boxLoad(v))); // sw119
-        return this.boxStore(v, `(${bt}.sub ${this.boxLoad(v)} (${bt}.const 1))`);
-      }
-      // Mutable closure capture — update through $__closure_ptr
-      {
-        const ccl = this.currentClosureCaptureLayout.get(v);
-        if (ccl) {
-          const loadOp = memLoadOp(ccl.type);
-          const storeOp = memStoreOp(ccl.type);
-          const subOp = ccl.type === "f64" ? "f64.sub" : ccl.type === "i64" ? "i64.sub" : "i32.sub";
-          const one = ccl.type === "f64"
-            ? "f64.const 1"
-            : ccl.type === "i64"
-            ? "i64.const 1"
-            : "i32.const 1";
-          const cur = `(${loadOp} offset=${ccl.offset} (local.get $__closure_ptr))`;
-          if (ccl.type === "i32") { // sw119
-            return `(${storeOp} offset=${ccl.offset} (local.get $__closure_ptr) ${
-              this.i32Step("--", cur)
-            })`;
-          }
-          return `(${storeOp} offset=${ccl.offset} (local.get $__closure_ptr) (${subOp} ${cur} (${one})))`;
+        if (this.moduleGlobals.has(v)) {
+          const vt = this.moduleGlobals.get(v)!.type;
+          return `(global.set $${v} ${this.numStep(op, vt, `(global.get $${v})`)})`;
         }
+        const vt = locals.get(v) ?? "i32";
+        return `(local.set $${v} ${this.numStep(op, vt, `(local.get $${v})`)})`;
       }
-      if (this.moduleGlobals.has(v)) {
-        const vt = watBaseType(this.moduleGlobals.get(v)!.type);
-        if (vt === "i32") return `(global.set $${v} ${this.i32Step("--", `(global.get $${v})`)})`;
-        return `(global.set $${v} (${vt}.sub (global.get $${v}) (${vt}.const 1)))`;
-      }
-      const vt = watBaseType(locals.get(v) ?? "i32");
-      if (vt === "i32") return `(local.set $${v} ${this.i32Step("--", `(local.get $${v})`)})`;
-      return `(local.set $${v} (${vt}.sub (local.get $${v}) (${vt}.const 1)))`;
     }
 
     // A chained method call as a statement, `c.bump().bump();` (ld74): the expression form, its
@@ -21877,27 +22289,7 @@ ${prefixed}
     ${WM_WAT.toint32.body})`,
       );
     }
-    // bigint operators (ld30, ld31): JavaScript's result wrapped to 64 bits. A shift count is
-    // unbounded and may be negative (it shifts the other way), where `i64.shl` / `shr_s` take it
-    // mod 64; `**` is wasMath's i64 power (a negative exponent traps: JavaScript throws).
-    if (this.mathHelpers.has("i64_shl")) {
-      f64Helpers.push(`  ;; bigint a << c, wrapped to 64 bits (ld31)
-  (func $__i64_shl (param $a i64) (param $c i64) (result i64)
-    (if (i64.ge_s (local.get $c) (i64.const 64)) (then (return (i64.const 0))))
-    (if (i64.le_s (local.get $c) (i64.const -64)) (then (return (i64.shr_s (local.get $a) (i64.const 63)))))
-    (if (i64.lt_s (local.get $c) (i64.const 0))
-      (then (return (i64.shr_s (local.get $a) (i64.sub (i64.const 0) (local.get $c))))))
-    (i64.shl (local.get $a) (local.get $c)))`);
-    }
-    if (this.mathHelpers.has("i64_shr")) {
-      f64Helpers.push(`  ;; bigint a >> c, wrapped to 64 bits (ld31)
-  (func $__i64_shr (param $a i64) (param $c i64) (result i64)
-    (if (i64.ge_s (local.get $c) (i64.const 64)) (then (return (i64.shr_s (local.get $a) (i64.const 63)))))
-    (if (i64.le_s (local.get $c) (i64.const -64)) (then (return (i64.const 0))))
-    (if (i64.lt_s (local.get $c) (i64.const 0))
-      (then (return (i64.shl (local.get $a) (i64.sub (i64.const 0) (local.get $c))))))
-    (i64.shr_s (local.get $a) (local.get $c)))`);
-    }
+    // bigint operators (BG1): the checked `$__big_*` helpers, with the i32 ones (i32FitHelpersWat)
     if (this.mathHelpers.has("u64_to_str")) {
       // $__i64_to_str's digit loop (rem_u / div_u) with no sign: a wasMath u64 (L4, 2026-10-13).
       f64Helpers.push(`  ;; u64 → decimal string + 'n': the i64 bits read UNSIGNED (wasMath L4)
@@ -21923,12 +22315,6 @@ ${prefixed}
         (br $rloop)))
     (i32.store8 (local.get $end) (i32.const 110))
     (i32.sub (i32.add (local.get $end) (i32.const 1)) (local.get $buf)))`);
-    }
-    if (this.mathHelpers.has("i64_pow")) {
-      const h = WM_WAT.i64_pow;
-      f64Helpers.push(`  ;; bigint a ** b, wrapped to 64 bits (ld30; wasMath's i64.pow)
-  (func $__i64_pow (param i64) (param i64) (result i64) ${h.locals ?? ""}
-    ${h.body})`);
     }
     const i32Helpers = ["i32_abs", "i32_min", "i32_max"].some((h) => this.mathHelpers.has(h));
     if (!i32Helpers) return f64Helpers.join("\n\n");
@@ -24212,7 +24598,15 @@ ${sum}
     // prints and concatenates as JavaScript's does; `$__str_is_nullish` tells it from a real
     // string. Allocated only when `$__str_index` is used, so no other module's data moves.
     const undefOff = this.needsStrIndex ? this.allocString("undefined")[0] : undefined;
-    const index = undefOff === undefined ? "" : `
+    const f64Index = !this.needsF64StrIndex ? "" : `
+  ;; ── f64_str_index: a number string index; integral → itself, else -1 (out of range:
+  ;; JavaScript's undefined for s[1.5], s[NaN]) ───────────────────────────────────────────
+  (func $__f64_str_index (param $x f64) (result i32) (local $t i32)
+    (local.set $t (i32.trunc_sat_f64_s (local.get $x)))
+    (select (local.get $t) (i32.const -1)
+      (f64.eq (f64.convert_i32_s (local.get $t)) (local.get $x)))
+  )`;
+    const index = f64Index + (undefOff === undefined ? "" : `
   ;; ── str_index: s[i], one character; out of range, the string "undefined" (JavaScript's
   ;; undefined, as printed and concatenated). charAt keeps "" ($__str_char_at). ──────────────
   (func $__str_index (param $ptr i32) (param $len i32) (param $i i32) (result i32 i32)
@@ -24220,7 +24614,7 @@ ${sum}
       (then (return (i32.const ${undefOff}) (i32.const 9))))
     (i32.add (local.get $ptr) (local.get $i))
     (i32.const 1)
-  )`;
+  )`);
     const nullish = !this.needsStrNullish && undefOff === undefined ? "" : `
   ;; ── str_is_nullish: a string that is null / undefined: no text${
       undefOff === undefined ? "" : `, or $__str_index's "undefined"`
@@ -24997,6 +25391,11 @@ ${sum}
           this.typedArrayVars.set(varName, { taType, ...taInfo, length });
           declaredLocals.push([varName, "i32"]);
           locals.set(varName, "i32");
+          // a runtime length is evaluated once, into $__ta_len
+          if (!/^\d+$/.test(argStr) && !argStr.startsWith("[") && !locals.has("__ta_len")) {
+            declaredLocals.push(["__ta_len", "i32"]);
+            locals.set("__ta_len", "i32");
+          }
           continue;
         }
       }
@@ -27461,6 +27860,11 @@ ${sum}
             this.typedArrayVars.set(varName2, { taType: taType2, ...taInfo2, length: length2 });
             startLocals.set(varName2, "i32");
             startDeclaredLocals.push([varName2, "i32"]);
+            // a runtime length is evaluated once, into $__ta_len
+            if (!/^\d+$/.test(argStr2) && !argStr2.startsWith("[") && !startLocals.has("__ta_len")) {
+              startLocals.set("__ta_len", "i32");
+              startDeclaredLocals.push(["__ta_len", "i32"]);
+            }
             continue;
           }
         }
@@ -28087,7 +28491,7 @@ ${sum}
         if (new RegExp(`\\$${t}\\b`).test(bodyWat) && !declMap.has(t)) declMap.set(t, "i32");
       }
       // console.log's argument temporaries (sw68)
-      for (const m of bodyWat.matchAll(/\$(__clt_(i32|i64|f64)_\d+)\b/g)) {
+      for (const m of bodyWat.matchAll(/\$(__clt_(i32|i64|f64)_(?:\d+|rem\d+[ab]))\b/g)) {
         if (!declMap.has(m[1])) declMap.set(m[1], m[2] as WatType);
       }
       this.scalarStrTempsUsed = savedScalarTemps;
@@ -28492,13 +28896,21 @@ export async function compileWasiTs(
       // downgrade it to a "skipping" warning, which would bury it and then fail
       // later with a confusing "unknown function" at the call site.
       if (_err instanceof Error && /^wasic:/.test(_err.message)) throw _err;
+      // A merge refusal (`wasmmerge:`, sw222 / a full runtime) fails the compile too, with its
+      // message (it names the fix), as a result rather than a throw.
+      if (/^wasmmerge:/.test(reason)) return { success: false, error: reason };
       console.warn(`  ⚠️  Cannot process imported WASM ${entry.filePath} — skipping (${reason})`);
     }
   }
 
   const tooLarge = sourceTooLarge(tsPath, source);
   if (tooLarge) return { success: false, error: tooLarge };
-  const transpiler = new WasicTranspiler(source, "wasi", allExternalFuncs);
+  // the number model's N5, behind its internal switch until step F (src/number_model.ts)
+  const transpiler = new WasicTranspiler(
+    numberModelOn() ? readAliasesAsNumber(source) : source,
+    "wasi",
+    allExternalFuncs,
+  );
   let wat: string;
   try {
     wat = transpiler.transpile(name);
@@ -28603,6 +29015,12 @@ export async function compileWasiTs(
   // `compileLibTs` path and keep the env imports for their host loader.)
   wat = internalizeDynrtHostImports(wat);
 
+  // Number model step D: provably-i32 `number` locals stored as i32 (src/int_infer.ts). Internal
+  // off switch for measuring, WASMTK_INFER=0; never a user hint.
+  if (host.env.get("WASMTK_INFER") !== "0") wat = inferIntegerLocals(wat);
+  // the exact float `%` (sw145): its helper, when a `%` left its inline fast path a call to it
+  wat = addF64Fmod(wat);
+
   // Write WAT alongside the output for inspection / debugging — not beside a DEVICE (`-o NUL`,
   // `/dev/null`): there is no folder there, and the lines claimed files never written (review B8)
   const toDevice = host.isDevice(out);
@@ -28696,13 +29114,20 @@ export async function compileLibTs(tsPath: string, outPath?: string): Promise<Wa
       // downgrade it to a "skipping" warning, which would bury it and then fail
       // later with a confusing "unknown function" at the call site.
       if (_err instanceof Error && /^wasic:/.test(_err.message)) throw _err;
+      // A merge refusal (`wasmmerge:`, sw222 / a full runtime) fails the compile too, with its
+      // message (it names the fix), as a result rather than a throw.
+      if (/^wasmmerge:/.test(reason)) return { success: false, error: reason };
       console.warn(`  ⚠️  Cannot process imported WASM ${entry.filePath} — skipping (${reason})`);
     }
   }
 
   const tooLarge = sourceTooLarge(tsPath, source);
   if (tooLarge) return { success: false, error: tooLarge };
-  const transpiler = new WasicTranspiler(source, "library", allExternalFuncs2);
+  const transpiler = new WasicTranspiler(
+    numberModelOn() ? readAliasesAsNumber(source) : source, // N5 (src/number_model.ts)
+    "library",
+    allExternalFuncs2,
+  );
   let wat: string;
   try {
     wat = transpiler.transpile(name);
@@ -28766,6 +29191,12 @@ export async function compileLibTs(tsPath: string, outPath?: string): Promise<Wa
 
   // #14 follow-up: export dynrt marshalling helpers for `any`-signature functions (modc path too).
   wat = injectDynrtMarshalExports(wat, transpiler);
+
+  // Number model step D: provably-i32 `number` locals stored as i32 (src/int_infer.ts). Internal
+  // off switch for measuring, WASMTK_INFER=0; never a user hint.
+  if (host.env.get("WASMTK_INFER") !== "0") wat = inferIntegerLocals(wat);
+  // the exact float `%` (sw145): its helper, when a `%` left its inline fast path a call to it
+  wat = addF64Fmod(wat);
 
   // not beside a DEVICE (`-o NUL`): no folder there (review B8)
   const toDevice = host.isDevice(out);

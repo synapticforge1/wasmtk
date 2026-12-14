@@ -97,6 +97,12 @@
     beside an unsigned `%` kept exact); the subprocess limit holds with a grandchild on the pipes;
     the licence is MIT OR Apache-2.0, the notices naming "Jon Marcum" (C59). Tooling, not
     user-facing: `deno task check-vulns` (OSV.dev), `deno task check-licences`.
+13. **The number model, 4.0.0 (MAJOR; step B on `main` 2026-12-11, steps C–E and BG1 on
+    `feat/number-model-c-2026-12-11`, pushed 2026-12-14, not merged).** Plain `number` programs
+    compile (step C: the hint-only refusals retired; N5 behind `WASMTK_NUMBER_MODEL=1`), integer
+    inference (D), exact float `%` (E), BG1: a bigint out of the i64 range throws a RangeError,
+    `BigInt.asIntN` / `asUintN` wrap (README Breaking Changes row). Left: N3 (option (a),
+    decided 2026-12-14), then step F; the record: next-work-number-model.md.
 
 > **Releases are recorded in [release.md](release.md) § "Release History" since 2026-11-10** (🔒
 > owner D3: one place, newest first). The "Release status" sections below are the earlier

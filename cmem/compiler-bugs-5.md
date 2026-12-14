@@ -62,10 +62,15 @@ Phase 1 does not start.
 - sw144 — defect: an optional parameter / field (`b?: i32`) has no `undefined`: 0 passed reads as
   undefined, omitted reads as 0 (`b ?? 100` → 0, prints `0` for `undefined`) — repros: c45, c89,
   c90, f43, f66, f67, f70, f84, f106, f250 — root cause: wasic ~3770: `defaultValue: "0"`, no flag
-- sw145 — defect: float `%` by `x - trunc(x/y)*y`: `5 % Infinity` NaN (5), `-10 % 5` `0` (`-0`),
+- ~~sw145~~ — ✅ FIXED 2026-12-11 (step E): float `%` is exact (`src/f64_fmod.ts`, musl's fmod
+  in WAT, called when the operands are not both integers with |a| < 2^53 and b finite; that
+  case keeps the inline form, exact there). Test `4r_FloatRemainderExact.ts`. Was: defect: float `%` by `x - trunc(x/y)*y`: `5 % Infinity` NaN (5), `-10 % 5` `0` (`-0`:
+  FIXED 2026-12-11, step D: `floatRemF64` takes the dividend's sign with `f64.copysign`),
   `1e17 % 7` `0` (5) — repros: c06, c21, c22, c135 — root cause: wasic ~14280 (and `%=` ~16493),
   console_log ~3695
-- sw146 — defect: (2026-10-26: NO ruling needed — under the owner's plain-numbers direction `%` is
+- ~~sw146~~ — ✅ CLOSED 2026-12-11 with sw145 (`-6 % 3`, `b % 3` with b = -3, `1 / (b % 3)`
+  print `-0` / `-Infinity` as Deno). Was: defect: (2026-10-26: NO ruling needed — under the
+  owner's plain-numbers direction `%` is
   f64, and the repros still print `0` only because of sw145's float formula; fix sw145 and this
   closes; number-model-and-runtime-plan.md) i32 `%` giving JavaScript's `-0` (`-6 % 3`, `b % 3` with
   b = -3) prints `0` in an f64 / console context — **owner ruling needed** (rule 4 names `+ - *`) —

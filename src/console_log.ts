@@ -473,6 +473,16 @@ export function setI32SlotResolver(
   _i32SlotResolver = fn;
 }
 
+/** BG1: a bigint operation, checked: `op` over console's own i64 operands (`r` absent: unary `-`),
+ *  through wasic's `$__big_*` helpers. Set by wasic.ts around parseConsoleLogArgs. */
+let _bigCheckedOp: ((op: string, l: string, r?: string) => string) | undefined = undefined;
+/** Inject the checked bigint operation (BG1). Pass `undefined` to clear it. */
+export function setBigCheckedOp(
+  fn: ((op: string, l: string, r?: string) => string) | undefined,
+): void {
+  _bigCheckedOp = fn;
+}
+
 /** Widen `wat` from numeric type `from` to `to`, or null when that would lose information (a float
  *  into an integer, i64 into i32). A lossy request means the console path guessed the argument's
  *  type wrong, which must be reported, not truncated. */
@@ -512,6 +522,16 @@ function widenNumeric(wat: string, from: string, to: string): string | null {
  *  speculative quietEmit probe). Added 2026-09-29 (H12 sw02): before it, this module had NO error
  *  path, so every unhandled argument became an empty string or a 0 in the output. */
 let _diagnosticSink: ((msg: string) => void) | undefined = undefined;
+/** Under the number model's N5 (src/number_model.ts), wasic's ToInt32 of a call argument for
+ *  an i32 parameter (a wasMath function's, an imported `.wasm` function's), which JavaScript
+ *  applies; without N5 a float there is the float-to-int refusal. Set by wasic. */
+let _toInt32Resolver: ((arg: string, locals: Map<string, string>) => string) | undefined;
+/** Inject (or clear) the N5 ToInt32 resolver for call arguments. */
+export function setToInt32Resolver(
+  fn: ((arg: string, locals: Map<string, string>) => string) | undefined,
+): void {
+  _toInt32Resolver = fn;
+}
 /**
  * Inject the callback that records a console-argument emission this module cannot do correctly;
  * the compiler turns it into an aborting diagnostic. Pass `undefined` to clear it.
@@ -611,13 +631,37 @@ function hoistCallingArgs(segments: LogSegment[]): { segments: LogSegment[]; pre
   return { segments: out, pre };
 }
 
-/** The `$__clt_*` temporaries a function body uses (sw68), as `(local …)` declarations. */
+/**
+ * A float `%` in f64, JavaScript's exactly (C's fmod: exact, the dividend's sign, -0 included,
+ * `x % ±Infinity` is x; number model step E, sw145). Inline when both sides are integers with
+ * |a| < 2^53 and b finite: `a - trunc(a / b) * b` is exact there (src/f64_fmod.ts says why), with
+ * the sign of `a` (`-4 % 4` is -0); anything else calls `$__f64_fmod` (musl's bit-exact fmod),
+ * added to the module by `addF64Fmod`. Each side is evaluated ONCE, through the function's
+ * `$__clt_f64_rem<d>a` / `<d>b` temporaries (sw224: the formula written out ran `f()` twice).
+ * `<d>` is the nesting depth: a `%` inside `a` or `b` uses a lower one, so the reads of `a`'s
+ * temporary after `b` runs are never clobbered. The fast path is inline, not a call: V8 did not
+ * inline a helper (b1 ran 20 % slower). Integer inference (int_infer.ts) reads this exact form.
+ */
+export function floatRemF64(a: string, b: string): string {
+  let d = 0;
+  for (const m of (a + " " + b).matchAll(/\$__clt_f64_rem(\d+)a\b/g)) d = Math.max(d, Number(m[1]) + 1);
+  const ta = `$__clt_f64_rem${d}a`, tb = `$__clt_f64_rem${d}b`;
+  const ga = `(local.get ${ta})`, gb = `(local.get ${tb})`;
+  return `(if (result f64) (i32.and (i32.and (f64.eq (f64.trunc (local.tee ${ta} ${a})) ${ga}) ` +
+    `(f64.eq (f64.trunc (local.tee ${tb} ${b})) ${gb})) ` +
+    `(i32.and (f64.lt (f64.abs ${ga}) (f64.const 9007199254740992)) (f64.lt (f64.abs ${gb}) (f64.const inf)))) ` +
+    `(then (f64.copysign (f64.sub ${ga} (f64.mul (f64.trunc (f64.div ${ga} ${gb})) ${gb})) ${ga})) ` +
+    `(else (call $__f64_fmod ${ga} ${gb})))`;
+}
+
+/** The `$__clt_*` temporaries a function body uses (sw68; a float `%`'s pair, sw224), as
+ *  `(local …)` declarations. */
 export function consoleTempLocals(
   body: string,
   declared: { has(name: string): boolean },
 ): string[] {
   const names = new Set<string>();
-  for (const m of body.matchAll(/\$(__clt_(i32|i64|f64)_\d+)\b/g)) {
+  for (const m of body.matchAll(/\$(__clt_(i32|i64|f64)_(?:\d+|rem\d+[ab]))\b/g)) {
     if (!declared.has(m[1])) names.add(m[1]);
   }
   return [...names].sort().map((n) => `    (local $${n} ${n.split("_")[3]})`);
@@ -1018,6 +1062,16 @@ function parseSingleArg(
         _inNullPrint = false;
       }
     }
+  }
+
+  // ── `BigInt.asIntN` / `asUintN` alone (BG1): a bigint, which wasic's emitExpr gives (the
+  // member-call handlers below took it for an i32)
+  if (
+    _exprFallbackResolver && /^BigInt\.as(?:Int|Uint)N\s*\(/.test(token) &&
+    !hasTopLevelBinaryOp(token)
+  ) {
+    const r = _exprFallbackResolver(token, locals);
+    if (r && r.type === "i64") return [{ kind: "i64expr", wat: r.wat }];
   }
 
   // ── Template literal: `text ${expr} text ...`
@@ -2618,6 +2672,10 @@ function intArgWat(
   const t = watOuterType(w, locals, globals);
   const isInt = ptype === "i32" || ptype === "i64";
   if (
+    ptype === "i32" && _toInt32Resolver &&
+    (t === "f64" || t === "f32" || /^\(i32\.trunc_f(32|64)_s /.test(w.trimStart()))
+  ) return _toInt32Resolver(arg, locals);
+  if (
     isInt && (t === "f64" || t === "f32" || /^\((i32|i64)\.trunc_f(32|64)_s /.test(w.trimStart()))
   ) {
     _diagnosticSink?.(
@@ -3519,11 +3577,24 @@ function exprToWat(
         it === "i32" ? (widenNumeric(iw, "i32", numType) ?? iw) : iw
       })`;
     }
-    // a bigint (the i64 segment of `console.log(-a)`, sw64, 2026-10-13)
+    // a bigint (the i64 segment of `console.log(-a)`, sw64, 2026-10-13): checked, `-min` has no
+    // i64 (BG1); wasic's helper, never the wrapping `i64.sub`
     if (expectedType === "i64") {
-      return `(i64.sub (i64.const 0) ${
-        exprToWat(inner, locals, "i64", funcLookup, allocString, arrayLookup, structLookup, globals)
-      })`;
+      const iw = exprToWat(
+        inner,
+        locals,
+        "i64",
+        funcLookup,
+        allocString,
+        arrayLookup,
+        structLookup,
+        globals,
+      );
+      if (_bigCheckedOp) return _bigCheckedOp("neg", iw);
+      _diagnosticSink?.(
+        `console argument: cannot emit the bigint '${expr.trim().slice(0, 60)}' checked (BG1)`,
+      );
+      return `(i64.sub (i64.const 0) ${iw})`;
     }
     const iw = exprToWat(
       inner,
@@ -3850,6 +3921,12 @@ function exprToWat(
         ? _exprFallbackResolver?.(lhs.trim(), locals)?.type
         : undefined;
     }
+    // A bigint with no leading name, `-a` or `BigInt.asIntN(64, x)` (BG1; `-a < 0n` compared as
+    // f64 over an i64, an invalid module): what wasic emits it as
+    if (effLhsType === undefined && /^(-[^\d]|BigInt\.as(?:Int|Uint)N\s*\()/.test(lhs.trim())) {
+      const t = _exprFallbackResolver?.(lhs.trim(), locals)?.type;
+      if (t === "i64") effLhsType = t;
+    }
     if (effLhsType === undefined) {
       // First typed atom in `s`, or undefined. Deliberately used ONLY for the two operand shapes
       // that carry no type of their own (below) — applying it to e.g. a call LHS would wrongly
@@ -3995,11 +4072,25 @@ function exprToWat(
     };
     const lW = operand(lhs);
     const rW = operand(rhs);
-    // A float `%`: WebAssembly has no `f64.rem` (an invalid module, ld02). The same formula as
-    // wasic's emitExpr, x - trunc(x / y) * y, so the two paths agree.
-    const opWat = op === "%" && (opType === "f64" || opType === "f32")
-      ? `(${opType}.sub ${lW} (${opType}.mul (${opType}.trunc (${opType}.div ${lW} ${rW})) ${rW}))`
-      : `(${watOp} ${lW} ${rW})`;
+    // A float `%`: WebAssembly has no `f64.rem` (an invalid module, ld02). wasic's form,
+    // `floatRemF64`, so the two paths agree and each side is evaluated once (sw224); an f32 runs
+    // in f64 and rounds once, as wasic's does (RB7).
+    const isFloatRem = op === "%" && (opType === "f64" || opType === "f32");
+    // BG1: a bigint `+ - * / % **` is checked (a RangeError out of the i64 range, on division by
+    // zero, on a negative exponent) through wasic's helpers; the plain i64 op would wrap or trap
+    const isBigArith = opType === "i64" && /^([+\-*/%]|\*\*)$/.test(op);
+    if (isBigArith && !_bigCheckedOp) {
+      _diagnosticSink?.(
+        `console argument: cannot emit the bigint '${expr.trim().slice(0, 60)}' checked (BG1)`,
+      );
+    }
+    const opWat = isBigArith && _bigCheckedOp
+      ? _bigCheckedOp(op, lW, rW)
+      : !isFloatRem
+      ? `(${watOp} ${lW} ${rW})`
+      : opType === "f64"
+      ? floatRemF64(lW, rW)
+      : `(f32.demote_f64 ${floatRemF64(`(f64.promote_f32 ${lW})`, `(f64.promote_f32 ${rW})`)})`;
     // The result at the type the caller expects. A comparison yields i32 whatever its operands;
     // `1 << n` is i32 even where the caller asked for f64 (a literal-led print, a concat operand),
     // and returning it unconverted put an i32 on an f64 stack, an invalid module (H12, found with
@@ -5206,6 +5297,26 @@ export function getHelperWat(): string {
       (then
         (i32.store8 (local.get $ptr) (i32.const 48))
         (return (i32.add (i32.sub (local.get $ptr) (local.get $buf)) (i32.const 1)))))
+    ;; an integer below 2^53 (positive, finite and non-zero here): JavaScript prints its decimal
+    ;; digits, exactly; an i64 digit loop, not the bignum shortest-digits search below (number
+    ;; model step D, 2026-12-11: every printed or concatenated integral number took that path)
+    (if (i32.and (f64.lt (local.get $val) (f64.const 9007199254740992))
+                 (f64.eq (f64.trunc (local.get $val)) (local.get $val)))
+      (then
+        (local.set $f (i64.trunc_f64_u (local.get $val)))
+        (local.set $bits (local.get $f))
+        (loop $count
+          (local.set $ndig (i32.add (local.get $ndig) (i32.const 1)))
+          (local.set $bits (i64.div_u (local.get $bits) (i64.const 10)))
+          (br_if $count (i64.ne (local.get $bits) (i64.const 0))))
+        (local.set $i (local.get $ndig))
+        (loop $write
+          (local.set $i (i32.sub (local.get $i) (i32.const 1)))
+          (i32.store8 (i32.add (local.get $ptr) (local.get $i))
+            (i32.add (i32.const 48) (i32.wrap_i64 (i64.rem_u (local.get $f) (i64.const 10)))))
+          (local.set $f (i64.div_u (local.get $f) (i64.const 10)))
+          (br_if $write (i32.gt_s (local.get $i) (i32.const 0))))
+        (return (i32.add (i32.sub (local.get $ptr) (local.get $buf)) (local.get $ndig)))))
     ;; lazily allocate bignum scratch
     (if (i32.eqz (global.get $__d4s))
       (then (global.set $__d4s (call $__malloc (i32.const 1024)))))

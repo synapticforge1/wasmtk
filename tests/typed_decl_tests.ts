@@ -156,12 +156,6 @@ const REFUSED: [string, string, string | string[]][] = [
   ["i32 literal argument out of range", `function id(x: i32): i32 { return x; }\nconsole.log(id(2147483648));`, "integer literal 2147483648 does not fit i32"],
   // `>>>` on a bigint is a TypeError in JavaScript (wasMath L4, 2026-10-13).
   ["bigint >>>", `const a: bigint = 7n;\nconst s: bigint = a >>> 1n;\nconsole.log(s);`, "'>>>' on a bigint is a TypeError"],
-  // A string index is an integer (owner, 2026-10-15): JavaScript gives undefined for s[1.5],
-  // wasm would truncate. Refused in console.log, a declaration, a concat and a comparison.
-  ["float string index in console.log", `const s: string = "hello";\nconst p: f64 = 1.5;\nconsole.log(s[p]);`, ["error[float-index]: float string index 's[p]'", "f64.toI32(p)"]],
-  ["float string index in a declaration", `const s: string = "hello";\nconst p: f64 = 1;\nconst c: string = s[p];\nconsole.log(c);`, "float string index 's[p]'"],
-  ["float string index in a concat", `const s: string = "hello";\nconst p: f64 = 1;\nconst c: string = "x" + s[p];\nconsole.log(c);`, "float string index 's[p]'"],
-  ["float string index in a comparison", `const s: string = "hello";\nconst p: f64 = 1;\nconst ok: boolean = s[p] === "e";\nconsole.log(ok);`, "float string index 's[p]'"],
   [
     "line number counts a block comment",
     `/**\n * four\n * lines\n */\nconst ok: i32 = 1;\nlet n = 5; // the fault\nconsole.log(ok + n);`,
@@ -211,6 +205,22 @@ const p: f64 = 1.5;
 const far: i32 = 9;
 console.log(s[f64.toI32(p)], s[far], s[far] === undefined);`,
     "e undefined true",
+  ],
+  [
+    // A `number` string index (step C, 2026-12-11; was refused 2026-10-15, a hint-only rule):
+    // JavaScript's rule, an integral value indexes, 1.5 / NaN give undefined, -0 is 0. In
+    // console.log, a declaration, a concat and a comparison.
+    "number string index: integral indexes, fractional and NaN undefined",
+    `const s: string = "hello";
+const p: number = 1;
+const q: number = 1.5;
+const z: number = -0;
+const nan: number = NaN;
+const c: string = s[p];
+const d: string = "x" + s[q];
+const ok: boolean = s[p] === "e";
+console.log(s[p], s[q], c, d, ok, s[q] === "e", s[z], s[nan], s[p + 0.5]);`,
+    "e undefined e xundefined true false h undefined undefined",
   ],
   [
     "reassignment, loops, typed pattern, typed function values",

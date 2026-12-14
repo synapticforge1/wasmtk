@@ -211,6 +211,32 @@ table/type ref would dangle), and `main.ts` surfaces thrown errors as a clean `�
   unrepresentable"; `**` and `<<` to measure. It changes results (a wrap becomes a throw): it
   ships in 4.0.0 with a Breaking Changes row. `BigInt.asIntN(64, x)`, JavaScript's own explicit
   wrap, is refused today; supporting it is the escape for code that wants the wrap.
+  **Built 2026-12-14 (BG1), the choices made:**
+  - The checked helpers live with the i32 ones (`i32FitUsed`, keys `big<op>`; `BIG_HELPERS`), so a
+    program throws or (with no exception handling of its own) writes the message and traps, and a
+    library builds the message when it throws, exactly as sw119's helpers do.
+  - Messages: an overflow names the operator and the escape (`… does not fit a 64-bit bigint
+    (BigInt.asIntN(64, …) wraps it)`); division by zero and a negative exponent use V8's own text
+    (`Division by zero`, `Exponent must be positive`): those are JavaScript's errors at any size.
+  - `>>` by a negative count is a left shift and is checked like `<<`; `%` never overflows
+    (`min % -1n` is `0n`, which `i64.rem_s` gives).
+  - A literal operand takes a shorter path: a divisor other than `0n` / `-1n` is the plain
+    instruction, and `x * c` checks `x` against `[lo, hi]` computed at compile time (`$__big_mulk`,
+    two compares, no division). Without it the checks cost the LCG benchmark ~40% (b7: Deno 260 →
+    370 ms); with it, none measurable (257 ms), +630 bytes.
+  - `BigInt.asIntN(bits, e)` (`bits` a literal) wraps only the RING operations of `e` (`+ - *`,
+    unary `-`, `**`'s base, `<<`'s left side): the low 64 bits of those depend only on the low 64
+    bits of their operands. Anything else in `e` (a divisor, a shift count, an exponent, a call's
+    argument, a comparison) must be exact, so it stays checked: `asIntN(64, (a * b) / c)` throws
+    where `a * b` overflows, though JavaScript gives a value. `asIntN` with more than 64 bits is
+    the value itself (checked); `asUintN(bits)` is supported below 64 only (its result must fit).
+- **`undefined` in a number is a reserved NaN (N3, owner 2026-12-14: "I agree with option (a)").**
+  A slot typed with `undefined` (`x?: number`, `number | undefined`, an optional field, a hole)
+  holds a tag NaN; the `undefined` tests compare its bits; a read into arithmetic goes through a
+  barrier (tag → canonical NaN, so `undefined + 1` is `NaN` on every engine); an export carries
+  WIT `option<f64>`, never the raw tag (hosts do not keep NaN payloads). Not a side flag (b): one
+  value through every path. Not a refusal (c): optional parameters are common TypeScript.
+  Research and tests: number-model-n3.md.
 - **The vulnerability gate is OSV.dev** (`scripts/check-vulns.ts`, `deno task check-vulns`): the
   lock's npm packages at their exact versions in one batch request (public names only); JSR has no
   advisory database, so JSR packages are reported as not covered and do not fail. Exit 1 on an

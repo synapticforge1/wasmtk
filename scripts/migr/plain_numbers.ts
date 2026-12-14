@@ -1,4 +1,4 @@
-// The plain-number rewrite (a copy of corpus_matrix.ts's, which is Bun-only and runs on import).
+// The plain-number rewrite, the one copy (corpus_matrix.ts re-exports it; pncheck and bench use it).
 export const TYPE_NAMES: Record<string, string> = {
   i32: "number",
   u32: "number",
@@ -16,6 +16,13 @@ export function toPlainNumbers(src: string): string {
     /^\s*import\s+(type\s+)?\{[^}]*\}\s*from\s*["'][^"']*wasmath(\.ts)?["'];?[^\n]*$/gim,
     "",
   );
+  // A VARIABLE named like a type (`const f32: Float32Array`, 7d_ConsoleArrays) keeps its name: its
+  // token is rewritten only in a type position (after `:`, `<`, `|`, `&` or `as`).
+  const valueNames = new Set(
+    [...src.matchAll(/\b(?:const|let|var)\s+(i32|u32|f32|f64|i64|u64)\b/g)].map((v) => v[1]!),
+  );
+  const inTypePosition = (at: number): boolean =>
+    /(?:[:<|&]|\bas)\s*$/.test(src.slice(Math.max(0, at - 8), at));
   let out = "", i = 0;
   while (i < src.length) {
     const c = src[i]!, n = src[i + 1];
@@ -43,7 +50,8 @@ export function toPlainNumbers(src: string): string {
     const m = /^(i32|u32|f32|f64|i64|u64)\b/.exec(src.slice(i, i + 4));
     const prev = src[i - 1] ?? " ";
     if (
-      m && !/[\w$.]/.test(prev) && !/^\s*\./.test(src.slice(i + m[1]!.length, i + m[1]!.length + 3))
+      m && !/[\w$.]/.test(prev) && !/^\s*\./.test(src.slice(i + m[1]!.length, i + m[1]!.length + 3)) &&
+      (!valueNames.has(m[1]!) || inTypePosition(i))
     ) {
       out += TYPE_NAMES[m[1]!];
       i += m[1]!.length;
