@@ -16102,6 +16102,13 @@ ${prefixed}
   }
 
   /** N3: a for-of over a `number[]` that can hold `undefined`: its item is a nullable number. */
+  /** N3: an exported function whose result is a nullable `number` (`number | undefined`, or
+   *  `| null`): its result crosses as WIT `option<f64>`, through a return area (the `__cabi` shim). */
+  private optF64Result(fn: FuncDef): boolean {
+    return fn.exported && fn.name !== "_start" && !fn.isClosureFactory &&
+      fn.result === "f64" && this.nullableFuncReturnType.get(fn.name) === "f64";
+  }
+
   private forOfUndefItem(arr: string, elemType: WatType): boolean {
     return elemType === "f64" && this.undefElemArrays.has(arr);
   }
@@ -25526,7 +25533,7 @@ ${sum}
     // (N3: so is one taking a `number | undefined`, which crosses as `option<f64>`: an i32
     // discriminant and the f64.)
     const isExportedStringRet = fn.exported && fn.name !== "_start" &&
-      (fn.result === "string" || fn.params.some((p) => p.undefTag));
+      (fn.result === "string" || fn.params.some((p) => p.undefTag) || this.optF64Result(fn));
     const exportAttr = (!isExportedStringRet && (fn.exported || fn.name === "_start"))
       ? `(export "${fn.name}") `
       : "";
@@ -27261,7 +27268,11 @@ ${sum}
         }
       }
       const paramStr = paramParts.join(", ");
-      const resultWit = fn.isAnyResult ? "any" : watTypeToWit(fn.result);
+      const resultWit = fn.isAnyResult
+        ? "any"
+        : this.optF64Result(fn) // N3: `number | undefined` is the component model's option
+        ? "option<f64>"
+        : watTypeToWit(fn.result);
       const resultStr = resultWit ? ` -> ${resultWit}` : "";
       lines.push(`  export ${witName}: func(${paramStr})${resultStr};`);
     }
@@ -28823,7 +28834,7 @@ ${sum}
       (f) => f.exported && !f.isClosureFactory && f.params.some((p) => p.type === "string"),
     );
     const hasExportedStringRets = this.functions.some(
-      (f) => f.exported && !f.isClosureFactory && f.result === "string",
+      (f) => (f.exported && !f.isClosureFactory && f.result === "string") || this.optF64Result(f),
     );
     const extraExports: string[] = [];
     if (hasExportedStringParams || hasExportedStringRets) {
@@ -28842,7 +28853,7 @@ ${sum}
     const exportedStringRetFns = this.functions.filter(
       (f) =>
         f.exported && !f.isClosureFactory && f.name !== "_start" &&
-        (f.result === "string" || f.params.some((p) => p.undefTag)),
+        (f.result === "string" || f.params.some((p) => p.undefTag) || this.optF64Result(f)),
     );
     const shimsWat = exportedStringRetFns.map((fn) => {
       const paramDecls = fn.params.flatMap((p) =>
@@ -28862,6 +28873,22 @@ ${sum}
       const callExpr = callArgParts.length > 0
         ? `(call $${fn.name} ${callArgParts.join(" ")})`
         : `(call $${fn.name})`;
+      if (this.optF64Result(fn)) {
+        // N3: an `option<f64>` result is two flat values, past the canonical ABI's one: it is
+        // returned in a 16-byte area, the discriminant byte at 0 (1 = a number) and the f64 at 8
+        return [
+          `  (func $${fn.name}__cabi (export "${fn.name}") ${paramDecls.join(" ")} (result i32)`,
+          `    (local $__ret i32)`,
+          `    (local $__v f64)`,
+          `    (local.set $__ret (call $cabi_realloc (i32.const 0) (i32.const 0) (i32.const 8) (i32.const 16)))`,
+          `    (local.set $__v ${callExpr})`,
+          `    (i32.store8 (local.get $__ret) (i32.ne (global.get $__nullable_ret_flag) (i32.const 0)))`,
+          `    (f64.store offset=8 (local.get $__ret) (local.get $__v))`,
+          `    (local.get $__ret)`,
+          `  )`,
+          `  (func $cabi_post_${fn.name} (export "cabi_post_${fn.name}") (param $__ret i32))`,
+        ].join("\n");
+      }
       if (fn.result !== "string") {
         const res = fn.result === null || fn.result === "never" ? "" : ` (result ${watBaseType(fn.result)})`;
         return `  (func $${fn.name}__cabi (export "${fn.name}") ${paramDecls.join(" ")}${res}\n    ${callExpr}\n  )`;

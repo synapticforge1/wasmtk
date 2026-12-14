@@ -11,7 +11,8 @@
  *   - `string` returns → allocate 8-byte return area via `cabi_realloc(0,0,4,8)`, pass as
  *     trailing arg to the shim, read ptr+len back via DataView.
  *   - `option<f64>` params (wasic's `x?: number`) → `(x === undefined ? 0 : 1, x ?? 0)`; a
- *     trailing run of them is optional in the TypeScript signature (N3).
+ *     trailing run of them is optional in the TypeScript signature (N3). An `option<f64>`
+ *     result comes back in a 16-byte return area: the discriminant byte, then the f64 at 8.
  *   - WIT `import` section → `ModuleImports` interface + env object wiring.
  *
  * CLI:
@@ -147,7 +148,9 @@ function parseWitFuncs(body: string, keyword: "import" | "export"): WitFunc[] {
     );
   }
   const re = new RegExp(
-    `\\b${keyword}\\s+([\\w-]+)\\s*:\\s*func\\s*\\(([^)]*)\\)(?:\\s*->\\s*([\\w-]+))?\\s*;`,
+    // a result may be generic (`option<f64>`, N3); an unsupported one reaches parseWitType and
+    // is refused there (it was not matched at all: the function was silently dropped)
+    `\\b${keyword}\\s+([\\w-]+)\\s*:\\s*func\\s*\\(([^)]*)\\)(?:\\s*->\\s*([\\w-]+(?:\\s*<[^>;]*>)?))?\\s*;`,
     "g",
   );
   let m: RegExpExecArray | null;
@@ -243,7 +246,9 @@ function genLoadModule(parsed: ParsedWit, runtime: "deno" | "node" | "bun"): str
   const needsMalloc = needsAnyMarshal ||
     exportedFns.some((fn) => fn.params.some((p) => p.type === "string"));
   const needsStrRet = exportedFns.some((fn) => fn.result === "string");
-  const needsMemory = needsMalloc || needsStrRet || needsAnyMarshal;
+  // N3: an option<f64> result is read from its return area in memory
+  const needsOptRet = exportedFns.some((f) => f.result === "option-f64");
+  const needsMemory = needsMalloc || needsStrRet || needsAnyMarshal || needsOptRet;
 
   const lines: string[] = [];
 
@@ -624,6 +629,19 @@ function genLoadModule(parsed: ParsedWit, runtime: "deno" | "node" | "bun"): str
       );
       lines.push(`      if (_post) _post(_r);`);
       lines.push(`      return _s;`);
+      lines.push(`    },`);
+    } else if (fn.result === "option-f64") {
+      // N3: an option<f64> result comes back in a return area: the discriminant byte at 0
+      // (0 = none, i.e. `undefined`), the f64 at 8 (the canonical ABI's layout)
+      lines.push(`    ${fn.tsName}(${paramStr}): number | undefined {`);
+      lines.push(`      const _r = ${wasm}(${callArgs}) as number;`);
+      lines.push(`      const _v = new DataView(_mem.buffer);`);
+      lines.push(`      const _o = _v.getUint8(_r) === 0 ? undefined : _v.getFloat64(_r + 8, true);`);
+      lines.push(
+        `      const _post = _ex("cabi_post_${wasmName}") as ((p: number) => void) | undefined;`,
+      );
+      lines.push(`      if (_post) _post(_r);`);
+      lines.push(`      return _o;`);
       lines.push(`    },`);
     } else if (fn.result === "bool") {
       lines.push(`    ${fn.tsName}(${paramStr}): boolean { return ${wasm}(${callArgs}) !== 0; },`);

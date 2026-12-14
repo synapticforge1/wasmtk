@@ -1,6 +1,6 @@
 # STATE: wasmtk
 
-Updated: 2026-12-14, N3's arrays merged to `main` (`6cdcb895`), branch deleted; next: the option result, then step F
+Updated: 2026-12-14, N3's option result built on `feat/number-model-n3c-2026-12-14` (`08938ef0`, pushed; gate GREEN); N3 complete; next: step F
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -12,7 +12,12 @@ Updated: 2026-12-14, N3's arrays merged to `main` (`6cdcb895`), branch deleted; 
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5, Node 24 through fnm
 
 ## Now
-- N3's arrays (owner: "proceed"): built, merged (`de6fd931`, `6cdcb895`). `(number | undefined)[]`,
+- N3's option result (owner: "proceed", "yes", "push"): built, `08938ef0`, pushed. An
+  exported `number | undefined` (or `| null`) result is WIT `option<f64>`: a 16-byte return area
+  (discriminant byte, f64 at 8) + `cabi_post_`; bindgen reads it (its WIT parser silently dropped
+  a generic result: fixed). README: a Breaking Changes row. Gate GREEN: wasi 528, golden 587 / 0,
+  wast clean, cross-check 1425, bindgen 151, pncheck unchanged; 2 / 2 mutants (testing-2.md)
+- N3's arrays: merged (`de6fd931`, `6cdcb895`). `(number | undefined)[]`,
   `Array<number | undefined>`, `new Array(n)` (`.fill(v)`); the tag lives in the array's memory;
   tests, `typeof a[i]`, printing, for-of and element arguments see it; any other computed
   argument to an optional number is untagged (`$__f64_untag`), so arithmetic on undefined is NaN.
@@ -20,7 +25,7 @@ Updated: 2026-12-14, N3's arrays merged to `main` (`6cdcb895`), branch deleted; 
   number. number-model-n3.md § "Arrays built"
 - Found: sw229 (`a[i] as number`, invalid module), sw230 (`q[0]! - 2` refused): FIXED;
   sw231 (`.map(cb)` on an array LITERAL ignores cb): OPEN, pre-existing (compiler-bugs.md)
-- Full gate GREEN: wasi 528 / 528, golden 587 (13 re-recorded, each read), wast 64,506 / 0 / 22,
+- Arrays' gate GREEN: wasi 528 / 528, golden 587 (13 re-recorded, each read), wast 64,506 / 0 / 22,
   cross-check 1425 (+3), bindgen 150, every other suite at its count; pncheck plain 448 / 462,
   `--n5` 464 / 479; 6 / 6 mutants killed (testing-2.md). README: a feature row
 - Owner's order (2026-12-10): finish the work not waiting on other projects, INCLUDING the whole
@@ -29,18 +34,19 @@ Updated: 2026-12-14, N3's arrays merged to `main` (`6cdcb895`), branch deleted; 
 ## Review
 - Run for: the next release ("review", five classes)
 - `Review complete: bc1e0c9e` (2026-12-10, every re-review empty, full gate GREEN, win-x64)
-- Since then, not yet re-reviewed: sw218 (`2508ad31`), steps B–E, BG1, N3 and its arrays
+- Since then, not yet re-reviewed: sw218 (`2508ad31`), steps B–E, BG1, N3 (arrays, option result)
 - Baseline before step B: corpus_matrix + pncheck + benchmarks on `bc1e0c9e`, raw in
   `cmem/local/baseline-2026-12-10/`; a re-measure needs a worktree at the commit (git needs
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
 
 ## Next
-1. N3's last piece: an exported `number | undefined` RESULT as WIT `option<f64>`
+1. Merge N3's option result when the owner says so
 2. Step F (the corpus and harnesses move, README, WIT / bindgen docs, the loaders' letter; 4.0.0)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    sw231; sw226 with sw221; sw219; the H38 pass; H12 audit round 3; `--self-check` on linux-x64 (WSL)
 
 ## Waiting on owner
+- "merge to main" for N3's option result
 - H48's two questions once drafted: the dynrt collector as the one heap; I17 (one definition)
 - Round 6's remaining groups; H6.5b; JSR provenance names pre-rewrite commits
 

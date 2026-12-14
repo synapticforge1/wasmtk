@@ -6,8 +6,8 @@ suggestion below.
 
 **DECIDED 2026-12-14 (owner: "I agree with option (a)"):** option (a) as suggested — the reserved
 NaN inside the module, the read barrier on optional-typed reads into arithmetic, WIT
-`option<f64>` at the boundary, and the tests listed at the end. BUILT 2026-12-14 (below), except
-the arrays.
+`option<f64>` at the boundary, and the tests listed at the end. BUILT 2026-12-14 (below): the
+parameters, the arrays and the option result. N3 is complete.
 
 ## Built 2026-12-14 (branch `feat/number-model-n3-2026-12-14`; owner: "commit, then merge to main then proceed")
 
@@ -25,8 +25,7 @@ value was a ZERO sentinel (`f(1, 0)` saw `b === undefined` true; `undefined + 1`
   the function is exported through a `$f__cabi` shim (the one string results use), which passes
   the tag for none. bindgen: `WitType` `option-f64`, a trailing run is `x?: number`, the call
   passes `(x === undefined ? 0 : 1, x ?? 0)`. Tested from Deno, Bun and Node 24 (`optnum_50`;
-  Node runs from PATH or fnm, `runNode`). A `number | undefined` RESULT is not
-  exported as an option yet.
+  Node runs from PATH or fnm, `runNode`). A RESULT: § "Option result" below.
 - **Fields:** `z?: number` is flagged like `z: number | undefined`; an omitted or unwritten
   field's flag is 2, so a field flag is a kind (sw228). `typeof` of a value with a kind is
   decided at run time (`typeofNullable`; console via `setTypeofResolver`); a template,
@@ -63,8 +62,23 @@ Here the tag lives in MEMORY: an array has no flag word per element.
   `q[0]! - 2` was refused (postfix `!` now stripped in the pre-pass); `[1, 2].map(cb)` on a
   LITERAL ignores the callback (prints `[ 1, 2 ]`), NOT fixed (pre-existing, sw231); sw229, sw230 fixed.
 - Test `4u_UndefinedArrays.ts` (vs Deno, switch on and off); 6/6 mutants killed.
-- **Still open:** an exported `number | undefined` RESULT as `option<f64>`; an uninitialised
-  `let x: number | undefined;` is refused.
+- **Still open:** an uninitialised `let x: number | undefined;` is refused.
+
+## Option result built 2026-12-14 (branch `feat/number-model-n3c-2026-12-14`; owner: "proceed")
+
+- An EXPORTED function whose result is a nullable `number` (`number | undefined`, or `| null`:
+  WIT has one option) is WIT `-> option<f64>` (`optF64Result`). Two flat values are past the
+  canonical ABI's one result, so the `$f__cabi` shim returns a pointer to a 16-byte area from
+  `cabi_realloc(0, 0, 8, 16)`: the discriminant BYTE at 0 (`$__nullable_ret_flag != 0`), the f64
+  at 8; plus a no-op `cabi_post_<f>`, as a string result has. Internal calls are unchanged.
+- bindgen: `WitType` `option-f64` as a result reads the area (`undefined` for 0) and calls
+  `cabi_post_`. Its WIT parser took only `-> word`: a generic result silently DROPPED the
+  function from the bindings; it now reaches `parseWitType` (an unsupported one is refused).
+- `optnum_50` gains `half` / `pick` (undefined, NaN, 0, a negative from Deno, Bun and Node);
+  2/2 mutants killed (the shim's discriminant, bindgen's). `wasmtk mod` reads no WIT: it shows
+  such a result as the area's address, as it does a string result's (not changed).
+- BREAKING for a host calling the raw export: it returned the f64 (an empty result was 0 or
+  NaN, indistinguishable); README's Breaking Changes row says so.
 
 ## N3: `undefined` in a number (research and tests, 2026-11-20; owner: "research and test then suggest")
 

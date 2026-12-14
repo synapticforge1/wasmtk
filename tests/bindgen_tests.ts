@@ -510,7 +510,11 @@ async function testIntegrationOptionalNumber() {
     witSrc = await Deno.readTextFile(join(FIXTURES, "optnum_50.wit"));
   } catch { /**/ }
   ok(".wit has option<f64>", witSrc.includes("h: option<f64>"));
-  const expected = ["9", "6", "0", "true", "false", "false", "NaN", "3"];
+  ok(".wit has an option<f64> result", witSrc.includes("half: func(x: f64) -> option<f64>"));
+  const expected = [
+    "9", "6", "0", "true", "false", "false", "NaN", "3",
+    "2.5", "undefined", "0", "undefined", "NaN", "0", "-1.5",
+  ];
   for (const runtime of ["deno", "bun", "node"] as const) {
     const binding = join(FIXTURES, `optnum_50.${runtime}.bindings.ts`);
     const host = join(FIXTURES, `optnum_50_${runtime}_host.ts`);
@@ -528,6 +532,13 @@ console.log(m.isMissing(NaN));
 console.log(m.isMissing(0));
 console.log(m.plusOne());
 console.log(m.plusOne(2));
+console.log(m.half(5));
+console.log(m.half(-1));
+console.log(m.half(0));
+console.log(m.pick());
+console.log(m.pick(NaN));
+console.log(m.pick(0));
+console.log(m.pick(-1.5));
 `,
     );
     // Node: on PATH, else through fnm (this machine's setup); neither is a skip, said aloud
