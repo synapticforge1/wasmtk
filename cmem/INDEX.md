@@ -4,6 +4,7 @@ Read STATE.md first. Open another file only when the task matches its line. Spli
 
 - `working-rules.md`: before the first command of a session; the rules and owner words
 - `next-work.md`: when choosing the next item or picking one up (open items)
+- `next-work-number-model.md`: the number model's open items and the record of each step
 - `workflow.md`: before a batch, a fix, a binaryang bump or a release; the full gate
 - `testing.md`: before running or adding tests; the impact map and counts
 - `compiler-bugs.md`: before debugging; the open defects and the tally
@@ -25,6 +26,7 @@ Read STATE.md first. Open another file only when the task matches its line. Spli
 - `math-cr-sweep.md`: correctly rounded Math
 - `wasm-number-types.md`, `wasm-math-plan.md`: wasMath and the declared-type rule
 - `number-model-and-runtime-plan.md`: plain numbers and the Bun move (measured)
+- `number-model-n3.md`: N3, `undefined` in a number (the owner's open decision)
 - `deno-exit-plan.md`: leaving Deno for Bun and Node
 - `wasic-modularization-plan.md`: splitting src/wasic.ts (H12)
 - `offload-inventory.md`: what binaryang, a runtime or a loader could own

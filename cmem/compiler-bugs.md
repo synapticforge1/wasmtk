@@ -15,6 +15,25 @@
 
 > Closed sections (68) moved verbatim to [archive/compiler-bugs-to-2026-11-20.md](archive/compiler-bugs-to-2026-11-20.md) on 2026-11-20 (H38).
 
+## OPEN sw226 (found 2026-12-14, BG1): a callback that captures a start-function local traps
+
+```ts
+const m: number = 5;
+function tryIt(name: string, f: () => number): void { console.log(name, f()); }
+tryIt("b", () => 1 + 1);
+let x: number = m;               // initialised from another global: x is a local of the start
+tryIt("x", () => { x += 1; return x; });
+```
+Compiles; runs `b = 2`, then TRAPS "table index is out of bounds" (Deno: `x = 6`). The same on
+`768c1b23` (before BG1) and with `bigint`. With `let x: number = 5` (a literal) `x` is a module
+global and the program is right. The start-function `x` is captured into a heap closure
+(`$__anon_N__factory`, a pointer), and `tryIt` calls every `f` as a table index
+(`call_indirect (local.get $f)`), right for the capture-free `() => 1 + 1` only. Two faults: the
+mixed calling convention (sw221's family: capture-free arrows are lifted as plain functions), and a
+top-level `let` captured BY VALUE (its `x += 1` would not reach the module's `x`). Loud (a trap),
+not silent. Fix with sw221: a top-level `let` stays a module global whatever its initialiser, and a
+function-typed parameter takes one convention. Test: the program above, number and bigint.
+
 
 ## FIXED 2026-12-11 (step B, full gate GREEN): sw217, a one-line top-level block is dropped
 

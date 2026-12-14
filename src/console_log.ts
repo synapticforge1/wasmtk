@@ -473,6 +473,16 @@ export function setI32SlotResolver(
   _i32SlotResolver = fn;
 }
 
+/** BG1: a bigint operation, checked: `op` over console's own i64 operands (`r` absent: unary `-`),
+ *  through wasic's `$__big_*` helpers. Set by wasic.ts around parseConsoleLogArgs. */
+let _bigCheckedOp: ((op: string, l: string, r?: string) => string) | undefined = undefined;
+/** Inject the checked bigint operation (BG1). Pass `undefined` to clear it. */
+export function setBigCheckedOp(
+  fn: ((op: string, l: string, r?: string) => string) | undefined,
+): void {
+  _bigCheckedOp = fn;
+}
+
 /** Widen `wat` from numeric type `from` to `to`, or null when that would lose information (a float
  *  into an integer, i64 into i32). A lossy request means the console path guessed the argument's
  *  type wrong, which must be reported, not truncated. */
@@ -1052,6 +1062,16 @@ function parseSingleArg(
         _inNullPrint = false;
       }
     }
+  }
+
+  // ── `BigInt.asIntN` / `asUintN` alone (BG1): a bigint, which wasic's emitExpr gives (the
+  // member-call handlers below took it for an i32)
+  if (
+    _exprFallbackResolver && /^BigInt\.as(?:Int|Uint)N\s*\(/.test(token) &&
+    !hasTopLevelBinaryOp(token)
+  ) {
+    const r = _exprFallbackResolver(token, locals);
+    if (r && r.type === "i64") return [{ kind: "i64expr", wat: r.wat }];
   }
 
   // ── Template literal: `text ${expr} text ...`
@@ -3557,11 +3577,24 @@ function exprToWat(
         it === "i32" ? (widenNumeric(iw, "i32", numType) ?? iw) : iw
       })`;
     }
-    // a bigint (the i64 segment of `console.log(-a)`, sw64, 2026-10-13)
+    // a bigint (the i64 segment of `console.log(-a)`, sw64, 2026-10-13): checked, `-min` has no
+    // i64 (BG1); wasic's helper, never the wrapping `i64.sub`
     if (expectedType === "i64") {
-      return `(i64.sub (i64.const 0) ${
-        exprToWat(inner, locals, "i64", funcLookup, allocString, arrayLookup, structLookup, globals)
-      })`;
+      const iw = exprToWat(
+        inner,
+        locals,
+        "i64",
+        funcLookup,
+        allocString,
+        arrayLookup,
+        structLookup,
+        globals,
+      );
+      if (_bigCheckedOp) return _bigCheckedOp("neg", iw);
+      _diagnosticSink?.(
+        `console argument: cannot emit the bigint '${expr.trim().slice(0, 60)}' checked (BG1)`,
+      );
+      return `(i64.sub (i64.const 0) ${iw})`;
     }
     const iw = exprToWat(
       inner,
@@ -3888,6 +3921,12 @@ function exprToWat(
         ? _exprFallbackResolver?.(lhs.trim(), locals)?.type
         : undefined;
     }
+    // A bigint with no leading name, `-a` or `BigInt.asIntN(64, x)` (BG1; `-a < 0n` compared as
+    // f64 over an i64, an invalid module): what wasic emits it as
+    if (effLhsType === undefined && /^(-[^\d]|BigInt\.as(?:Int|Uint)N\s*\()/.test(lhs.trim())) {
+      const t = _exprFallbackResolver?.(lhs.trim(), locals)?.type;
+      if (t === "i64") effLhsType = t;
+    }
     if (effLhsType === undefined) {
       // First typed atom in `s`, or undefined. Deliberately used ONLY for the two operand shapes
       // that carry no type of their own (below) — applying it to e.g. a call LHS would wrongly
@@ -4037,7 +4076,17 @@ function exprToWat(
     // `floatRemF64`, so the two paths agree and each side is evaluated once (sw224); an f32 runs
     // in f64 and rounds once, as wasic's does (RB7).
     const isFloatRem = op === "%" && (opType === "f64" || opType === "f32");
-    const opWat = !isFloatRem
+    // BG1: a bigint `+ - * / % **` is checked (a RangeError out of the i64 range, on division by
+    // zero, on a negative exponent) through wasic's helpers; the plain i64 op would wrap or trap
+    const isBigArith = opType === "i64" && /^([+\-*/%]|\*\*)$/.test(op);
+    if (isBigArith && !_bigCheckedOp) {
+      _diagnosticSink?.(
+        `console argument: cannot emit the bigint '${expr.trim().slice(0, 60)}' checked (BG1)`,
+      );
+    }
+    const opWat = isBigArith && _bigCheckedOp
+      ? _bigCheckedOp(op, lW, rW)
+      : !isFloatRem
       ? `(${watOp} ${lW} ${rW})`
       : opType === "f64"
       ? floatRemF64(lW, rW)

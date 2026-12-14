@@ -1539,6 +1539,11 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "4s_BigIntChecked": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "reject"
+  },
   "51_AtCharCodeChain": {
     "wasmtime": "match",
     "wasmer": "match",
