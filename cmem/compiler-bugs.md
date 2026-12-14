@@ -15,6 +15,26 @@
 
 > Closed sections (68) moved verbatim to [archive/compiler-bugs-to-2026-11-20.md](archive/compiler-bugs-to-2026-11-20.md) on 2026-11-20 (H38).
 
+## OPEN sw231 (found 2026-12-14, N3 arrays): `.map(cb)` on an array LITERAL ignores the callback
+
+`const sq: number[] = [1, 2].map((n: number): number => n * n);` prints `[ 1, 2 ]` (Deno
+`[ 1, 4 ]`); the same through a variable (`b.map(…)`) is right. Silent, pre-existing (on
+`main` `b4cc914e`). Not fixed: outside N3. Fix: the literal receiver must reach the `map` path
+the variable takes (bind it to a temporary first); a corpus case for `map` / `filter` on a literal.
+
+## FIXED sw229 (found and fixed 2026-12-14, N3 arrays): `a[i] as number` of an f64 array
+
+`const v: number = a[i] as number;` with `a: number[]` was an INVALID MODULE: the `as` path typed
+every compound operand i32 and wrapped the f64 load in `f64.convert_i32_s`. Loud, pre-existing.
+Now an element read takes its array's element type. Case in `4u_UndefinedArrays.ts`.
+
+## FIXED sw230 (found and fixed 2026-12-14, N3 arrays): `q[0]! - 2` refused
+
+TypeScript's postfix non-null `!` was dropped only at the END of an operand, so the binary
+split read `! - 2` as a unary minus: "Unsupported expression" (`+` and `*` worked). Loud,
+pre-existing. Now the source pre-pass drops a `!` right after a name, `]` or `)` that is not
+`!=` / `!==` (outside strings and comments). Case in `4u_UndefinedArrays.ts`.
+
 ## FIXED sw227 (found and fixed 2026-12-14, N3): a method call omitting a defaulted parameter
 
 `c.scale(3)` for `scale(v: number, by?: number)` (or `by: number = 2`) was an INVALID MODULE

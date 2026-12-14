@@ -6,7 +6,18 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-14, latest: N3 (`undefined` in a number), full gate GREEN on
+> **2026-12-14, latest: N3's arrays (`(number | undefined)[]`, `new Array(n)`), full gate GREEN
+> on `feat/number-model-n3b-2026-12-14` (uncommitted), Deno 2.9.9.** wasi **528/528** (+1:
+> `4u_UndefinedArrays`) · golden **587** / 0 diverged (13 re-recorded, each read: 11 only the
+> array printer's `undefined` branch (one identical 6-line insertion), `4t` the `$__f64_untag`
+> helper and its 3 calls, `4u` new) · wast 64,506 / 0 / 22 ALL CLEAN · cross-check **1425** (+3:
+> 4u, wasmtime and wasmer `match`, wazero `reject`: `new Array(n)`'s RangeError is an exception
+> tag) · bindgen 150 · pncheck plain **448 / 462**, `--n5` **464 / 479** (+1 each, the same
+> misses) · every other suite at its count · 6 / 6 mutants killed (untag, for-of flag, element
+> tag test, `typeof a[i]`, element argument, printer). The untag mutant needs a NON-constant
+> index (`let j` reassigned): with a constant one the optimizer's form kept `false` anyway.
+
+> **2026-12-14: N3 (`undefined` in a number), full gate GREEN on
 > `feat/number-model-n3-2026-12-14` (`fc3c0411`, merged `fbb185cf`), Deno 2.9.9.** wasi **527/527** (+1:
 > `4t_UndefinedNumber`) · golden **586** / 0 diverged (10 re-recorded, each read: `5c`'s tag
 > arguments and entry barrier; `48_` ×2 the default only for undefined; `24_NullableFields` the

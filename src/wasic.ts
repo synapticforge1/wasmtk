@@ -3200,6 +3200,17 @@ class WasicTranspiler {
   // Reference types (string, struct, array) use 0-pointer as the null sentinel.
   // Reset at the start of each emitFunction call and before the _start body pre-scan.
   private nullableVarInnerType: Map<string, WatType> = new Map();
+  /** N3 (arrays): names of `number[]` arrays that can hold `undefined` (as the tag): declared
+   *  `(number | undefined)[]` / `Array<number | undefined>`, or from `new Array(n)`. By name. */
+  private undefElemArrays = new Set<string>();
+  /** N3: `new Array(n)` was seen: the `__arr_undef__` helper is appended to the source. */
+  private needsArrUndef = false;
+  /** N3: `new Array(n).fill(v)` was seen: the `__arr_fill__` helper is appended. */
+  private needsArrFill = false;
+  /** N3: the source writes `undefined` (or holds holes): a computed number argument to an optional
+   *  number parameter is untagged ($__f64_untag, needsUntag). */
+  private untagArgs = false;
+  private needsUntag = false;
   /** sw51: set while emitting the value half of a flagged field store (no second intercept). */
   private inNullFieldStore = false;
   // Phase 24: MODULE-LEVEL `T | null` globals — name → inner type + whether the initialiser
@@ -9287,6 +9298,10 @@ ${arms.join("\n")}
     elemType: WatType,
     locals: Map<string, WatType> | undefined,
   ): string {
+    // N3: `undefined` in a number array is the tag
+    if (elemType === "f64" && (raw.trim() === "undefined" || raw.trim() === "void 0")) {
+      return UNDEF_TAG_WAT;
+    }
     const v = plainArrayLiteral(raw, elemType);
     if (v !== undefined) {
       if (elemType === "f64" || elemType === "f32") {
@@ -11045,6 +11060,19 @@ ${arms.join("\n")}
       const flag = this.nullTestWat(a, locals);
       if (flag) return `(select ${UNDEF_TAG_WAT} ${this.emitExpr(a, locals, "f64")} ${flag})`;
     }
+    // an element of an array that can hold `undefined`: the tag when missing or undefined
+    if (this.isUndefElemRead(a)) {
+      const u = this.arrOobTestWat(a, locals);
+      if (u) {
+        return `(if (result f64) ${u} (then ${UNDEF_TAG_WAT}) (else ${this.emitExpr(a, locals, "f64")}))`;
+      }
+    }
+    // anything else is a number: a tag it carries out of arithmetic (`a[i]! * 2`, whose NaN keeps
+    // the payload) is NaN, not undefined, past the callee's barrier
+    if (this.untagArgs && !/^[-+]?(?:\d[\d_]*\.?\d*(?:e[-+]?\d+)?|NaN|Infinity)$/i.test(a)) {
+      this.needsUntag = true;
+      return `(call $__f64_untag ${this.emitExpr(a, locals, "f64")})`;
+    }
     return undefined;
   }
 
@@ -11788,6 +11816,8 @@ ${prefixed}
           const t = watBaseType(
             (/^\w+$/.test(arg)
               ? this.nullableVarInnerType.get(arg)
+              : this.isUndefElemRead(arg)
+              ? "f64"
               : this.fieldOfExpr(arg, locals)?.type) ?? "i32",
           );
           const val = t === "f64"
@@ -12930,10 +12960,19 @@ ${prefixed}
           srcType = this.moduleGlobals.get(inner)!.type;
         } else {
           const sfM = inner.match(/^(\w+)\.(\w+)$/);
+          // an element of a number array is its element type (`a[i] as number` of an f64 array
+          // was converted as an i32: an invalid module)
+          const elM = inner.match(/^\(?\s*(\w+)\[[^\[\]]+\]\s*\)?$/);
+          const elAi = elM ? this.arrayVars.get(elM[1]!) : undefined;
           if (sfM) {
             const sv = this.structVars.get(sfM[1]);
             const field = sv?.def.fields.find((f) => f.name === sfM[2]);
             srcType = (field?.type as WatType) ?? defaultType;
+          } else if (
+            elAi && !elAi.isStringArr && !elAi.structTypeName && !elAi.is2D &&
+            /^(i32|i64|f32|f64)$/.test(elAi.elemType)
+          ) {
+            srcType = elAi.elemType as WatType;
           } else if (this.compoundExprIsAlwaysF64(inner)) {
             // Some compound forms are emitted as f64 REGARDLESS of the requested
             // defaultType (`**` → $mathlib_pow; most Math.* → native f64 ops), so the
@@ -14346,7 +14385,8 @@ ${prefixed}
       if (expr === "true") return `(${numType}.const 1)`;
       if (expr === "false") return `(${numType}.const 0)`;
       if (expr === "null") return `(${numType}.const 0)`;
-      if (expr === "undefined") return `(${numType}.const 0)`;
+      // N3: a number that is `undefined` is the tag (a flagged slot ignores the value)
+      if (expr === "undefined") return numType === "f64" ? UNDEF_TAG_WAT : `(${numType}.const 0)`;
     }
 
     // Identifier (local variable or parameter)
@@ -15057,8 +15097,13 @@ ${prefixed}
     // Evaluated entirely at compile time from the variable's known WAT type.
     {
       const typeofCmpRe =
-        /^typeof\s+(\w+)\s*(===|!==|==|!=)\s*["'](\w+)["']$|^["'](\w+)["']\s*(===|!==|==|!=)\s*typeof\s+(\w+)$/;
-      const tcm = expr.match(typeofCmpRe);
+        /^typeof\s+(\w+(?:\[[^\[\]]+\])?)\s*(===|!==|==|!=)\s*["'](\w+)["']$|^["'](\w+)["']\s*(===|!==|==|!=)\s*typeof\s+(\w+(?:\[[^\[\]]+\])?)$/;
+      const tcm0 = expr.match(typeofCmpRe);
+      // an element read is handled here only when its typeof is decided at run time (N3)
+      const tcm = tcm0 && (!(tcm0[1] ?? tcm0[6])!.includes("[") ||
+          this.typeofNullable((tcm0[1] ?? tcm0[6])!, locals))
+        ? tcm0
+        : null;
       if (tcm) {
         const varN = (tcm[1] ?? tcm[6])!;
         const op = (tcm[2] ?? tcm[5])!;
@@ -16038,14 +16083,33 @@ ${prefixed}
       base = locals.has(name) ? `(local.get $${name})` : `(global.get $${name})`;
     }
     if (!base) return undefined;
-    // a STATIC array (never resized) read at a literal index is decided now
     const lit = m[2]!.trim();
+    // N3: an array that can hold `undefined` also says so for an element that is the tag (read
+    // only when in range: past the end there is no element to load)
+    const tagged = ai && ai.elemType === "f64" && this.undefElemArrays.has(name);
+    const isTag = (idx: string) =>
+      `(i64.eq (i64.reinterpret_f64 (f64.load (i32.add ${base} (i32.add (i32.const 8) ` +
+      `(i32.shl ${idx} (i32.const 3)))))) ${UNDEF_TAG_BITS})`;
+    // a STATIC array (never resized) read at a literal index is decided now
     if (ai && !ai.dynamic && ai.ptr >= 0 && /^-?\d+$/.test(lit)) {
       const i = Number(lit);
-      return i >= 0 && i < ai.length ? `(i32.const 0)` : `(i32.const 1)`;
+      if (i < 0 || i >= ai.length) return `(i32.const 1)`;
+      return tagged ? isTag(`(i32.const ${i})`) : `(i32.const 0)`;
     }
     const idxW = this.emitExpr(lit, locals, "i32");
-    return `(i32.ge_u ${idxW} (i32.load ${base}))`;
+    const oob = `(i32.ge_u ${idxW} (i32.load ${base}))`;
+    return tagged ? `(if (result i32) ${oob} (then (i32.const 1)) (else ${isTag(idxW)}))` : oob;
+  }
+
+  /** N3: a for-of over a `number[]` that can hold `undefined`: its item is a nullable number. */
+  private forOfUndefItem(arr: string, elemType: WatType): boolean {
+    return elemType === "f64" && this.undefElemArrays.has(arr);
+  }
+
+  /** N3: `name[idx]` of a `number[]` that can hold `undefined` (undefElemArrays). */
+  private isUndefElemRead(e: string): boolean {
+    const m = e.trim().match(/^(\w+)\[([^\[\]]+)\]$/);
+    return !!m && this.undefElemArrays.has(m[1]!) && this.arrayVars.get(m[1]!)?.elemType === "f64";
   }
 
   /** sw51: the null test of a name or field access whose text form must read `null`: a nullable
@@ -16055,6 +16119,8 @@ ${prefixed}
     if (!/^(?:this|\w+)(?:\[[^\]]+\])?(?:\.\w+)*$/.test(e) || e === "null" || e === "undefined") {
       return undefined;
     }
+    // N3: an element of an array that can hold `undefined` (its kind: 2 when undefined)
+    if (this.isUndefElemRead(e)) return this.nullTestWat(e, locals);
     const t = /^\w+$/.test(e)
       ? this.nullableVarInnerType.get(e)
       : this.fieldOfExpr(e, locals)?.type;
@@ -16090,6 +16156,18 @@ ${prefixed}
     v: string,
     locals: Map<string, WatType>,
   ): { ptrWat: string; lenWat: string; test: (name: string) => string } | undefined {
+    // N3: an element of an array that can hold `undefined`: "undefined" or "number"
+    if (this.isUndefElemRead(v)) {
+      const u = this.arrOobTestWat(v.trim(), locals);
+      if (!u) return undefined;
+      const [np, nl] = this.allocString("number");
+      const [up, ul] = this.allocString("undefined");
+      return {
+        ptrWat: `(select (i32.const ${up}) (i32.const ${np}) ${u})`,
+        lenWat: `(select (i32.const ${ul}) (i32.const ${nl}) ${u})`,
+        test: (name) => name === "undefined" ? u : name === "number" ? `(i32.eqz ${u})` : `(i32.const 0)`,
+      };
+    }
     const inner = this.nullableVarInnerType.get(v);
     if (!inner || inner === "string") return undefined;
     const w = this.nullTestWat(v, locals);
@@ -21135,6 +21213,13 @@ ${prefixed}
           out.push(`${indent}  (loop ${loop}`);
           out.push(`${indent}    (br_if ${brk} (i32.ge_u (local.get ${idxVar}) ${lenWat}))`);
           out.push(`${indent}    (local.set $${itemName} ${elemLoadWat})`);
+          if (locals.has(`${itemName}__null`) && this.forOfUndefItem(arrName, elemType)) {
+            // N3: an element that is the tag is `undefined` (kind 2)
+            out.push(
+              `${indent}    (local.set $${itemName}__null (select (i32.const 2) (i32.const 0) ` +
+                `(i64.eq (i64.reinterpret_f64 (local.get $${itemName})) ${UNDEF_TAG_BITS})))`,
+            );
+          }
           out.push(`${indent}    (block ${cont}`);
           out.push(bodyWat);
           out.push(`${indent}    )`);
@@ -21879,6 +21964,12 @@ ${prefixed}
     )
   )`);
     if (this.needsStringHelpers) parts.push(this.getStringHelperWat());
+    // N3: a number that is not `undefined`: the tag's NaN becomes the plain NaN
+    if (this.needsUntag) {
+      parts.push(`  (func $__f64_untag (param $v f64) (result f64)
+    (select (f64.const nan) (local.get $v)
+      (i64.eq (i64.reinterpret_f64 (local.get $v)) ${UNDEF_TAG_BITS})))`);
+    }
     // getStringExtHelperWat() includes $__str_replace/$__str_split which depend on
     // $__str_indexof/$__str_gather from getStringOpHelperWat(), so emit op helpers together.
     if (this.needsStringOpHelpers || this.needsStrGatherHelper || this.needsStringExtHelpers) {
@@ -26267,6 +26358,11 @@ ${sum}
         } else if (!locals.has(foItemName)) {
           declaredLocals.push([foItemName, foElemType]);
           locals.set(foItemName, foElemType);
+          if (this.forOfUndefItem(foArrName, foElemType)) { // N3: x is `number | undefined`
+            this.nullableVarInnerType.set(foItemName, "f64");
+            declaredLocals.push([`${foItemName}__null`, "i32"]);
+            locals.set(`${foItemName}__null`, "i32");
+          }
         }
         this.registerForOfInstance(foItemName, foArrInfo?.structTypeName);
         // One cursor local per for…of statement — an upper bound on nesting depth, so the
@@ -27539,6 +27635,66 @@ ${sum}
       /(?:^|(?<=\n))(?:const|let|var)\s+(\w+)\s*=\s*function(\s*\()/gm,
       "function $1$2",
     );
+    // N3 (arrays): `(number | undefined)[]` / `Array<number | undefined>` is a `number[]` whose
+    // `undefined` element is the tag (UNDEF_TAG_WAT); its name goes in undefElemArrays. `new
+    // Array(n)` is a call of `__arr_undef__`, a helper appended below: n holes, each the tag.
+    this.src = rewriteOutsideStringsAndComments(this.src, (code) =>
+      code
+        .replace(
+          /\b(\w+)(\??)\s*:\s*(?:\(\s*(?:number\s*\|\s*undefined|undefined\s*\|\s*number)\s*\)\s*\[\]|Array\s*<\s*(?:number\s*\|\s*undefined|undefined\s*\|\s*number)\s*>)/g,
+          (_m, name: string, q: string) => {
+            this.undefElemArrays.add(name);
+            return `${name}${q}: number[]`;
+          },
+        )
+        // only where the declaration says `number[]` (another element type stays refused)
+        .replace(
+          /\b(\w+)(\s*:\s*(?:number\[\]|Array\s*<\s*number\s*>)\s*=\s*)new\s+Array\s*(?:<\s*number\s*>)?\s*\(([^()]+)\)(\s*\.\s*fill\s*\(([^()]+)\))?/g,
+          (_m, name: string, decl: string, n: string, fill: string | undefined, v: string) => {
+            if (fill) {
+              this.needsArrFill = true;
+              return `${name}${decl}__arr_fill__(${n.trim()}, ${v.trim()})`;
+            }
+            this.undefElemArrays.add(name);
+            this.needsArrUndef = true;
+            return `${name}${decl}__arr_undef__(${n.trim()})`;
+          },
+        )
+    );
+    // TypeScript's postfix non-null `x!` (right after a name, `]` or `)`; never `!=`) is no
+    // operation. Each operand dropped a trailing one, but `q[0]! - 2` was refused: its `-` read as
+    // a unary minus after `!`.
+    this.src = rewriteOutsideStringsAndComments(this.src, (code) => code.replace(/([\w\])])!(?!=)/g, "$1"));
+    // N3: the tag can reach a value only where the program writes `undefined` (or holds an array
+    // of holes); only then is a computed argument to an optional number untagged (undefTagArg)
+    this.untagArgs = this.undefElemArrays.size > 0;
+    rewriteOutsideStringsAndComments(this.src, (code) => {
+      if (/\bundefined\b|\bvoid\s+0\b/.test(code)) this.untagArgs = true;
+      return code;
+    });
+    // JavaScript's `new Array(n)`: a length that is not an integer in [0, 2^32) is a RangeError
+    const lenCheck = "  if (n < 0 || n !== Math.floor(n) || n >= 4294967296) {\n" +
+      '    throw new RangeError("Invalid array length");\n' +
+      "  }\n";
+    if (this.needsArrUndef) {
+      this.undefElemArrays.add("__au_r");
+      this.src += "\nfunction __arr_undef__(n: number): number[] {\n" + lenCheck +
+        "  const __au_r: number[] = [];\n" +
+        "  for (let __au_i: number = 0; __au_i < n; __au_i++) {\n" +
+        "    __au_r.push(undefined);\n" +
+        "  }\n" +
+        "  return __au_r;\n" +
+        "}\n";
+    }
+    if (this.needsArrFill) {
+      this.src += "\nfunction __arr_fill__(n: number, v: number): number[] {\n" + lenCheck +
+        "  const __af_r: number[] = [];\n" +
+        "  for (let __af_i: number = 0; __af_i < n; __af_i++) {\n" +
+        "    __af_r.push(v);\n" +
+        "  }\n" +
+        "  return __af_r;\n" +
+        "}\n";
+    }
     // Phase 40: extract external interface declarations before any other parse pass.
     this.parseExternalDeclarations();
     this.parseEnums();
@@ -28385,6 +28541,11 @@ ${sum}
           } else if (!startLocals.has(foItemName2)) {
             startDeclaredLocals.push([foItemName2, foElemType2]);
             startLocals.set(foItemName2, foElemType2);
+            if (this.forOfUndefItem(foArrName2, foElemType2)) { // N3 (as the function pre-scan)
+              this.nullableVarInnerType.set(foItemName2, "f64");
+              startDeclaredLocals.push([`${foItemName2}__null`, "i32"]);
+              startLocals.set(`${foItemName2}__null`, "i32");
+            }
           }
           this.registerForOfInstance(foItemName2, foArrInfo2?.structTypeName);
           // One cursor local per for…of statement (see the matching emitFunction pre-scan).
