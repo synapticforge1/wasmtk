@@ -6,7 +6,15 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-10, latest: review round 7 done, full gate GREEN on `review/2026-12-10`, Deno 2.9.9
+> **2026-12-14, latest: BG1 (checked bigint), full gate GREEN on `feat/number-model-c-2026-12-11`
+> (`bb168237`), Deno 2.9.9.** wasi **526/526** (+1: `4s_BigIntChecked`) · golden **585** / 0
+> diverged (8 re-recorded: the checked `$__big_*` calls and helpers, the old `$__i64_pow` /
+> shift helpers gone, string addresses moved) · wast 64,506 / 0 / 22 ALL CLEAN · cross-check
+> **1419** (+3: 4s on wasmtime and wasmer `match`, wazero `reject`, the exception tag) · pncheck
+> plain 444 / 460, `--n5` 460 / 477 · every other suite at its count. Steps B–E's counts between
+> 2026-12-10 and now: next-work-number-model.md.
+
+> **2026-12-10: review round 7 done, full gate GREEN on `review/2026-12-10`, Deno 2.9.9
 > (V8 15.8).** wasi **514/514** (+1: `4n_F32RemainderExact`) · golden **573** / 0 diverged · wast
 > 64,506 / 0 / **22** ALL CLEAN (+6 skips: V8 15.8 refuses 6 assembled custom-descriptors modules
 > of a newer proposal revision; 4 entries re-baselined) · cross-check **1389** (+3, 4n × 3, all

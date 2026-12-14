@@ -134,7 +134,9 @@ batch, where all three tests passed first try and a full run was started needles
   line per entry/section. `deno run -A`, ~16s. Proven by inversion (a planted golden edit; a real
   emitter change, caught in corpus and pipeline entries) — Its own trigger: **every Phase 1–3
   modularization commit** (must show ZERO diff), and any `src/wasic.ts` / `src/console_log.ts`
-  change (the diff must show ONLY the intended change, then re-record). NOT a gate on a fresh clone:
+  change (the diff must show ONLY the intended change, then re-record). It prints only the FIRST
+  changed line, so to classify a change copy `tests/.golden/` aside, `--record`, and diff the two
+  trees whole (2026-12-14, BG1); `--record <regex>` rewrites only the matched entries. NOT a gate on a fresh clone:
   record first
 - `witgen_tests` (2026-09-28) — Exercises: `.wit` auto-emission (`src/witgen.ts`) through the real
   CLI: `convert x.wat`, `wasic x.wat`, `wasmbundle`; types and names parse in bindgen's `parseWit`;

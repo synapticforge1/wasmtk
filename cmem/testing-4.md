@@ -23,6 +23,10 @@ deno run … tests/engine_cross_check_tests.ts --filter "^15_"          # scope 
 deno run … tests/engine_cross_check_tests.ts --update-baseline        # re-record deliberately
 ```
 
+⚠️ `--update-baseline` writes only the modules it ran: with `--filter` it DROPS every other
+module from the baseline (2026-12-14, checked in the code). Re-record without a filter, then
+read `git diff tests/engine_baseline.json`: it must show only the pairs meant to change.
+
 Runs every built `.wasm` on V8 (`wasmtk run`) and on each engine present, comparing stdout
 byte-for-byte. Per-module, per-engine expectations live in **`tests/engine_baseline.json`**; a module
 that regresses fails, and one that IMPROVES fails too until re-recorded — same discipline as
