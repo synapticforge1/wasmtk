@@ -1,4 +1,5 @@
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // #14 Route A 2f.3 — dynrt built-in STRING METHODS (stdlib increment). Compiles the dynrt library (modc)
 // + a self-checking driver (wasic), then runs it. The driver traps on any wrong result, so a clean `run`
 // proves the string-method surface in eval source: charAt / charCodeAt / toUpperCase / toLowerCase /

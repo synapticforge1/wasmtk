@@ -84,11 +84,15 @@ m.dispose();
 const ozCode = await runExit(oz, "post-Oz");
 if (ozCode !== WANT) {
   console.error(`\n[1] -Oz MISCOMPILES try_table: exit ${ozCode}, want ${WANT}.`);
-  console.error("    Reinstate the try_table -Oz skip in src/wasic.ts (watToOptimisedWasm's history");
+  console.error(
+    "    Reinstate the try_table -Oz skip in src/wasic.ts (watToOptimisedWasm's history",
+  );
   console.error("    comment) and report it to binaryang, then run the FULL gate.");
   process.exit(1);
 }
 
 console.log(`\n[0] -Oz is safe for try_table (both sides exit ${WANT}); the skip stays removed.`);
-console.log("    Necessary, not sufficient: 15_Exceptions / 15_LexicalShadowing_Stress in the full");
+console.log(
+  "    Necessary, not sufficient: 15_Exceptions / 15_LexicalShadowing_Stress in the full",
+);
 console.log("    gate are the real acceptance test.");

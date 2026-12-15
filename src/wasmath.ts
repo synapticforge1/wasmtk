@@ -25,6 +25,11 @@
  * Deno, the same library compiled programs link, so they agree to the bit; plain `Math.sin` in
  * Deno is V8's and may differ by one ulp. `wasmtk wasic` and `modc` lower every call.
  *
+ * **Deprecated since 4.0.0** (decision N4): `i32`, `u32`, `f32` and `f64` are read as `number`,
+ * so a program gets JavaScript's results without wasMath. Its calls still compile to their wasm
+ * instruction; the module is removed in a later major release.
+ *
+ * @deprecated since 4.0.0: write plain TypeScript; wasMath is removed in a later major release.
  * @module
  */
 
@@ -196,7 +201,10 @@ function truncToU64Sat(x: number): bigint {
 // ── f64 ───────────────────────────────────────────────────────────────────────────────────────
 
 /** Double-precision operations: JavaScript's own arithmetic and `Math`, plus the wasm operations
- *  JavaScript has no spelling for. In wasm the `Math` functions are bit-exact to V8's. */
+ *  JavaScript has no spelling for. In wasm the `Math` functions are bit-exact to V8's.
+ *  @deprecated since 4.0.0: an `i32` / `f64` is a `number` (the number model); write the wasm
+ *  result as plain TypeScript (`Math.trunc(a / b)`, `(a + b) | 0`, `Math.fround(x)`). wasMath is
+ *  removed in a later major release. */
 export const f64 = {
   E: Math.E,
   LN10: Math.LN10,
@@ -284,7 +292,10 @@ const fr = Math.fround;
 
 /** Single-precision operations. `add` `sub` `mul` `div` `sqrt` are exact (an f64 result rounded
  *  to f32 equals the f32 operation for these five); the functions wasm does not have are DEFINED
- *  as the f64 result rounded to f32, in both. */
+ *  as the f64 result rounded to f32, in both.
+ *  @deprecated since 4.0.0: an `i32` / `f64` is a `number` (the number model); write the wasm
+ *  result as plain TypeScript (`Math.trunc(a / b)`, `(a + b) | 0`, `Math.fround(x)`). wasMath is
+ *  removed in a later major release. */
 export const f32 = {
   /** An f32 value: `x` rounded once to single precision (`f32.demote_f64`). */
   from: (a: number): number => fr(a),
@@ -367,7 +378,10 @@ function powI32(x: number, e: number): number {
   return r;
 }
 
-/** 32-bit integer operations on `number`s. Arguments are taken as int32 (`| 0`). */
+/** 32-bit integer operations on `number`s. Arguments are taken as int32 (`| 0`).
+ *  @deprecated since 4.0.0: an `i32` / `f64` is a `number` (the number model); write the wasm
+ *  result as plain TypeScript (`Math.trunc(a / b)`, `(a + b) | 0`, `Math.fround(x)`). wasMath is
+ *  removed in a later major release. */
 export const i32 = {
   add: (a: number, b: number): number => ((a | 0) + (b | 0)) | 0,
   sub: (a: number, b: number): number => ((a | 0) - (b | 0)) | 0,
@@ -437,7 +451,10 @@ export const i32 = {
 
 // ── u32 (the unsigned view of i32) ───────────────────────────────────────────────────────────
 
-/** The unsigned view of the same 32 bits: results are `number`s in [0, 2³²). */
+/** The unsigned view of the same 32 bits: results are `number`s in [0, 2³²).
+ *  @deprecated since 4.0.0: an `i32` / `f64` is a `number` (the number model); write the wasm
+ *  result as plain TypeScript (`Math.trunc(a / b)`, `(a + b) | 0`, `Math.fround(x)`). wasMath is
+ *  removed in a later major release. */
 export const u32 = {
   /** The same bits read unsigned: `x >>> 0`. */
   from: (a: number): number => a >>> 0,
@@ -482,7 +499,10 @@ function powI64(x: bigint, e: bigint): bigint {
 }
 
 /** 64-bit integer operations on `bigint`s, wrapped to 64 bits (`BigInt.asIntN(64, …)`).
- *  JavaScript's bigint is unbounded; these are not. */
+ *  JavaScript's bigint is unbounded; these are not.
+ *  @deprecated since 4.0.0: an `i32` / `f64` is a `number` (the number model); write the wasm
+ *  result as plain TypeScript (`Math.trunc(a / b)`, `(a + b) | 0`, `Math.fround(x)`). wasMath is
+ *  removed in a later major release. */
 export const i64 = {
   /** An i64 value: `x` wrapped to 64 bits. */
   from: (a: bigint): bigint => wrap64(a),
@@ -568,7 +588,10 @@ export const i64 = {
 
 // ── u64 (the unsigned view of i64) ───────────────────────────────────────────────────────────
 
-/** The unsigned view of the same 64 bits: results are `bigint`s in [0, 2⁶⁴). */
+/** The unsigned view of the same 64 bits: results are `bigint`s in [0, 2⁶⁴).
+ *  @deprecated since 4.0.0: an `i32` / `f64` is a `number` (the number model); write the wasm
+ *  result as plain TypeScript (`Math.trunc(a / b)`, `(a + b) | 0`, `Math.fround(x)`). wasMath is
+ *  removed in a later major release. */
 export const u64 = {
   /** The same bits read unsigned: `BigInt.asUintN(64, x)`. */
   from: (a: bigint): bigint => wrapU64(a),

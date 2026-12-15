@@ -1,4 +1,5 @@
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // #14 Route A 2e.8 — dynrt CLASSES (built on 2f.1 this+prototype). Compiles the dynrt library (modc) +
 // a self-checking driver (wasic), then runs it. The driver traps on any wrong result, so a clean `run`
 // proves: `class Name { constructor(p){…} method(p){…} }` builds a class value; `new Name(args)` makes

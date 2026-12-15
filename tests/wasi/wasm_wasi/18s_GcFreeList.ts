@@ -12,5 +12,6 @@
 // Uses @test-pipeline because the intrinsics aren't valid native TS (so run-ts is skipped).
 //
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // @step wasic ../wasm_wasi_bundle/gc_bundle/freelist.ts
 // @step run ../wasm_wasi_bundle/gc_bundle/freelist.wasm

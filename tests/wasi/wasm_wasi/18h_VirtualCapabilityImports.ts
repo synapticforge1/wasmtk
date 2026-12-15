@@ -11,5 +11,6 @@
 // over the shared heap when pulled in through the virtual-import path.
 //
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // @step wasic ../wasm_wasi_bundle/vcap_bundle/main_wasic.ts
 // @step run ../wasm_wasi_bundle/vcap_bundle/main_wasic.wasm

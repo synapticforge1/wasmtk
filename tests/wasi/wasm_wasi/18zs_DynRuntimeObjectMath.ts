@@ -1,4 +1,5 @@
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // #14 Route A 2f.4 — dynrt Object + Math statics (stdlib increment). Compiles the dynrt library (modc) +
 // a self-checking driver (wasic), then runs it. The driver traps on any wrong result, so a clean `run`
 // proves the namespace-static surface in eval source: Math.floor/ceil/round/trunc/abs/sqrt/sign/min/max/

@@ -106,7 +106,8 @@ try {
       : ["run", ...perms, `tests/${s}`, ...(s === "wasi_tests.ts" ? ["tests/wasi/wasm_wasi"] : [])];
     const t0 = Date.now();
     const r = await run("deno", args, clone);
-    const plain = r.out.replace(/\x1b\[[0-9;]*m/g, "").trim().split("\n");
+    const plain = r.out.replace(new RegExp(String.fromCharCode(27) + "\\[[0-9;]*m", "g"), "").trim()
+      .split("\n");
     const summary = plain.filter((l) => /pass|fail|skip|clean|baseline|ok \||error/i.test(l))
       .slice(-4);
     // A red suite keeps its failure lines too: a red row has to be classified from them.

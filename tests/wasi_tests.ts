@@ -64,12 +64,14 @@ async function runStep(
   expectedFail = false,
   capture = false,
   expectExit = 0,
+  env?: Record<string, string>,
 ): Promise<StepResult> {
   console.log(blue(`  [${label}]`), dim(`${cmd} ${args.join(" ")}`));
 
   try {
     const child = new Deno.Command(cmd, {
       args,
+      env,
       stdout: capture ? "piped" : "inherit",
       stderr: "inherit",
     }).spawn();
@@ -318,10 +320,18 @@ async function startTestSuite() {
     if (pipeline !== null) {
       let allPipelinePassed = true;
       let failedPipelineStep = "";
+      // step F (owner, 2026-12-15: "Internal typed build"): a pipeline that builds or drives
+      // wasmtk's OWN runtime libraries, written in the typed dialect (i32 pointers), runs with
+      // the number model's aliases kept; not a user option
+      const typedEnv = (await Deno.readTextFile(tsPath)).split("\n").slice(0, 40)
+          .some((l) => /\/\/\s*@typed-runtime\b/.test(l))
+        ? { WASMTK_NUMBER_MODEL: "0" }
+        : undefined;
+      if (typedEnv) console.log(dim("  (typed runtime: WASMTK_NUMBER_MODEL=0)"));
       for (const step of pipeline) {
         const resolvedArgs = step.args.map((a) => resolvePipelineArg(a, resolvedPath));
         const [subCmd, ...stepArgs] = resolvedArgs;
-        const r = await runStep(step.label, WASMTK_BIN, [subCmd, ...stepArgs]);
+        const r = await runStep(step.label, WASMTK_BIN, [subCmd, ...stepArgs], false, false, 0, typedEnv);
         if (!r.success) {
           allPipelinePassed = false;
           failedPipelineStep = step.label;

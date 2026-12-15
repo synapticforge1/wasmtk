@@ -248,3 +248,17 @@ table/type ref would dangle), and `main.ts` surfaces thrown errors as a clean `â
   advisory, 2 when the check could not run (offline, a bad answer): a gate that cannot read its
   answer never passes. Positive control: `minimist@1.2.5` â†’ GHSA-xvch-5gv4-984h, exit 1.
 
+- **Step F: wasmtk's own runtime libraries keep the typed dialect, internally (owner,
+  2026-12-15, asked, chose "Internal typed build").** N5 becomes the only behaviour for programs;
+  the shipped capability sources (dynrt, set, map, json, regex, date: about 7,300 lines of i32
+  pointers and `ptr as unknown as i32[]`, 156 errors in dynrt under N5) and the pipeline fixtures
+  that build them compile with the aliases kept, through an internal switch the build script and
+  the test harness set. Never a user option. Not chosen: porting the runtime to `number` (a large,
+  risky port, slower runtime); a user-visible `// @wasmtk-typed` marker (reopens N2 / N5).
+  As built: `// @typed-runtime` in a pipeline test (the 44 `18*` tests on wasmtk's own runtime,
+  18e and 18g included) runs its steps with `WASMTK_NUMBER_MODEL=0`; golden_wat_tests.ts does the
+  same, so the frozen WAT is the build that ships. The typed build is byte-identical to main's.
+- **`deno fmt` covers `scripts/` except two paths (owner, 2026-12-15: "better to fix now than
+  later").** `scripts/phase0/` holds bug repros kept exactly as found; `scripts/check-cmem.ts` is a
+  stamped copy of `workspace/tools/check-cmem.ts` (byte-identical), formatted at its source or not
+  at all. Every other script is formatted (12 were not).

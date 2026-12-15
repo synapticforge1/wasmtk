@@ -13,6 +13,7 @@
 // alive (else its memory would be reused). Integrity-checked; self-checks via trap.
 //
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // @step modc ../wasm_wasi_bundle/dynrt_bundle/dynrt_lib_modc.ts
 // @step wasic ../wasm_wasi_bundle/dynrt_eval_bundle/main_gcpin.ts
 // @step run ../wasm_wasi_bundle/dynrt_eval_bundle/main_gcpin.wasm

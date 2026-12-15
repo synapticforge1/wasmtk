@@ -13,6 +13,7 @@
 // value held in a rooted env survives intact, and reclaimed blocks are reused by later allocations.
 //
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // @step modc ../wasm_wasi_bundle/dynrt_bundle/dynrt_lib_modc.ts
 // @step wasic ../wasm_wasi_bundle/dynrt_eval_bundle/main_gccollect.ts
 // @step run ../wasm_wasi_bundle/dynrt_eval_bundle/main_gccollect.wasm

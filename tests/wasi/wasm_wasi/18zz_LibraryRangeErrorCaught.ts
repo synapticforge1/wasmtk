@@ -4,6 +4,7 @@
 // merge relocates none of its constants (sw138). Self-checking via trap-on-failure.
 //
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // @step modc ../wasm_wasi_bundle/i32check_bundle/sq_lib_modc.ts
 // @step wasic ../wasm_wasi_bundle/i32check_bundle/main_wasic.ts
 // @step run ../wasm_wasi_bundle/i32check_bundle/main_wasic.wasm

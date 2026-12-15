@@ -47,9 +47,12 @@ const check = (name: string, ok: boolean, detail: string) => {
   console.log(
     `${ok ? "ok  " : "FAIL"} ${name}${
       // the head and the END of the output: a refusal's reason is usually its last line
-      ok ? "" : `\n     ${(detail.length > 900 ? detail.slice(0, 300) + "\n…\n" + detail.slice(-600) : detail)
-        .replace(/\n/g, "\n     ")}`
-    }`,
+      ok
+        ? ""
+        : `\n     ${
+          (detail.length > 900 ? detail.slice(0, 300) + "\n…\n" + detail.slice(-600) : detail)
+            .replace(/\n/g, "\n     ")
+        }`}`,
   );
 };
 
@@ -227,8 +230,14 @@ await run("git", ["tag", "-d", "v99.0.0"]);
 // the clone only, under the noreply identity, and the clone is deleted.
 const commit = (msg: string) =>
   run("git", [
-    "-c", "user.email=81428316+jrmarcum@users.noreply.github.com", "-c", "user.name=gate",
-    "commit", "--quiet", "-am", msg,
+    "-c",
+    "user.email=81428316+jrmarcum@users.noreply.github.com",
+    "-c",
+    "user.name=gate",
+    "commit",
+    "--quiet",
+    "-am",
+    msg,
   ]);
 await run("git", ["tag", "v99.0.0"]);
 await writeFile(wast, unexported);
@@ -243,7 +252,10 @@ check(
 await reset();
 await run("git", ["tag", "-d", "v99.0.0"]);
 // Deprecate isList, re-baseline, commit, and tag THAT as the release; then remove it.
-const deprecated = src.replace("export const isList =", "/**\n * @deprecated gate test\n */\nexport const isList =");
+const deprecated = src.replace(
+  "export const isList =",
+  "/**\n * @deprecated gate test\n */\nexport const isList =",
+);
 if (deprecated === src) throw new Error("test edit did nothing: `export const isList =` not found");
 await writeFile(wast, deprecated);
 await surface("--record");

@@ -74,7 +74,9 @@
     "exclude": [
       "src/wasm/",
       "**/*.md",
-      "api-surface.json"
+      "api-surface.json",
+      "scripts/phase0/",
+      "scripts/check-cmem.ts"
     ]
   }
 }

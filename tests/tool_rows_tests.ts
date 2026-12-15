@@ -242,16 +242,17 @@ try {
   console.log("── an uncaught exception from a library is named, as JavaScript would (review B4) ──");
   await Deno.writeTextFile(
     join(dir, "ovf.ts"),
-    `type i32 = number;\nexport function add(a: i32, b: i32): i32 {\n  return a + b;\n}\n`,
+    // Step F: an i32 is a number, so an overflow is no longer a RangeError; the library throws one.
+    `type i32 = number;\nexport function add(a: i32, b: i32): i32 {\n  const r: number = a + b;\n  if (r > 2147483647) throw new RangeError("the sum does not fit an i32");\n  return r;\n}\n`,
   );
   await step(["modc", "ovf.ts"], dir);
-  await expectOut("mod: an i32 add that fits", ["mod", "ovf.wasm", "add", "2", "3"], dir, "5");
+  await expectOut("mod: an add that fits", ["mod", "ovf.wasm", "add", "2", "3"], dir, "5");
   await expectExit(
-    "mod: an i32 overflow prints the RangeError's message, exit 1",
+    "mod: a library's uncaught RangeError prints its message, exit 1",
     ["mod", "ovf.wasm", "add", "2147483647", "1"],
     dir,
     1,
-    /RangeError: the result of '\+' does not fit an i32/,
+    /RangeError: the sum does not fit an i32/,
   );
 
   console.log("── wasic validates the module it builds (number model, step A) ──");
@@ -268,20 +269,14 @@ try {
   );
   check("…and no .wasm is written", !(await exists(join(dir, "badtype.wasm"))), "badtype.wasm exists");
 
-  console.log("── a fraction from '**' into an i32 fails loudly (review RB1; it truncated 2 ** -1 to 0) ──");
+  console.log("── '**' gives JavaScript's result: an i32 is a number (step F; RB1 truncated 2 ** -1 to 0) ──");
   await Deno.writeTextFile(
     join(dir, "pw.ts"),
     `type i32 = number;\nexport function pe(a: i32, b: i32): i32 {\n  return a ** b;\n}\n`,
   );
   await step(["modc", "pw.ts"], dir);
   await expectOut("mod: an integer power into an i32", ["mod", "pw.wasm", "pe", "3", "4"], dir, "81");
-  await expectExit(
-    "mod: 2 ** -1 (0.5) into an i32 is a RangeError, exit 1",
-    ["mod", "pw.wasm", "pe", "2", "-1"],
-    dir,
-    1,
-    /RangeError: the result of '\*\*' does not fit an i32/,
-  );
+  await expectOut("mod: 2 ** -1 is 0.5, as in JavaScript", ["mod", "pw.wasm", "pe", "2", "-1"], dir, "0.5");
 
   console.log("── a bindgen binding links a camelCase host import and loads a path or a view (ld82, ld83) ──");
   await step(["modc", "hostlib.ts"], dir);

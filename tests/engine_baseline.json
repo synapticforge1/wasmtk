@@ -874,15 +874,20 @@
     "wasmer": "match",
     "wazero": "match"
   },
-  "30_I32ArithmeticIsJavaScripts": {
+  "30_I32AliasIsNumber": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "reject"
+  },
+  "30_I32AliasIsNumberWithoutTry": {
     "wasmtime": "match",
     "wasmer": "match",
     "wazero": "match"
   },
-  "30_I32OverflowThrows": {
+  "30_I32ArithmeticIsJavaScripts": {
     "wasmtime": "match",
-    "wasmer": "reject",
-    "wazero": "reject"
+    "wasmer": "match",
+    "wazero": "match"
   },
   "30_InterfaceInheritance": {
     "wasmtime": "match",
@@ -1554,6 +1559,26 @@
     "wasmer": "match",
     "wazero": "reject"
   },
+  "4v_ArrayLiteralReceivers": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4v_BigIntArrayHelpersConcat": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4v_ConsoleArrayValues": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4v_FunctionValueConventions": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "51_AtCharCodeChain": {
     "wasmtime": "match",
     "wasmer": "match",
@@ -1845,6 +1870,11 @@
     "wazero": "match"
   },
   "5h_ClosureResultTypes": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "5h_LocalClosureSharesF32Alias": {
     "wasmtime": "match",
     "wasmer": "match",
     "wazero": "match"

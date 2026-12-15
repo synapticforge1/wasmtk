@@ -216,6 +216,11 @@ The full wasi suite takes **>10 minutes**, so iterating on it while fixing is wa
    changed. Iterate here until they all pass.
 2. **Regression phase** — only then run the whole suite set (below) to catch what the fix disturbed.
 
+**Never `deno fmt` `src/wasic.ts` or `src/console_log.ts` whole** (2026-12-15): they are not
+fmt-clean at HEAD, so it reformats hundreds of lines that are not yours. Format only your hunks:
+fmt a copy of HEAD and a copy of yours, `diff -u` the two, `patch` that onto HEAD's text, and
+check that fmt of the result equals fmt of yours.
+
 ### Deriving the affected set
 
 The runner's filter is a regex tested against the **full filename including `.ts`**
@@ -262,6 +267,10 @@ Per the regression-gate trigger in [INDEX.md](INDEX.md): when a bug is found/fix
 **Entry condition: a `src/` file changed.** No bug found and no source edit → skip this section
 entirely (owner directive 2026-07-30). New test files alone cannot regress the corpus, and the wasi
 suite alone costs >10 minutes.
+
+**Run it with `bun scripts/gate.ts`** (2026-12-15): the order below, timed against
+`tests/run_times.json`, warning when a run is past its usual time (run-times.md). The list stays
+as the record of what each step checks.
 
 Order that works:
 

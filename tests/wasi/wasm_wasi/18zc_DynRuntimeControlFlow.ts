@@ -7,6 +7,7 @@
 // proves the new control-flow forms.
 //
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // @step modc ../wasm_wasi_bundle/dynrt_bundle/dynrt_lib_modc.ts
 // @step wasic ../wasm_wasi_bundle/dynrt_eval_bundle/main_loops.ts
 // @step run ../wasm_wasi_bundle/dynrt_eval_bundle/main_loops.wasm

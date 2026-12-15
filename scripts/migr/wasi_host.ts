@@ -29,6 +29,7 @@ class Exit {
   }
 }
 
+// deno-lint-ignore prefer-const -- set once at instantiation (below), after the closures that read it
 let memory: WebAssembly.Memory | undefined;
 const view = () => new DataView(memory!.buffer);
 const bytes = () => new Uint8Array(memory!.buffer);

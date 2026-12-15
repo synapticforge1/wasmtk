@@ -2,9 +2,12 @@
  * src/number_model.ts — the number model's N5 (owner, 2026-11-20): the wasMath aliases `i32`,
  * `u32`, `f32` and `f64` are read as what they are in TypeScript, `number`.
  *
- * Staged behind an INTERNAL switch until step F (owner, 2026-12-11: "Internal switch"): off by
- * default, on with the environment variable `WASMTK_NUMBER_MODEL=1`, which `pncheck` and the
- * benchmarks set. Not a user option: step F makes it the only behaviour and removes the switch.
+ * Step F (4.0.0) made it the behaviour. Staged before that behind an internal switch (owner,
+ * 2026-12-11: "Internal switch"); the switch stays only the other way round, for wasmtk's OWN
+ * runtime libraries (owner, 2026-12-15: "Internal typed build"): their sources are written in the
+ * typed dialect (i32 pointers), so their `modc` build (scripts/gen_caps_bytes.ts says how) and
+ * the wasi suite's `@typed-runtime` pipelines set `WASMTK_NUMBER_MODEL=0`. Not a user option: it
+ * is not documented for programs.
  *
  * A source pre-pass, before wasic parses: each alias token in a TYPE position becomes `number`, and
  * a `type i32 = number;` declaration goes. Strings, comments and template text are kept; so are a
@@ -18,9 +21,9 @@
 
 import { host } from "./host.ts";
 
-/** True when the number model's N5 is switched on for this process (`WASMTK_NUMBER_MODEL=1`). */
+/** True unless this process builds wasmtk's own typed runtime (`WASMTK_NUMBER_MODEL=0`). */
 export function numberModelOn(): boolean {
-  return host.env.get("WASMTK_NUMBER_MODEL") === "1";
+  return host.env.get("WASMTK_NUMBER_MODEL") !== "0";
 }
 
 const ALIASES = /^(i32|u32|f32|f64)\b/;

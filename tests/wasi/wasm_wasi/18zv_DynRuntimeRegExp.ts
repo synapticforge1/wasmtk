@@ -1,4 +1,5 @@
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // #14 Route A 2f.7 — dynrt RegExp (last f-series stdlib bridge). Compiles the dynrt library (modc) + a
 // self-checking driver (wasic), then runs it. The driver traps on any wrong result, so a clean `run`
 // proves the RegExp surface in eval source: `new RegExp(pat)` + a compact backtracking matcher (literals,

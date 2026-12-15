@@ -13,7 +13,19 @@ const gens: Array<() => Elem> = [
   () => Math.floor(rnd() * 2147483647) * (rnd() < 0.5 ? -1 : 1),
   () => rnd() * 1000,
   () => (rnd() < 0.5 ? -0 : 1.5),
-  () => ["a", "bb", "ccc", "hello world", 'q"uote', "it's", 'b"o\'th', "tab\there", "nl\nx", "back\\slash"][Math.floor(rnd() * 10)],
+  () =>
+    [
+      "a",
+      "bb",
+      "ccc",
+      "hello world",
+      'q"uote',
+      "it's",
+      "b\"o'th",
+      "tab\there",
+      "nl\nx",
+      "back\\slash",
+    ][Math.floor(rnd() * 10)],
   () => rnd() < 0.5,
 ];
 let bad = 0, n = 0;

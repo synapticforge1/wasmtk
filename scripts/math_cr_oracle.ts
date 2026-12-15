@@ -27,7 +27,7 @@ export function toBig(x: number): bigint {
   const b = dv.getBigUint64(0);
   const sign = (b >> 63n) ? -1n : 1n;
   const exp = Number((b >> 52n) & 0x7ffn);
-  let mant = b & 0xfffffffffffffn;
+  const mant = b & 0xfffffffffffffn;
   let e2: number, m: bigint;
   if (exp === 0) {
     m = mant;
@@ -48,7 +48,7 @@ export function roundScaled(a: bigint, e: number): number {
   const bl = a.toString(2).length;
   const msbExp = bl - 1 + e;
   if (msbExp > 1023) return neg ? -Infinity : Infinity;
-  let keep = msbExp >= -1022 ? 53 : 53 - (-1022 - msbExp);
+  const keep = msbExp >= -1022 ? 53 : 53 - (-1022 - msbExp);
   if (keep < 1) { // below the smallest subnormal
     const cmpExp = -1075 - e;
     if (cmpExp < 0) return neg ? -Number.MIN_VALUE : Number.MIN_VALUE;
@@ -176,7 +176,7 @@ export function crRound(hi: number, lo: number, k: number): number {
   // normal: round-then-scale
   else { // subnormal: round (hi+lo)*2^(k+1074) to nearest even integer, then *2^-1074
     const j = k + 1074;
-    let whi = scalbn(hi, j), wlo = scalbn(lo, j);
+    const whi = scalbn(hi, j), wlo = scalbn(lo, j);
     let fl = Math.floor(whi);
     let frac = (whi - fl) + wlo;
     while (frac >= 1) {
@@ -224,8 +224,8 @@ export function expOracle(x: number): number {
   if (x === Infinity) return Infinity;
   if (x === -Infinity) return 0;
   const xs = toBig(x);
-  let k = (xs * 2n + (xs >= 0n ? LN2 : -LN2)) / (2n * LN2);
-  let r = xs - k * LN2;
+  const k = (xs * 2n + (xs >= 0n ? LN2 : -LN2)) / (2n * LN2);
+  const r = xs - k * LN2;
   let term = SCALE, sum = SCALE;
   for (let n = 1n; n < 80n; n++) {
     term = (term * r) >> P;
@@ -248,7 +248,7 @@ function decompBig(x: number): { m: bigint; e: number } {
   dv.setFloat64(0, x);
   const b = dv.getBigUint64(0);
   const exp = Number((b >> 52n) & 0x7ffn);
-  let mant = b & 0xfffffffffffffn;
+  const mant = b & 0xfffffffffffffn;
   let e2: number, mm: bigint;
   if (exp === 0) {
     mm = mant;
@@ -277,7 +277,7 @@ function atanh2(s: bigint): bigint {
 }
 function roundBig(total: bigint): number {
   const neg = total < 0n;
-  let a = neg ? -total : total;
+  const a = neg ? -total : total;
   if (a === 0n) return 0;
   const bl = a.toString(2).length;
   const e2 = bl - 1 - Number(P);

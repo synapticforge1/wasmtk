@@ -624,6 +624,141 @@ function toKebabCase(s: string): string {
     .toLowerCase();
 }
 
+/** The element type of an array literal whose elements are all literals of one kind, else undefined. */
+function literalArrayElemType(elems: string[]): string | undefined {
+  if (elems.length === 0) return undefined;
+  const all = (re: RegExp) => elems.every((e) => re.test(e));
+  if (all(/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/)) return "number";
+  if (all(/^-?\d+n$/)) return "bigint";
+  if (all(/^(?:true|false)$/)) return "boolean";
+  if (all(/^(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')$/)) return "string";
+  return undefined;
+}
+
+/** sw226: a declared number, bigint or boolean (a class, interface or enum name is not one). */
+const SCALAR_TS_TYPE = /^(?:number|bigint|boolean|i32|u32|i64|u64|f32|f64)$/;
+
+const LITERAL_RECEIVER_MEMBER =
+  /^\s*\.\s*(?:map|filter|reduce|reduceRight|some|every|find|findIndex|findLast|findLastIndex|indexOf|lastIndexOf|includes|join|slice|concat|reverse|sort|toSorted|toReversed|forEach|flat|flatMap|at|fill|length)\b/;
+
+/**
+ * sw231: a method (or `.length`) on an array LITERAL, `[1, 2].map(f)`, is the same call on a variable
+ * holding it. The declaration paths read `= [1, 2]` as the whole initializer and dropped the `.map(f)`,
+ * so the literal came back unchanged. Each such literal whose elements are all literals of one kind
+ * is bound to a temporary declared on its own line just before the statement:
+ * `const __alit0: number[] = [1, 2];` then `const r: number[] = __alit0.map(f)`. (On the statement's
+ * own line it was lost when the statement went on past that line, `… __alit0.forEach((n) => {`.)
+ * Only a line that begins a statement is rewritten, and only a literal outside any `{` opened and any
+ * arrow begun on that line, so the temporary is evaluated exactly once where the literal was.
+ * A literal that begins a declaration's initializer but cannot be bound (an element that is a name or
+ * an expression, or a declaration inside a one-line block) is added to `refused`, for an error.
+ */
+function hoistArrayLiteralReceivers(src: string, refused?: string[]): string {
+  if (!/\]\s*\./.test(src)) return src;
+  const lines = src.split("\n");
+  const stmtStart =
+    /^(?:(?:export\s+)?(?:const|let|var)\s|return\b|console\.|if\s*\(|\[|(?!(?:for|while|switch|do|else|catch|function|class)\b)[A-Za-z_$][\w$.]*\s*(?:[-+*/]?=(?!=)|\())/;
+  let n = 0;
+  let prevEnds = true;
+  let tmpl = false; // inside a template literal that spans lines
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li]!;
+    const t = line.trim();
+    if (t === "") continue;
+    const startOk = prevEnds && !tmpl && stmtStart.test(t);
+    // code[i]: true where line[i] is code, not inside a string
+    const code: boolean[] = new Array(line.length).fill(false);
+    let q: string = tmpl ? "`" : "";
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i]!;
+      if (q) {
+        if (c === "\\") i++;
+        else if (c === q) q = "";
+        continue;
+      }
+      if (c === '"' || c === "'" || c === "`") q = c;
+      else code[i] = true;
+    }
+    tmpl = q === "`";
+    prevEnds = /[;{}]$/.test(t);
+    if (!line.includes("]")) continue;
+    const hits: Array<{ s: number; e: number; lit: string; ty: string }> = [];
+    let braces = 0;
+    let arrow = false;
+    let prev = "";
+    for (let i = 0; i < line.length; i++) {
+      if (!code[i]) continue;
+      const c = line[i]!;
+      if (c === "{") braces++;
+      else if (c === "}") braces--;
+      else if (c === "=" && line[i + 1] === ">") arrow = true;
+      if (
+        c === "[" &&
+        (!/[\w$\])."'`]/.test(prev) ||
+          /(?:^|[^\w$.])(?:return|of|in|typeof|void|await|yield|case)\s*$/.test(line.slice(0, i)))
+      ) {
+        // the matching `]`, strings inside skipped
+        let depth = 0;
+        let e = -1;
+        for (let j = i; j < line.length; j++) {
+          if (!code[j]) continue;
+          if (line[j] === "[") depth++;
+          else if (line[j] === "]" && --depth === 0) {
+            e = j;
+            break;
+          }
+        }
+        if (e > i && LITERAL_RECEIVER_MEMBER.test(line.slice(e + 1))) {
+          const elems: string[] = [];
+          let from = i + 1;
+          let nest = 0;
+          for (let j = i + 1; j < e; j++) {
+            if (!code[j]) continue;
+            const d = line[j]!;
+            if ("([{".includes(d)) nest++;
+            else if (")]}".includes(d)) nest--;
+            else if (d === "," && nest === 0) {
+              elems.push(line.slice(from, j).trim());
+              from = j + 1;
+            }
+          }
+          const last = line.slice(from, e).trim();
+          if (last !== "") elems.push(last);
+          const ty = literalArrayElemType(elems);
+          if (ty && startOk && braces <= 0 && !arrow) {
+            hits.push({ s: i, e, lit: line.slice(i, e + 1), ty });
+          } else if (
+            !elems.some((x) => x.startsWith("...")) &&
+            /(?:^\s*|[;{]\s*)(?:const|let|var)\s+\w+\s*(?::[^=;]*)?=\s*$/.test(line.slice(0, i))
+          ) {
+            // the declaration paths would keep the literal and drop the call: refuse instead
+            const semi = line.indexOf(";", e);
+            refused?.push(line.slice(i, Math.min(semi < 0 ? line.length : semi, e + 60)).trim());
+          }
+          i = e;
+          prev = "]";
+          continue;
+        }
+      }
+      if (!/\s/.test(c)) prev = c;
+    }
+    if (hits.length === 0) continue;
+    let body = line;
+    const decls: string[] = [];
+    for (let h = hits.length - 1; h >= 0; h--) {
+      const { s, e, lit, ty } = hits[h]!;
+      const name = `__alit${n + h}`;
+      body = body.slice(0, s) + name + body.slice(e + 1);
+      decls.unshift(`const ${name}: ${ty}[] = ${lit};`);
+    }
+    n += hits.length;
+    const ind = body.length - body.trimStart().length;
+    const pad = body.slice(0, ind);
+    lines[li] = decls.map((d) => pad + d + "\n").join("") + body;
+  }
+  return lines.join("\n");
+}
+
 /**
  * Apply `transform` to the CODE spans of `src` only — string literals (`'`, `"`, `` ` ``) and comments
  * (both line and block comments) are copied through verbatim. Used by source pre-passes (`eval(`→`dynrt_dynEval(`,
@@ -893,6 +1028,9 @@ interface FuncParam {
   /** N3: a `number` param that can be `undefined` (`x?: number`, `x: number | undefined`): the
    *  caller passes UNDEF_TAG_WAT for undefined; the body sees a `__null` flag. */
   undefTag?: boolean;
+  /** step F: an `f32` parameter of a wasMath function: under N5 the argument is a `number`,
+   *  rounded once on the way in (`undefTagArg`, both call paths). */
+  wasmathF32?: boolean;
 }
 
 interface StructField {
@@ -2299,7 +2437,8 @@ class WasicTranspiler {
   private needsStrGatherHelper = false;
   private needsArrPrintHelper = false;
   private needsJoinHelper = false;
-  private needsMatrix2DPrintHelper = false; // Phase 6d
+  private needsMatrix2DPrintHelper = false; // Phase 6d: an `i32[][]`
+  private needsMatrix2DPrintHelperF64 = false; // step F: a `number[][]` (f64 rows)
   private needsNumParsers = false; // Phase 53: $__parse_int / $__parse_float
   private needsStrToNumber = false; // ld60: $__str_to_number (Number(string)); needs the parsers
   private needsToFixed = false; // ld38: $__f64_to_fixed (and the $__bn_* big-integer helpers)
@@ -3338,13 +3477,68 @@ class WasicTranspiler {
       const h = WM_WAT[key];
       this.functions.push({
         name: `__wm_${key}`,
-        params: h.params.map((t, i) => ({ name: `p${i}`, type: t as WatType })),
+        params: h.params.map((t, i) => ({
+          name: `p${i}`,
+          type: t as WatType,
+          ...(t === "f32" && this.numberModel ? { wasmathF32: true } : {}),
+        })),
         result: h.result as WatType,
         exported: false,
         bodyLines: [],
         wasmathWat: h,
       });
     }
+  }
+
+  /** sw221/sw226: set when a call goes through a function value; declares `$__fn_split`. */
+  private needsFnSplit = false;
+  /** sw221: the function-typed parameters of the function being emitted, by name. closureTypedVars
+   *  is keyed by name across functions, so another function's parameter of the same name (an
+   *  `f: Fmt`) gave its signature to this one's `f`. */
+  private currentParamFnSigs = new Map<string, { params: WatType[]; result: WatType | null }>();
+
+  /** The signature of a function value named `name`: this function's own parameter first. */
+  private fnValueSig(name: string): { params: WatType[]; result: WatType | null } | undefined {
+    return this.currentParamFnSigs.get(name) ?? this.closureTypedVars.get(name) ??
+      this.funcTypeVars.get(name);
+  }
+
+  /** sw221/sw226: a call through a function VALUE (a function-typed parameter or variable), or
+   *  undefined when `callee` is none. The value is either a plain function's table index (a named
+   *  function, a capture-free arrow) or a closure pointer (a capturing arrow's heap block, word 0
+   *  its trampoline's table index), and a parameter receives both: the callee chose one convention
+   *  by the parameter's annotation, the caller the other by the arrow's captures, and a mismatch
+   *  trapped. The heap starts at or above the table's size, so `$__fn_split` (the heap start) tells
+   *  them apart at run time: below it a table index, at or above it a closure. */
+  private fnValueCallWat(
+    callee: string,
+    args: string[],
+    locals: Map<string, WatType>,
+    defaultType: WatType,
+  ): { wat: string; result: WatType | null } | undefined {
+    const sig = this.fnValueSig(callee);
+    if (!sig) return undefined;
+    this.needsFnSplit = true;
+    const f = !locals.has(callee) && this.moduleGlobals.has(callee)
+      ? `(global.get $${callee})`
+      : `(local.get $${callee})`;
+    // a string-returning function is void in WAT: its result comes back in $__str_ret_*
+    const res = sig.result === "string" ? null : sig.result;
+    // a string argument is two words, pointer and length, in both types (getOrCreateFuncType)
+    const argWats = args.flatMap((a, i) => {
+      const pt = sig.params[i] ?? defaultType;
+      return pt === "string" ? [this.emitStringArg(a, locals)] : [this.emitExpr(a, locals, pt)];
+    }).join(" ");
+    const plainType = this.getOrCreateFuncType(sig.params, res);
+    const cloType = this.getOrCreateFuncType(["i32" as WatType, ...sig.params], res);
+    const plain = `(call_indirect (type ${plainType}) ${argWats} ${f})`;
+    const clo = `(call_indirect (type ${cloType}) ${f} ${argWats} (i32.load ${f}))`;
+    const resultPart = res && res !== "never" ? `(result ${res === "bool" ? "i32" : res}) ` : "";
+    return {
+      wat:
+        `(if ${resultPart}(i32.lt_u ${f} (global.get $__fn_split)) (then ${plain}) (else ${clo}))`,
+      result: res,
+    };
   }
 
   /** Lazily assigns a funcref table slot to a named function. */
@@ -3847,6 +4041,13 @@ class WasicTranspiler {
           lm && enclosingFn.name === "_start" && atDepth === 0 &&
           /^(?:-?\d+(?:\.\d+)?n?|true|false)$/.test((lm[3] ?? "").trim()) &&
           !/\|\s*(?:null|undefined)/.test(bl)
+        ) continue;
+        // ...and so does a top-level number / boolean `let` with any initialiser that an arrow
+        // uses (sw226, parseModuleGlobals): the arrow reads and writes the global.
+        if (
+          lm && enclosingFn.name === "_start" && atDepth === 0 && /^(?:let|var)\b/.test(bl) &&
+          lm[2] && SCALAR_TS_TYPE.test(lm[2]) &&
+          !/\|\s*(?:null|undefined)/.test(bl) && !(lm[3] ?? "").includes("=>")
         ) continue;
         if (lm && !lm[3]?.includes("=>")) {
           const t: WatType = lm[2]
@@ -5515,6 +5716,33 @@ class WasicTranspiler {
         const isBoolLit = (initExpr === "true" || initExpr === "false") &&
           (!typeStr || mapType(typeStr) === "bool");
         if (!isNumericLit && !isEnumRef && !isBoolLit) {
+          // sw226: a top-level number / bigint / boolean `let` or `const` that a function (a lifted
+          // arrow is one by now) uses is a module global whatever its initialiser. A _start local
+          // was captured BY VALUE (`x += 1` in a callback changed a copy), and a function could
+          // not read it at all. The global
+          // starts at zero; _start assigns the initialiser where the declaration was, through a
+          // local declared as written, so the initialiser takes the declaration path (a method
+          // call, a field, a bigint widening), which an assignment does not have.
+          // (a function whose own parameter has the name does not use it: `checkNumEnv(src, env)`)
+          const usedByFn = SCALAR_TS_TYPE.test(typeStr) &&
+            this.functions.some((f) =>
+              f.name !== "_start" && !f.params.some((p) => p.name === name) &&
+              new RegExp(`(?<![\\w$.])${name}\\b`).test(f.bodyLines.join("\n")) &&
+              !new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`).test(f.bodyLines.join("\n"))
+            );
+          if (usedByFn) {
+            const tyG = mapType(typeStr) as WatType;
+            this.moduleGlobals.set(name, {
+              type: tyG,
+              mutable: true,
+              initExpr: tyG === "bool" ? "false" : "0",
+            });
+            remaining.push(
+              `const __g_${name}: ${typeStr} = ${initExpr};`,
+              `${name} = __g_${name};`,
+            );
+            continue;
+          }
           remaining.push(line); // complex init (function call, etc.) — leave in startBodyLines
           continue;
         }
@@ -9971,32 +10199,11 @@ ${arms.join("\n")}
       const indM = initExpr.match(/^(\w+)\s*\((.*)?\)\s*;?$/);
       if (indM) {
         const callee = indM[1]!;
-        const ftv = this.funcTypeVars.get(callee);
-        const ctv = this.closureTypedVars.get(callee);
-        if ((ftv && ftv.result === "string") || (ctv && ctv.result === "string")) {
-          const sig = (ftv ?? ctv)!;
+        if (this.fnValueSig(callee)?.result === "string") {
           const rawArgs = indM[2]?.trim() ?? "";
-          const argList = rawArgs ? this.splitArgs(rawArgs) : [];
-          const emittedArgs = argList.flatMap((a, idx) => {
-            const pt = (sig.params[idx] ?? "i32") as WatType;
-            if (pt === "string") return [this.emitStringArg(a, locals)];
-            return [this.emitExpr(a.trim(), locals, pt)];
-          });
-          let callWat: string;
-          if (ftv) {
-            // funcType param: string result → void WAT fn, so the call_indirect type result is null.
-            const typeName = this.getOrCreateFuncType(sig.params as WatType[], null);
-            callWat = `(call_indirect (type ${typeName}) ${
-              emittedArgs.join(" ")
-            } (local.get $${callee}))`;
-          } else {
-            // capturing closure param: trampoline takes the closure struct ptr as the first arg.
-            const trampParams: WatType[] = ["i32" as WatType, ...(sig.params as WatType[])];
-            const typeName = this.getOrCreateFuncType(trampParams, null);
-            callWat = `(call_indirect (type ${typeName}) (local.get $${callee}) ${
-              emittedArgs.join(" ")
-            } (i32.load (local.get $${callee})))`;
-          }
+          const argList = rawArgs ? this.splitArgs(rawArgs).map((a) => a.trim()) : [];
+          // a table index or a closure, told apart at run time (sw221)
+          const callWat = this.fnValueCallWat(callee, argList, locals, "i32" as WatType)!.wat;
           return [
             callWat,
             `(local.set $${varName}_ptr (global.get $__str_ret_ptr))`,
@@ -11053,6 +11260,10 @@ ${arms.join("\n")}
     arg: string,
     locals: Map<string, WatType>,
   ): string | undefined {
+    // step F: under N5 an `f32` is a `number`, so a wasMath f32 parameter takes the f64 rounded
+    // once (`f32.demote_f64`, its TypeScript body's `Math.fround`); an f64 went in as is: an
+    // invalid module ("type mismatch in call", 28 wasMath functions). Both call paths come here.
+    if (p?.wasmathF32) return `(f32.demote_f64 ${this.emitExpr(arg.trim(), locals, "f64")})`;
     if (!p?.undefTag) return undefined;
     const a = arg.trim();
     if (a === "undefined" || a === "void 0") return UNDEF_TAG_WAT;
@@ -12306,6 +12517,79 @@ ${prefixed}
       return "number";
     }
     return "undefined";
+  }
+
+  /** sw237: `a.concat(arg)`'s argument. An array LITERAL is built in the receiver's element layout
+   *  (it was built of i32 words: `ns.concat([9])` read 9 as 4.4e-323); a string array's literal is
+   *  refused (its pairs read raw memory), with the spread form that works. */
+  private concatArgWat(
+    arg: string,
+    elemType: string,
+    locals: Map<string, WatType>,
+    isStrArr = false,
+  ): string {
+    const a = arg.trim();
+    if (a.startsWith("[")) {
+      if (isStrArr || elemType === "string") {
+        this.diagnostics.push(
+          `'concat(${
+            a.slice(0, 40)
+          })': concat of an array literal onto a string[] is not supported; write [...a, …]`,
+        );
+        return "(i32.const 0)";
+      }
+      if (elemType === "f64" || elemType === "i64") return this.emitExpr(a, locals, elemType);
+    }
+    return this.emitExpr(a, locals, "i32");
+  }
+
+  /** sw235: `a.pop()` / `a.shift()` as a console argument: the element's type, not the i32
+   *  default (an f64 or i64 element built an invalid module, a boolean printed 0 / 1). */
+  private consolePopType(token: string): WatType | undefined {
+    const m = token.match(/^(\w+)\.(pop|shift)\s*\(\s*\)$/);
+    const ai = m ? this.arrayVars.get(m[1]!) : undefined;
+    if (!ai || ai.isStringArr || ai.structTypeName || ai.is2D) return undefined;
+    const et = ai.elemType as string;
+    return et === "f64" || et === "i64" || et === "bool" ? et as WatType : undefined;
+  }
+
+  /** sw219: the field `vn.fn` of a class instance, a struct variable or `this`, if it is one. */
+  private consoleFieldDef(vn: string, fn: string): StructField | undefined {
+    if (vn === "this" && this.currentMethodClass) {
+      return this.classDefs.get(this.currentMethodClass)?.struct.fields.find((f) => f.name === fn);
+    }
+    const cv = this.classVars.get(vn);
+    if (cv) return this.classDefs.get(cv.className)?.struct.fields.find((f) => f.name === fn);
+    return this.structVars.get(vn)?.def.fields.find((f) => f.name === fn);
+  }
+
+  /** sw219: console.log's field lookup, told when the field holds an array, so `b.items` prints
+   *  its elements as `console.log(b)` does, not the array's address. */
+  private withFieldArrays(lookup: StructFieldLookup): StructFieldLookup {
+    return (vn, fn) => {
+      const r = lookup(vn, fn);
+      if (!r || r.type !== "i32") return r;
+      const f = this.consoleFieldDef(vn, fn);
+      if (!f || (!f.arrayElemType && !f.arrayIsString)) return r;
+      if (f.arrayIsString) return { ...r, arrayElem: "string" };
+      const ts = (f.tsType ?? "").replace(/\s+/g, "").replace(/^Array<(.+)>$/, "$1[]");
+      const elem = ts.endsWith("[]") ? ts.slice(0, -2) : f.arrayElemType!;
+      if (/^(boolean|bool)$/.test(elem)) return { ...r, arrayElem: "boolean" };
+      if (/^(bigint|i64)$/.test(elem)) return { ...r, arrayElem: "bigint" };
+      if (/^(number|i32|u32|f32|f64|int)$/.test(elem)) {
+        // the element LAYOUT is the field's WAT element type (an f32[] holds 4-byte floats)
+        const w = f.arrayElemType;
+        const layout = w === "f32"
+          ? "Float32Array"
+          : w === "i32"
+          ? "i32"
+          : w === "i64"
+          ? "bigint"
+          : "f64";
+        return { ...r, arrayElem: layout };
+      }
+      return { ...r, arrayUnsupported: elem.endsWith("[]") ? "2D array" : "struct array" };
+    };
   }
 
   /** Emits an array-index expression, ensuring the result is always i32.
@@ -13830,9 +14114,12 @@ ${prefixed}
         }
         // Phase 49: concat(other) — concatenate two arrays, return new array
         if (method === "concat") {
-          const key = `concat_${elemType}`;
+          // sw237: a string[]'s elements are 8-byte (ptr, len) pairs: its own helper (they were
+          // copied as 4-byte words, so `a.concat(b)` printed raw memory)
+          const isStr = !!this.arrayVars.get(arrName)?.isStringArr || elemType === "string";
+          const key = `concat_${isStr ? "string" : elemType}`;
           this.dynArrHelpers.add(key);
-          const otherWat = this.emitExpr(argsStr, locals, "i32");
+          const otherWat = this.concatArgWat(argsStr, elemType, locals, isStr);
           return `(call $__dynarr_${key} ${this.arrGetWat(arrName)} ${otherWat})`;
         }
         // Callback methods: map, filter, find, reduce
@@ -13930,7 +14217,7 @@ ${prefixed}
             if (method === "concat") {
               const key = "concat_" + et;
               this.dynArrHelpers.add(key);
-              const otherWat = this.emitExpr(chainArgs, locals, "i32");
+              const otherWat = this.concatArgWat(chainArgs, et, locals); // sw237
               return "(call $__dynarr_" + key + " " + innerWat + " " + otherWat + ")";
             }
             // Preserve-type methods: reverse, fill, sort, slice, flat, flatMap
@@ -14806,35 +15093,9 @@ ${prefixed}
 
       const fn = this.functions.find((f) => f.name === callee);
       if (!fn) {
-        // Phase 5g: closure pointer dispatch — call via trampoline stored in the struct
-        if (this.closureTypedVars.has(callee)) {
-          const sig = this.closureTypedVars.get(callee)!;
-          const trampolineParamTypes: WatType[] = ["i32" as WatType, ...sig.params as WatType[]];
-          // String-returning closures are void WAT functions; use null so functype matches the void trampoline.
-          const trampolineResult = sig.result === "string" ? null : sig.result;
-          const trampolineTypeName = this.getOrCreateFuncType(
-            trampolineParamTypes,
-            trampolineResult,
-          );
-          const emittedArgs = args.map((a, idx) =>
-            this.emitExpr(a, locals, sig.params[idx] ?? defaultType)
-          );
-          return `(call_indirect (type ${trampolineTypeName}) (local.get $${callee}) ${
-            emittedArgs.join(" ")
-          } (i32.load (local.get $${callee})))`.trim();
-        }
-        if (this.funcTypeVars.has(callee)) {
-          const sig = this.funcTypeVars.get(callee)!;
-          const typeName = this.getOrCreateFuncType(sig.params, sig.result);
-          const emittedArgs = args.flatMap((a, idx) => {
-            const pt = sig.params[idx] ?? defaultType;
-            if (pt === "string") return [this.emitStringArg(a, locals)];
-            return [this.emitExpr(a, locals, pt)];
-          });
-          return `(call_indirect (type ${typeName}) ${
-            emittedArgs.join(" ")
-          } (local.get $${callee}))`.trim();
-        }
+        // Phase 5g: a call through a function value, a closure's trampoline or a table index (sw221)
+        const fv = this.fnValueCallWat(callee, args, locals, defaultType);
+        if (fv) return fv.wat;
         this.diagnostics.push(`Unknown function '${callee}' — not declared in this module`);
         return `(unreachable)`;
       }
@@ -14891,6 +15152,8 @@ ${prefixed}
           if (capType) emittedArgsList.push(this.captureArg(fn, cap, locals, capType));
         }
       }
+      // A wasMath f32 result in an f64 slot (step F) needs nothing here: the caller's coercion
+      // promotes it (a promote added here was an equivalent mutant, 2026-12-15).
       const callWat = `(call $${callee} ${emittedArgsList.join(" ")})`.trim();
       // Gap fix (2026-06-30): an f64/f32-returning call used in an i32 context — e.g. `f() | 0`,
       // `s + (f() | 0)`, `let n: i32 = f()` — must truncate. The `| 0` idiom folds away in Binaryen,
@@ -18305,7 +18568,7 @@ ${prefixed}
       const outerName = subscriptPushStmt[1];
       const outerInfo = this.arrayVars.get(outerName);
       if (outerInfo?.dynamic && outerInfo.is2D) {
-        const idxWat = this.emitExpr(subscriptPushStmt[2], locals, "i32");
+        const idxWat = this.emitArrayIndex(subscriptPushStmt[2], locals); // an f64 index (`v % 3`) was not converted: an invalid module
         const valWat = this.emitExpr(subscriptPushStmt[4], locals, outerInfo.elemType);
         const addrWat = `(i32.add (i32.add ${
           this.arrGetWat(outerName)
@@ -18317,7 +18580,7 @@ ${prefixed}
       }
       // Phase 5h: 2D array captured as i32 local (closure param) — treat as dynamic i32[][]
       if (!outerInfo && locals.get(outerName) === "i32") {
-        const idxWat = this.emitExpr(subscriptPushStmt[2], locals, "i32");
+        const idxWat = this.emitArrayIndex(subscriptPushStmt[2], locals); // an f64 index (`v % 3`) was not converted: an invalid module
         const valWat = this.emitExpr(subscriptPushStmt[4], locals, "i32");
         const addrWat =
           `(i32.add (i32.add (local.get $${outerName}) (i32.const 8)) (i32.shl ${idxWat} (i32.const 2)))`;
@@ -18950,13 +19213,19 @@ ${prefixed}
       // Phase 6d: console.log of a 2D i32 array variable → call $__print_2d_i32_arr helper
       const log2DArg = logMatch[1].trim();
       const log2DInfo = this.arrayVars.get(log2DArg);
-      if (log2DInfo?.is2D && log2DInfo.elemType === "i32") {
-        this.needsMatrix2DPrintHelper = true;
+      // step F: a `number[][]` (f64 rows) too: under N5 every `i32[][]` is one ("printing a
+      // whole 2D array is not supported yet")
+      if (log2DInfo?.is2D && (log2DInfo.elemType === "i32" || log2DInfo.elemType === "f64")) {
+        const f64Rows = log2DInfo.elemType === "f64";
+        if (f64Rows) {
+          this.needsMatrix2DPrintHelperF64 = true;
+          this.mathHelpers.add("f64_to_str_console");
+        } else this.needsMatrix2DPrintHelper = true;
         this.needsNumericHelpers = true;
         const sb = this.scratchBase;
         return [
           `    (i32.store (i32.const ${this.iovBase}) (i32.const ${sb}))`,
-          `    (i32.store (i32.const ${this.iovBase + 4}) (call $__print_2d_i32_arr ${
+          `    (i32.store (i32.const ${this.iovBase + 4}) (call $__print_2d_${f64Rows ? "f64" : "i32"}_arr ${
             this.arrGetWat(log2DArg)
           } (i32.const ${sb})))`,
           `    (i32.store8 (i32.add (i32.const ${sb}) (i32.load (i32.const ${
@@ -19374,6 +19643,10 @@ ${prefixed}
         };
       };
       const dotCallLookupFn: DotCallLookup = (token) => {
+        { // sw235: a pop / shift of a float, bigint or boolean array prints as its element
+          const pt = this.consolePopType(token);
+          if (pt) return { type: pt as string, wat: this.emitExpr(token, locals, pt) };
+        }
         const qsfMark = this.quietStringFailures;
         const result = this.quietEmit(() => this.emitExpr(token, locals, "i32"));
         // A result that stands on an unsupported string ("" in its place) is not a result
@@ -19528,12 +19801,14 @@ ${prefixed}
         globalsMap.set(k, `strglobal:${k}`);
       }
       const closureVarLookupFn: ClosureVarLookup = (name) => {
-        const sig = this.closureTypedVars.get(name);
+        const sig = this.currentParamFnSigs.get(name) ?? this.closureTypedVars.get(name);
         if (!sig) return undefined;
         const trampolineParams: WatType[] = ["i32" as WatType, ...sig.params as WatType[]];
         const trampolineResult = sig.result === "string" ? null : sig.result;
         const funcType = this.getOrCreateFuncType(trampolineParams, trampolineResult);
-        return { params: sig.params as string[], result: sig.result, funcType };
+        const call = (args: string[], locs: Map<string, string>) =>
+          this.fnValueCallWat(name, args, locs as Map<string, WatType>, "i32" as WatType)!.wat;
+        return { params: sig.params as string[], result: sig.result, funcType, call };
       };
       setStringArrayAllocator((elems) => this.allocArrayData(elems, "string"));
       setStructLiteralAllocator((sName, fields) =>
@@ -19597,7 +19872,7 @@ ${prefixed}
         }
         // A call through a function variable is typed by its table type, which inferExprType does not
         // know: an f64 `g(2.5, 4)` went to the i32 printer (ld98, found with ld78, 2026-10-22).
-        if (wat.trimStart().startsWith("(call_indirect")) {
+        if (/^\((?:call_indirect|if \(result)/.test(wat.trimStart())) {
           const have = this.watResultType(wat, l);
           if (have === "f64" || have === "i64") return { wat, type: have };
         }
@@ -19692,7 +19967,7 @@ ${prefixed}
         allocator,
         enumLookup,
         arrayLookupFn,
-        structLookupFn,
+        this.withFieldArrays(structLookupFn),
         dotCallLookupFn,
         globalsMap,
         enumStringLookupFn,
@@ -19942,6 +20217,10 @@ ${prefixed}
         };
       };
       const dotCallLookupFnErr: DotCallLookup = (token) => {
+        { // sw235: a pop / shift of a float, bigint or boolean array prints as its element
+          const pt = this.consolePopType(token);
+          if (pt) return { type: pt as string, wat: this.emitExpr(token, locals, pt) };
+        }
         const qsfMark = this.quietStringFailures;
         const result = this.quietEmit(() => this.emitExpr(token, locals, "i32"));
         // A result that stands on an unsupported string ("" in its place) is not a result
@@ -20082,12 +20361,14 @@ ${prefixed}
         globalsMapErr.set(k, `strglobal:${k}`);
       }
       const closureVarLookupFnErr: ClosureVarLookup = (name) => {
-        const sig = this.closureTypedVars.get(name);
+        const sig = this.currentParamFnSigs.get(name) ?? this.closureTypedVars.get(name);
         if (!sig) return undefined;
         const trampolineParams: WatType[] = ["i32" as WatType, ...sig.params as WatType[]];
         const trampolineResult = sig.result === "string" ? null : sig.result;
         const funcType = this.getOrCreateFuncType(trampolineParams, trampolineResult);
-        return { params: sig.params as string[], result: sig.result, funcType };
+        const call = (args: string[], locs: Map<string, string>) =>
+          this.fnValueCallWat(name, args, locs as Map<string, WatType>, "i32" as WatType)!.wat;
+        return { params: sig.params as string[], result: sig.result, funcType, call };
       };
       setStringArrayAllocator((elems) => this.allocArrayData(elems, "string"));
       setStructLiteralAllocator((sName, fields) =>
@@ -20151,7 +20432,7 @@ ${prefixed}
         }
         // A call through a function variable is typed by its table type, which inferExprType does not
         // know: an f64 `g(2.5, 4)` went to the i32 printer (ld98, found with ld78, 2026-10-22).
-        if (wat.trimStart().startsWith("(call_indirect")) {
+        if (/^\((?:call_indirect|if \(result)/.test(wat.trimStart())) {
           const have = this.watResultType(wat, l);
           if (have === "f64" || have === "i64") return { wat, type: have };
         }
@@ -20246,7 +20527,7 @@ ${prefixed}
         allocator,
         enumLookup,
         arrayLookupFn,
-        structLookupFn,
+        this.withFieldArrays(structLookupFn),
         dotCallLookupFnErr,
         globalsMapErr,
         enumStringLookupFnErr,
@@ -20622,39 +20903,11 @@ ${prefixed}
         const args = rawArgs ? this.splitArgs(rawArgs) : [];
         const fn = this.functions.find((f) => f.name === callee);
         if (!fn) {
-          // Phase 5g: closure pointer dispatch
-          if (this.closureTypedVars.has(callee)) {
-            const sig = this.closureTypedVars.get(callee)!;
-            const trampolineParamTypes: WatType[] = ["i32" as WatType, ...sig.params as WatType[]];
-            const trampolineResult = sig.result === "string" ? null : sig.result;
-            const trampolineTypeName = this.getOrCreateFuncType(
-              trampolineParamTypes,
-              trampolineResult,
-            );
-            const emittedArgs = args.map((a, idx) =>
-              this.emitExpr(a, locals, sig.params[idx] ?? "i32" as WatType)
-            );
-            const callWat = `(call_indirect (type ${trampolineTypeName}) (local.get $${callee}) ${
-              emittedArgs.join(" ")
-            } (i32.load (local.get $${callee})))`.trim();
-            const hasResult = sig.result !== null && sig.result !== "never" &&
-              sig.result !== "string";
-            return hasResult ? `(drop ${callWat})` : callWat;
-          }
-          if (this.funcTypeVars.has(callee)) {
-            const sig = this.funcTypeVars.get(callee)!;
-            const typeName = this.getOrCreateFuncType(sig.params, sig.result);
-            const emittedArgs = args.flatMap((a, idx) => {
-              const pt = sig.params[idx] ?? "i32" as WatType;
-              if (pt === "string") return [this.emitStringArg(a, locals)];
-              return [this.emitExpr(a, locals, pt)];
-            });
-            const callWat = `(call_indirect (type ${typeName}) ${
-              emittedArgs.join(" ")
-            } (local.get $${callee}))`.trim();
-            const hasIndResult = sig.result !== null && sig.result !== "never" &&
-              sig.result !== "string";
-            return hasIndResult ? `(drop ${callWat})` : callWat;
+          // Phase 5g: a call through a function value, a closure's trampoline or a table index (sw221)
+          const fv = this.fnValueCallWat(callee, args, locals, "i32" as WatType);
+          if (fv) {
+            const hasResult = fv.result !== null && fv.result !== "never";
+            return hasResult ? `(drop ${fv.wat})` : fv.wat;
           }
           this.diagnostics.push(`Unknown function '${callee}' — not declared in this module`);
           return "(unreachable)";
@@ -22063,6 +22316,7 @@ ${prefixed}
     if (this.dynArrHelpers.size > 0) parts.push(this.emitDynArrHelpers());
     if (this.typedArrHelpers.size > 0) parts.push(this.emitTypedArrHelpers());
     if (this.needsMatrix2DPrintHelper) parts.push(this.emitMatrix2DPrintHelper());
+    if (this.needsMatrix2DPrintHelperF64) parts.push(this.emitMatrix2DPrintHelper("f64"));
     if (this.needsPromiseRuntime) parts.push(this.getPromiseRuntimeWat());
     // Phase 13.2: per-call-site .then reaction trampolines (registered in the funcref table).
     if (this.promiseTrampolineWat.length > 0) parts.push(this.promiseTrampolineWat.join("\n"));
@@ -23324,16 +23578,20 @@ ${sum}
   }
 
   /** Phase 6d: Emits $__print_2d_i32_arr — writes "[ [ 1, 2 ], [ 3, 4 ] ]" to buf, returns bytes written. */
-  private emitMatrix2DPrintHelper(): string {
-    return `  ;; Phase 6d: print a 2D i32 array as "[ [ e, ... ], ... ]", returns bytes written.
-  (func $__print_2d_i32_arr (param $arr i32) (param $buf i32) (result i32)
+  /** Phase 6d: print a 2-D array as "[ [ e, ... ], ... ]". `kind` is its element type: i32 rows
+   *  (4-byte elements, the integer printer) or, step F, f64 rows (a `number[][]`: 8-byte elements,
+   *  console.log's number printer). */
+  private emitMatrix2DPrintHelper(kind: "i32" | "f64" = "i32"): string {
+    const f = kind === "f64";
+    return `  ;; Phase 6d: print a 2D ${kind} array as "[ [ e, ... ], ... ]", returns bytes written.
+  (func $__print_2d_${kind}_arr (param $arr i32) (param $buf i32) (result i32)
     (local $ptr i32)
     (local $outerLen i32)
     (local $i i32)
     (local $inner i32)
     (local $innerLen i32)
     (local $j i32)
-    (local $elem i32)
+    (local $elem ${kind})
     (local.set $ptr (local.get $buf))
     (local.set $outerLen (i32.load (local.get $arr)))
     (i32.store8 (local.get $ptr) (i32.const 91))
@@ -23354,8 +23612,8 @@ ${sum}
         (block $inner_done
           (loop $inner_loop
             (br_if $inner_done (i32.ge_u (local.get $j) (local.get $innerLen)))
-            (local.set $elem (i32.load (i32.add (i32.add (local.get $inner) (i32.const 8)) (i32.shl (local.get $j) (i32.const 2)))))
-            (local.set $ptr (i32.add (local.get $ptr) (call $__i32_to_str (local.get $elem) (local.get $ptr))))
+            (local.set $elem (${kind}.load (i32.add (i32.add (local.get $inner) (i32.const 8)) (i32.shl (local.get $j) (i32.const ${f ? 3 : 2})))))
+            (local.set $ptr (i32.add (local.get $ptr) (call ${f ? "$__f64_to_str_console" : "$__i32_to_str"} (local.get $elem) (local.get $ptr))))
             (if (i32.lt_u (i32.add (local.get $j) (i32.const 1)) (local.get $innerLen))
               (then
                 (i32.store8 (local.get $ptr) (i32.const 44))
@@ -23407,8 +23665,9 @@ ${sum}
 
     // Emit grow helpers first (push/unshift call them).
     for (const elemType of growNeeded) {
-      // String arrays store 8-byte (ptr,len) pairs — use f64.load/store for bit-identical 8-byte copy.
-      const isF64 = elemType === "f64" || elemType === "string";
+      // String arrays store 8-byte (ptr,len) pairs — use f64.load/store for bit-identical 8-byte copy;
+      // a bigint array's elements are 8-byte i64s too (sw234: they were copied 4 bytes at a time).
+      const isF64 = elemType === "f64" || elemType === "string" || elemType === "i64";
       const shift = isF64 ? 3 : 2;
       const loadOp = isF64 ? "f64.load" : "i32.load";
       const storeOp = isF64 ? "f64.store" : "i32.store";
@@ -23451,13 +23710,14 @@ ${sum}
       const partsBefore = parts.length;
       const [method, elemType] = key.split("_") as [string, WatType];
       const isF64 = elemType === "f64";
+      const isI64 = elemType === "i64"; // sw234: 8-byte bigint elements, an i64 value (they were i32)
       // a string element is an 8-byte (ptr, len) pair, passed to the callback as both words (the
       // forEach / some / every / findIndex callbacks over a string[], ld96)
       const isStrElem = elemType === "string" && /^(?:foreach|some|every|findindex)$/.test(method);
-      const shift = isF64 || isStrElem ? 3 : 2;
+      const shift = isF64 || isI64 || isStrElem ? 3 : 2;
       // f32 elements are 4-byte FLOATS: f32 ops and an f32 value type. They were i32 here, so
       // `ys.push(1.5)` on an f32[] passed an f32 to an i32 parameter (2026-10-06, with sw43).
-      const valType = isF64 ? "f64" : elemType === "f32" ? "f32" : "i32";
+      const valType = isF64 ? "f64" : isI64 ? "i64" : elemType === "f32" ? "f32" : "i32";
       const loadOp = `${valType}.load`;
       const storeOp = `${valType}.store`;
       // `<method>_<T>_ix`: the callback takes the index as well (ld75, see cbHelperKey)
@@ -23950,7 +24210,12 @@ ${sum}
   )`,
         );
       } else if (method === "concat") {
-        // Allocate new array of combined length, copy both arrays into it.
+        // Allocate new array of combined length, copy both arrays into it. A string[]'s elements are
+        // 8-byte (ptr, len) pairs, copied whole (sw237).
+        const cStr = elemType === "string";
+        const cShift = cStr ? 3 : shift;
+        const cLoad = cStr ? "i64.load" : loadOp;
+        const cStore = cStr ? "i64.store" : storeOp;
         parts.push(`  ;; Dynamic array concat_${elemType}: alloc new array = arrA ++ arrB.
   (func ${name} (param $a i32) (param $b i32) (result i32)
     (local $lenA i32)
@@ -23965,16 +24230,16 @@ ${sum}
     (local.set $cap (local.get $newlen))
     (if (i32.lt_u (local.get $cap) (i32.const 8)) (then (local.set $cap (i32.const 8))))
     (local.set $newptr (call $__malloc
-      (i32.add (i32.const 8) (i32.shl (local.get $cap) (i32.const ${shift})))))
+      (i32.add (i32.const 8) (i32.shl (local.get $cap) (i32.const ${cShift})))))
     (i32.store (local.get $newptr) (local.get $newlen))
     (i32.store offset=4 (local.get $newptr) (local.get $cap))
     (local.set $i (i32.const 0))
     (block $doneA
       (loop $lpA
         (br_if $doneA (i32.ge_u (local.get $i) (local.get $lenA)))
-        (${storeOp}
-          (i32.add (i32.add (local.get $newptr) (i32.const 8)) (i32.shl (local.get $i) (i32.const ${shift})))
-          (${loadOp} (i32.add (i32.add (local.get $a) (i32.const 8)) (i32.shl (local.get $i) (i32.const ${shift})))))
+        (${cStore}
+          (i32.add (i32.add (local.get $newptr) (i32.const 8)) (i32.shl (local.get $i) (i32.const ${cShift})))
+          (${cLoad} (i32.add (i32.add (local.get $a) (i32.const 8)) (i32.shl (local.get $i) (i32.const ${cShift})))))
         (local.set $i (i32.add (local.get $i) (i32.const 1)))
         (br $lpA)
       )
@@ -23983,10 +24248,10 @@ ${sum}
     (block $doneB
       (loop $lpB
         (br_if $doneB (i32.ge_u (local.get $i) (local.get $lenB)))
-        (${storeOp}
+        (${cStore}
           (i32.add (i32.add (local.get $newptr) (i32.const 8))
-            (i32.shl (i32.add (local.get $i) (local.get $lenA)) (i32.const ${shift})))
-          (${loadOp} (i32.add (i32.add (local.get $b) (i32.const 8)) (i32.shl (local.get $i) (i32.const ${shift})))))
+            (i32.shl (i32.add (local.get $i) (local.get $lenA)) (i32.const ${cShift})))
+          (${cLoad} (i32.add (i32.add (local.get $b) (i32.const 8)) (i32.shl (local.get $i) (i32.const ${cShift})))))
         (local.set $i (i32.add (local.get $i) (i32.const 1)))
         (br $lpB)
       )
@@ -24236,7 +24501,7 @@ ${sum}
         );
       } else if (method === "flat") {
         // Outer array holds i32 pointers (shift=2) to inner arrays of elemType.
-        const innerShift = isF64 ? 3 : 2;
+        const innerShift = isF64 || isI64 ? 3 : 2;
         const innerLoadOp = loadOp;
         const innerStoreOp = storeOp;
         parts.push(
@@ -24301,7 +24566,7 @@ ${sum}
       } else if (method === "flatmap") {
         // fn: (elemType) → i32  (i32 = ptr to inner array of elemType)
         const ftName = this.getOrCreateFuncType([elemType], "i32");
-        const innerShift = isF64 ? 3 : 2;
+        const innerShift = isF64 || isI64 ? 3 : 2;
         const innerLoadOp = loadOp;
         const innerStoreOp = storeOp;
         parts.push(
@@ -25418,7 +25683,12 @@ ${sum}
     // A function-typed PARAMETER's signature is this function's own: funcTypeVars is keyed by
     // name, so the last function parsed with a `gt` param (maxOf_f64) typed every `gt(…)` call
     // (maxOf_i32 called it as (f64, f64): a signature-mismatch trap, ld75, 2026-10-20).
-    for (const p of fn.params) if (p.funcTypeInfo) this.funcTypeVars.set(p.name, p.funcTypeInfo);
+    this.currentParamFnSigs = new Map();
+    for (const p of fn.params) {
+      if (!p.funcTypeInfo) continue;
+      this.funcTypeVars.set(p.name, p.funcTypeInfo);
+      this.currentParamFnSigs.set(p.name, p.funcTypeInfo);
+    }
     // #14.3.1: collect `any`-typed locals (from body `: any` declarations) so the `as`-unbox path
     // knows which i32s are boxed dynrt handles. (any-PARAM unboxing is a documented follow-up — the
     // FuncParam struct doesn't retain the raw `any` annotation; any params still work via the
@@ -25552,6 +25822,7 @@ ${sum}
       if (funcTypedDecl) {
         const sig = this.parseFuncTypeSig(funcTypedDecl[2]);
         this.funcTypeVars.set(funcTypedDecl[1], sig);
+        this.closureTypedVars.delete(funcTypedDecl[1]); // not a stale one of the name (sw221)
         declaredLocals.push([funcTypedDecl[1], "i32"]);
         locals.set(funcTypedDecl[1], "i32");
         continue;
@@ -27363,11 +27634,12 @@ ${sum}
         d.kind === "name"
           ? head +
             `Every let/const/var states its type on its first definition, e.g. '${d.keyword} ` +
-            `${d.target}: number = …' (or ': i32' for an integer).`
+            // step F: a program has no `i32` (N5); only wasmtk's typed runtime is told of it
+            `${d.target}: number = …'${this.numberModel ? "" : " (or ': i32' for an integer)"}.`
           : head +
             `Type the pattern, e.g. ${
               d.target === "["
-                ? `'${d.keyword} [a, b]: [i32, i32] = …'`
+                ? `'${d.keyword} [a, b]: [${this.numberModel ? "number, number" : "i32, i32"}] = …'`
                 : `'${d.keyword} { x, y }: Point = …'`
             }.`,
       );
@@ -27577,6 +27849,17 @@ ${sum}
     // pointer and gave 0, not d (sw99, 2026-10-19).
     this.src = rewriteOutsideStringsAndComments(this.src, rewriteOptChainNullish);
     this.src = rewriteOutsideStringsAndComments(this.src, (code) => code.replace(/[?][.]/g, "."));
+    {
+      const refused: string[] = [];
+      this.src = hoistArrayLiteralReceivers(this.src, refused); // sw231
+      for (const r of refused) {
+        this.diagnostics.push(
+          `A method on an array literal is not supported in this declaration yet: '${r}'. ` +
+            `Declare the array on a line of its own first, e.g. 'const xs: number[] = [a, b];', ` +
+            `then call the method on xs.`,
+        );
+      }
+    }
     // Pre-pass: expand generic templates by monomorphization before any other parsing
     this.src = this.expandGenericClasses(this.src); // `class Box<T>` (ld100)
     this.src = this.expandGenerics(this.src);
@@ -27768,6 +28051,38 @@ ${sum}
           },
         ));
     }
+    // sw221: a MODULE-level `const half: (v: number) => number = (v: number): number => v / 2` (or
+    // `: Scaler`, made inline above) is the arrow without the annotation, which is lifted as the
+    // function `half`. Annotated, it was no function: "undefined func $half" when called, an
+    // invalid module when passed on. Only an arrow whose parameters are all typed, so the
+    // annotation adds nothing, and that uses no top-level variable: one that captures stays the
+    // closure the annotated path makes (`() => describe(co)`, 42_struct-embedding).
+    {
+      const lines = this.src.split("\n");
+      const topNames = new Set<string>();
+      for (const l of lines) {
+        const m = l.match(/^(?:export\s+)?(?:const|let|var)\s+(\w+)/);
+        if (m) topNames.add(m[1]!);
+      }
+      const head =
+        /^((?:export\s+)?const\s+(\w+))\s*:\s*\([^()]*\)\s*=>\s*[\w[\]]+\s*=\s*(?=\(([^()]*)\)\s*(?::\s*[\w[\]]+\s*)?=>)/;
+      for (let i = 0; i < lines.length; i++) {
+        const m = lines[i]!.match(head);
+        if (!m || !m[3]!.split(",").every((p) => p.trim() === "" || p.includes(":"))) continue;
+        // the arrow: this line, and the lines of a block body up to the next top-level line
+        let body = lines[i]!.slice(m[0].length);
+        for (let j = i + 1; j < lines.length && /^[\s}]/.test(lines[j]!); j++) {
+          body += "\n" + lines[j];
+          if (/^}/.test(lines[j]!)) break;
+        }
+        const ids = body.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, "").match(
+          /(?<![\w$.])[A-Za-z_$][\w$]*/g,
+        ) ?? [];
+        if (ids.some((id) => id !== m[2] && topNames.has(id))) continue;
+        lines[i] = `${m[1]} = ` + lines[i]!.slice(m[0].length);
+      }
+      this.src = lines.join("\n");
+    }
     // Phase 18 fix: replace Array.from({ length: N }, () => []) with __arr_from_2d__(N)
     // Must run BEFORE parseFunctions() so that collected bodyLines don't still contain
     // () => [] — liftInlineArrows() would otherwise lift it into a module-level $__anon_N
@@ -27848,6 +28163,7 @@ ${sum}
       this.classVars = new Map();
       this.forOfDepth = 0;
       this.nullableVarInnerType = new Map();
+      this.currentParamFnSigs = new Map(); // _start has no parameters (sw221)
       // Re-seed module-level `T | null` globals (see the matching reset in emitFunction).
       for (const [gn, gi] of this.moduleNullableGlobals) {
         this.nullableVarInnerType.set(gn, gi.inner);
@@ -27874,6 +28190,8 @@ ${sum}
         );
         if (funcTypedDeclS) {
           this.funcTypeVars.set(funcTypedDeclS[1], this.parseFuncTypeSig(funcTypedDeclS[2]));
+          // a stale closure signature of the name (another function's parameter) is not this one's
+          this.closureTypedVars.delete(funcTypedDeclS[1]);
           startDeclaredLocals.push([funcTypedDeclS[1], "i32"]);
           startLocals.set(funcTypedDeclS[1], "i32");
           continue;
@@ -28790,7 +29108,9 @@ ${sum}
     // Reserve at least 1 extra page (64 KB) beyond static data for heap growth
     const memoryPages = Math.max(2, Math.ceil(this.dataOffset / 65536) + 1);
     // __heap_ptr starts immediately after the static data section
-    const heapStart = this.dataOffset;
+    // the heap starts at or above the funcref table's size, so a closure pointer (on the heap) is
+    // never a table index: a call through a function value tells them apart (sw221)
+    const heapStart = Math.max(this.dataOffset, this.funcTable.size);
 
     // In library mode, skip _start entirely (no entry point, no proc_exit).
     // In WASI mode, use the user's _start() if present, otherwise emit the generated wrapper.
@@ -28918,6 +29238,8 @@ ${sum}
       // Dragon4 f64→string bignum scratch base (0 = not yet allocated; lazily malloc'd on first
       // $__f64_to_str call). Unused-stripped by -Oz when no f64 is ever printed.
       `  (global $__d4s (mut i32) (i32.const 0))`,
+      // sw221: a function value below the heap start is a table index, at or above it a closure
+      this.needsFnSplit ? `  (global $__fn_split i32 (i32.const ${heapStart}))` : "",
       // GC Part 2: free-list head (0 = empty). Executable-only — a merged library's allocator is
       // dropped + replaced by the host's, and the free-list logic would defeat detectBumpAllocator.
       this.mode === "library" ? "" : `  (global $__free_list (mut i32) (i32.const 0))`,
@@ -29579,7 +29901,14 @@ async function abortWithReport(
   } catch { /* keep the path as given */ }
   for (const f of files?.length ? files : [entry]) {
     try {
-      sources.push({ path: f === entryReal ? entry : f, text: await host.readTextFile(f) });
+      const text = await host.readTextFile(f);
+      // step F: the compiler read the aliases as `number` (N5, line for line): its messages quote
+      // that text, the report shows the file as written
+      sources.push({
+        path: f === entryReal ? entry : f,
+        text,
+        ...(numberModelOn() ? { searchText: readAliasesAsNumber(text) } : {}),
+      });
     } catch { /* an unreadable file just cannot be pointed into */ }
   }
   console.error(formatReport(warnings, sources));

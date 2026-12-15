@@ -3,9 +3,10 @@
 // `wasmtk:<cap>` import resolution + feature-level tree-shake (stdlib-bundling brief §7-#4).
 //
 // Each capability's authoritative source is its modc fixture under
-// tests/wasi/wasm_wasi_bundle/<cap>_bundle/<cap>_lib_modc.ts. Recompile those via
-//   wasmtk modc tests/wasi/wasm_wasi_bundle/<cap>_bundle/<cap>_lib_modc.ts
-// (or run scripts/build_caps.ts) before regenerating, so the embedded bytes match
+// tests/wasi/wasm_wasi_bundle/<cap>_bundle/<cap>_lib_modc.ts. Recompile those in the typed
+// dialect they are written in (step F, owner 2026-12-15: "Internal typed build"), via
+//   WASMTK_NUMBER_MODEL=0 wasmtk modc tests/wasi/wasm_wasi_bundle/<cap>_bundle/<cap>_lib_modc.ts
+// (the wasi suite's `@typed-runtime` pipelines do the same) before regenerating, so the embedded bytes match
 // the current compiler.
 //
 // Usage: bun scripts/gen_caps_bytes.ts

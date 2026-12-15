@@ -33,6 +33,7 @@
 // char access, and escape decoding — all over the shared heap.
 //
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // @step modc ../wasm_wasi_bundle/json_bundle/json_lib_modc.ts
 // @step wasic ../wasm_wasi_bundle/json_bundle/main_wasic.ts
 // @step run ../wasm_wasi_bundle/json_bundle/main_wasic.wasm

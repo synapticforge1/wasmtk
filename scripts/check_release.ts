@@ -352,12 +352,12 @@ const bumpV = (s: string) => s.replace('"3.0.0"', '"4.0.0"');
   check(
     "G9 a src/ change COMMITTED since the review → refused, by name",
     reviewGate(done, fake({ committed: z("cmem/STATE.md", "src/wasic.ts") }), RF, vo(bumped)),
-    /^  src\/wasic\.ts$/,
+    /^ {2}src\/wasic\.ts$/,
   );
   check(
     "G10 an UNCOMMITTED src/ change → refused, by name",
     reviewGate(done, fake({ working: z("src/host.ts") }), RF, vo(bumped)),
-    /^  src\/host\.ts$/,
+    /^ {2}src\/host\.ts$/,
   );
   check(
     "G11 a CODE edit in a release file since the review (src/utils.ts beyond VERSION) → refused (B6)",
@@ -382,7 +382,7 @@ const bumpV = (s: string) => s.replace('"3.0.0"', '"4.0.0"');
   check(
     "G13 a spaced / non-ASCII path is read as one name (-z)",
     reviewGate(done, fake({ working: z("src/my file ü.ts") }), RF, vo(bumped)),
-    /^  src\/my file ü\.ts$/,
+    /^ {2}src\/my file ü\.ts$/,
   );
 }
 {

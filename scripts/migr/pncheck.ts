@@ -7,7 +7,9 @@
  *
  * `--n5` (step C, 2026-12-11): the corpus AS WRITTEN, hints and wasMath calls kept, compiled with
  * the number model's internal switch on (`WASMTK_NUMBER_MODEL=1`: the aliases read as `number`,
- * src/number_model.ts); no program is skipped for calling wasMath.
+ * src/number_model.ts); no program is skipped for calling wasMath. Since step F (2026-12-15) the
+ * switch is on by default, so both modes compile with it on; `--n5` still differs in what it
+ * compiles (the corpus as written, not rewritten to plain numbers).
  *
  * `regex` filters the corpus file names; `work-dir` (optional) keeps the copies between runs, else a
  * fresh temp folder. Programs that are pipelines or CALL wasMath are skipped, as corpus_matrix does.
@@ -52,9 +54,17 @@ const files = [...Deno.readDirSync(SRC)].map((e) => e.name)
   .filter((n) => n.endsWith(".ts") && re.test(n)).sort();
 let ok = 0;
 const bad: string[] = [];
+// A progress line every 50 programs, so a log is never silent for minutes (cmem/run-times.md).
+const t0 = Date.now();
+let seen = 0;
 for (const f of files) {
   const src = Deno.readTextFileSync(`${SRC}/${f}`);
   if (/@test-pipeline/.test(src) || (!N5 && CALLS_WASMATH.test(src))) continue;
+  if (++seen % 50 === 0) {
+    console.log(
+      `… ${seen} programs, ${((Date.now() - t0) / 1000).toFixed(0)} s (${ok} match so far)`,
+    );
+  }
   Deno.writeTextFileSync(`${DIR}/${f}`, N5 ? src : toPlainNumbers(src));
   // an imported `./x.wasm` (and its `.wit`), or a `./dir/x.ts` module, beside the program, as in
   // the corpus (11c imports `./module/LoggerProvider.ts`)
@@ -100,4 +110,8 @@ for (const f of files) {
   );
 }
 for (const b of bad) console.log("✗ " + b);
-console.log(`${N5 ? "number model (N5)" : "plain numbers"}: ${ok} match, ${bad.length} not, of ${ok + bad.length}`);
+console.log(
+  `${N5 ? "number model (N5)" : "plain numbers"}: ${ok} match, ${bad.length} not, of ${
+    ok + bad.length
+  }`,
+);

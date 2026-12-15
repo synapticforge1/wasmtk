@@ -224,7 +224,7 @@ function summary(a: string, b?: string): void {
     if (okA && !okB) broke.push(`${r.file}: ${o.compile?.ok ? "output differs" : o.compile?.err}`);
     if (r.compile?.ok && o.compile?.ok) sizes.push([r.file, r.compile.size, o.compile.size]);
   }
-  const ratio = sizes.reduce((n, [, x, y]) => n + y, 0) /
+  const ratio = sizes.reduce((n, [, , y]) => n + y, 0) /
     Math.max(1, sizes.reduce((n, [, x]) => n + x, 0));
   console.log(`\nboth compiled: ${sizes.length}; size ${t.mode}/${s.mode} = ${ratio.toFixed(3)}`);
   console.log(`right in ${t.mode} only: ${fixed.length}`);
