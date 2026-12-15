@@ -7,7 +7,7 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
 > **2026-12-15, latest: step F (N5 the default; the typed runtime internal), full gate GREEN on
-> `feat/number-model-f-2026-12-15`, through `bun scripts/gate.ts` (26 min, every run under its
+> `feat/number-model-f-2026-12-15` (`04d6a50e`), through `bun scripts/gate.ts` (26 min, every run under its
 > usual time).** wasi **528/528** (30_ ×2 and 5h_ renamed and rewritten; 44 `@typed-runtime`
 > pipelines built typed) · golden **587** / 0 (321 re-recorded: no entry flipped success; the
 > change is N6, an `i32` export is `f64`; the typed pipelines unchanged; 3 renamed) · wast 64,506 /
