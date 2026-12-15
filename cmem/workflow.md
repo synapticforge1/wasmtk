@@ -216,6 +216,11 @@ The full wasi suite takes **>10 minutes**, so iterating on it while fixing is wa
    changed. Iterate here until they all pass.
 2. **Regression phase** — only then run the whole suite set (below) to catch what the fix disturbed.
 
+**Never `deno fmt` `src/wasic.ts` or `src/console_log.ts` whole** (2026-12-15): they are not
+fmt-clean at HEAD, so it reformats hundreds of lines that are not yours. Format only your hunks:
+fmt a copy of HEAD and a copy of yours, `diff -u` the two, `patch` that onto HEAD's text, and
+check that fmt of the result equals fmt of yours.
+
 ### Deriving the affected set
 
 The runner's filter is a regex tested against the **full filename including `.ts`**

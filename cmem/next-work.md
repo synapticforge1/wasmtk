@@ -16,7 +16,17 @@ branch audit and superseded plan):** `git show 56f96070efb:cmem/next-work.md`.
 ## The number model (steps A–E, BG1)
 
 Its open items and the record of each step: [next-work-number-model.md](next-work-number-model.md)
-(moved there 2026-12-14). N3 done; step F built 2026-12-15; left: the 4.0.0 release (the owner's).
+(moved there 2026-12-14). N3 done; step F built and merged to main 2026-12-15; left: the 4.0.0 release (the owner's).
+
+## Open: the compiler-bug branch, and the bugs it found (2026-12-15)
+
+`fix/compiler-bugs-2026-12-15` (`5411ce5c`; owner: "fix the compiler buges", "commit", "push",
+"merge to main"): sw219, sw221, sw226, sw231 fixed, and sw234-sw237 found and fixed with them; gate
+GREEN (testing-2.md). Merged to main 2026-12-15, with step F (the branch sat on step F's head
+`570199f8`). Found, OPEN (compiler-bugs.md § sw238-sw242): console argument order (sw238), a
+one-line `for` body's block-local array (sw239), a second statement on a line that goes on
+(sw240), `f(s) + "!"` of a string function value (sw241), a callback capturing a top-level loop
+variable (sw242), and the loud gaps listed there.
 
 ## Open: the embedded capability bytes are stale (found 2026-12-15, step F; owner: "a separate item")
 
@@ -43,9 +53,8 @@ finding, the owner's answers, each fix and its test) is the gitignored `cmem/rev
   (launcher quoting, temp names); privacy P1–P3 (`-trimpath`, README § Privacy, history scan).
 - **Re-reviews:** two rounds; every fix confirmed by runs; the new findings (RH1, RB1–RB3 and their
   follow-ups) fixed with tests and mutation-checked.
-- **OPEN, blocked on binaryang (letter C48):** RH2: a long chain of dependent statements in one
-  function is sunk by binaryang's simplify-locals into one tree as deep as the chain: N ≥ 1000 is
-  refused (named), N = 20000 aborts V8 out of memory. `Review complete` waits on it.
+- **CLOSED 2026-11-27 (binaryang 4.2.0, letter C48):** RH2, a long chain of dependent statements
+  sunk by binaryang's simplify-locals into one tree as deep as the chain (compiler-bugs.md).
 - **Owner's call (not changed):** `const u: i32 = x >>> 0` stores -1 (the hash idiom relies on it).
 - **Full gate:** GREEN, every suite (counts in `testing-2.md`); golden and cross-check re-recorded.
 - **P1 purge:** DONE 2026-11-20 — 545 commits rewritten (4 blobs redacted), every ref pushed with leases
