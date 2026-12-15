@@ -27,7 +27,13 @@ function main(): void {
   const fa: f32 = 0.1;
   const fb: f32 = 0.2;
   const fs: f32 = fa + fb;
-  console.log("f32", fa, fs, Math.fround(0.1) + Math.fround(0.2), Math.fround(Math.fround(0.1) + Math.fround(0.2)));
+  console.log(
+    "f32",
+    fa,
+    fs,
+    Math.fround(0.1) + Math.fround(0.2),
+    Math.fround(Math.fround(0.1) + Math.fround(0.2)),
+  );
   const b1: bigint = 9223372036854775807n;
   const b2: bigint = b1 + 1n;
   console.log("i64 wrap", b2);

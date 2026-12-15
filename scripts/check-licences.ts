@@ -101,7 +101,7 @@ function selfTest(): boolean {
 if (import.meta.main) {
   if (process.argv.includes("--self-test")) process.exit(selfTest() ? 0 : 1);
   // A missing or broken file is named (it was a raw stack trace — review H14, 2026-11-20).
-  const json = (f: string): any => {
+  const json = <T>(f: string): T => {
     try {
       return JSON.parse(readFileSync(f, "utf8"));
     } catch (e) {
@@ -109,9 +109,9 @@ if (import.meta.main) {
       process.exit(1);
     }
   };
-  const lock = json("deno.lock");
-  const inv = json("licences.json") as Inventory;
-  const include = (json("deno.json").publish?.include ?? []) as string[];
+  const lock = json<Parameters<typeof lockPackages>[0]>("deno.lock");
+  const inv = json<Inventory>("licences.json");
+  const include = json<{ publish?: { include?: string[] } }>("deno.json").publish?.include ?? [];
   const pkgs = lockPackages(lock);
   const problems = licenceProblems(pkgs, inv, include);
   for (const p of problems) console.error(`check-licences: ${p}`);

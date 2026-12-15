@@ -50,7 +50,8 @@ export function toPlainNumbers(src: string): string {
     const m = /^(i32|u32|f32|f64|i64|u64)\b/.exec(src.slice(i, i + 4));
     const prev = src[i - 1] ?? " ";
     if (
-      m && !/[\w$.]/.test(prev) && !/^\s*\./.test(src.slice(i + m[1]!.length, i + m[1]!.length + 3)) &&
+      m && !/[\w$.]/.test(prev) &&
+      !/^\s*\./.test(src.slice(i + m[1]!.length, i + m[1]!.length + 3)) &&
       (!valueNames.has(m[1]!) || inTypePosition(i))
     ) {
       out += TYPE_NAMES[m[1]!];

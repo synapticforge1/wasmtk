@@ -28,6 +28,7 @@
 // `\d \w \s` shorthands, and a small `\w+@\w+` pattern — all over the shared heap.
 //
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // @step modc ../wasm_wasi_bundle/regex_bundle/regex_lib_modc.ts
 // @step wasic ../wasm_wasi_bundle/regex_bundle/main_wasic.ts
 // @step run ../wasm_wasi_bundle/regex_bundle/main_wasic.wasm

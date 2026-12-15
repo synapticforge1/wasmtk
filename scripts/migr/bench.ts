@@ -16,7 +16,15 @@
  *   bun scripts/migr/bench.ts --summary <file.json> [<other.json>]    (print one, or compare two)
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import process from "node:process";
@@ -31,8 +39,21 @@ const arg = (k: string, d?: string) => {
 };
 
 type Run = { code: number; out: string; ms: number };
-type Layout = { compiled: boolean; err?: string; size: number; same: boolean; wasm: Record<string, number> };
-type Rec = { file: string; ref: string; ts: Record<string, number>; typed: Layout; number: Layout; n5?: Layout };
+type Layout = {
+  compiled: boolean;
+  err?: string;
+  size: number;
+  same: boolean;
+  wasm: Record<string, number>;
+};
+type Rec = {
+  file: string;
+  ref: string;
+  ts: Record<string, number>;
+  typed: Layout;
+  number: Layout;
+  n5?: Layout;
+};
 const N5 = process.argv.includes("--n5");
 
 const RUNTIMES: Record<string, (f: string) => [string, string[]]> = {
@@ -40,10 +61,20 @@ const RUNTIMES: Record<string, (f: string) => [string, string[]]> = {
   bun: (f) => ["bun", [f]],
 };
 
-function run(cmd: string, args: string[], cwd: string, limitMs = 300_000, env?: Record<string, string>): Promise<Run> {
+function run(
+  cmd: string,
+  args: string[],
+  cwd: string,
+  limitMs = 300_000,
+  env?: Record<string, string>,
+): Promise<Run> {
   return new Promise((done) => {
     const t0 = performance.now();
-    const p = spawn(cmd, args, { cwd, stdio: ["ignore", "pipe", "pipe"], env: env ? { ...process.env, ...env } : process.env });
+    const p = spawn(cmd, args, {
+      cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: env ? { ...process.env, ...env } : process.env,
+    });
     let out = "";
     p.stdout.on("data", (b) => (out += b));
     p.stderr.on("data", () => {});
@@ -61,7 +92,12 @@ const median = (xs: number[]) => {
   return Math.round(s[Math.floor(s.length / 2)]!);
 };
 
-async function timed(cmd: string, args: string[], cwd: string, runs: number): Promise<{ ms: number; out: string }> {
+async function timed(
+  cmd: string,
+  args: string[],
+  cwd: string,
+  runs: number,
+): Promise<{ ms: number; out: string }> {
   const ms: number[] = [];
   let out = "";
   for (let i = 0; i < runs; i++) {
@@ -73,17 +109,33 @@ async function timed(cmd: string, args: string[], cwd: string, runs: number): Pr
   return { ms: median(ms), out };
 }
 
-async function compile(dir: string, name: string, switchOn = false): Promise<{ ok: boolean; err?: string; wasm: string }> {
+async function compile(
+  dir: string,
+  name: string,
+  switchOn = false,
+): Promise<{ ok: boolean; err?: string; wasm: string }> {
   const wasm = name.replace(/\.ts$/, ".wasm");
   const r = await run(
     "deno",
-    ["run", "-A", "--config", join(REPO, "deno.json"), join(REPO, "main.ts"), "wasic", name, "-o", wasm],
+    [
+      "run",
+      "-A",
+      "--config",
+      join(REPO, "deno.json"),
+      join(REPO, "main.ts"),
+      "wasic",
+      name,
+      "-o",
+      wasm,
+    ],
     dir,
     300_000,
     switchOn ? { WASMTK_NUMBER_MODEL: "1" } : undefined,
   );
   const ok = r.code === 0 && existsSync(join(dir, wasm));
-  return ok ? { ok, wasm } : { ok, wasm, err: r.out.split("\n").find((l) => /error|❌/.test(l))?.trim().slice(0, 160) };
+  return ok
+    ? { ok, wasm }
+    : { ok, wasm, err: r.out.split("\n").find((l) => /error|❌/.test(l))?.trim().slice(0, 160) };
 }
 
 async function measure(): Promise<void> {
@@ -91,7 +143,8 @@ async function measure(): Promise<void> {
   const filter = arg("filter") ? new RegExp(arg("filter")!) : null;
   const rts = (arg("runtimes", "deno,bun")!).split(",").filter((r) => RUNTIMES[r]);
   const outPath = resolve(arg("out", "bench.json")!);
-  const files = readdirSync(BENCH).filter((n) => n.endsWith(".ts") && (!filter || filter.test(n))).sort();
+  const files = readdirSync(BENCH).filter((n) => n.endsWith(".ts") && (!filter || filter.test(n)))
+    .sort();
   const work = mkdtempSync(join(tmpdir(), "wtkbench_"));
   const recs: Rec[] = [];
   try {
@@ -112,7 +165,10 @@ async function measure(): Promise<void> {
         rec.ts[rt] = t.ms;
         if (rt === "deno") rec.ref = t.out;
       }
-      for (const layout of (N5 ? ["typed", "number", "n5"] : ["typed", "number"]) as ("typed" | "number" | "n5")[]) {
+      for (
+        const layout
+          of (N5 ? ["typed", "number", "n5"] : ["typed", "number"]) as ("typed" | "number" | "n5")[]
+      ) {
         const dir = mkdtempSync(join(work, `${layout}_`));
         writeFileSync(join(dir, name), layout === "number" ? toPlainNumbers(src) : src);
         const c = await compile(dir, name, N5 && layout !== "typed");
@@ -133,12 +189,19 @@ async function measure(): Promise<void> {
       console.log(`  ${name}`);
     }
     const versions: Record<string, string> = {};
-    for (const rt of rts) versions[rt] = (await run(rt, ["--version"], work)).out.split("\n")[0]!.trim();
+    for (const rt of rts) {
+      versions[rt] = (await run(rt, ["--version"], work)).out.split("\n")[0]!.trim();
+    }
     const head = (await run("git", ["rev-parse", "--short", "HEAD"], REPO)).out.trim();
-    const dirty = (await run("git", ["status", "--porcelain", "--", "src", "main.ts"], REPO)).out.trim() !== "";
+    const dirty =
+      (await run("git", ["status", "--porcelain", "--", "src", "main.ts"], REPO)).out.trim() !== "";
     writeFileSync(
       outPath,
-      JSON.stringify({ date: new Date().toISOString(), head, dirty, n5: N5, runs, versions, floor, recs }, null, 1),
+      JSON.stringify(
+        { date: new Date().toISOString(), head, dirty, n5: N5, runs, versions, floor, recs },
+        null,
+        1,
+      ),
     );
     summary(outPath);
   } finally {
@@ -150,14 +213,18 @@ function summary(a: string, b?: string): void {
   const A = JSON.parse(readFileSync(a, "utf8"));
   const B = b ? JSON.parse(readFileSync(b, "utf8")) : null;
   const rts = Object.keys(A.floor);
-  console.log(`${a}: ${A.date} at ${A.head}${A.dirty ? " + uncommitted src" : ""}, median of ${A.runs}`);
+  console.log(
+    `${a}: ${A.date} at ${A.head}${A.dirty ? " + uncommitted src" : ""}, median of ${A.runs}`,
+  );
   console.log(`  ${JSON.stringify(A.versions)}; start-up floor (ms) ${JSON.stringify(A.floor)}`);
   const cell = (l: Layout | undefined, rt: string) =>
     !l ? "—" : !l.compiled ? `refused` : `${l.wasm[rt]}${l.same ? "" : " WRONG"}`;
   const size = (l: Layout | undefined) => !l ? "—" : String(l.size);
   const row = (label: string, r: Rec, rt: string) =>
     `  ${label.padEnd(22)} ${String(r.ts[rt]).padStart(6)} | ${cell(r.typed, rt).padStart(10)} | ` +
-    `${cell(r.number, rt).padStart(11)} | ${cell(r.n5, rt).padStart(8)} | ${size(r.typed).padStart(10)} | ` +
+    `${cell(r.number, rt).padStart(11)} | ${cell(r.n5, rt).padStart(8)} | ${
+      size(r.typed).padStart(10)
+    } | ` +
     `${size(r.number).padStart(11)} | ${size(r.n5).padStart(7)}`;
   for (const rt of rts) {
     console.log(
@@ -172,6 +239,7 @@ function summary(a: string, b?: string): void {
 }
 
 if (import.meta.main) {
-  if (arg("summary")) summary(resolve(arg("summary")!), process.argv[process.argv.indexOf("--summary") + 2]);
-  else await measure();
+  if (arg("summary")) {
+    summary(resolve(arg("summary")!), process.argv[process.argv.indexOf("--summary") + 2]);
+  } else await measure();
 }

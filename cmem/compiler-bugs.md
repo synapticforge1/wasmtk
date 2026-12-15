@@ -15,6 +15,25 @@
 
 > Closed sections (68) moved verbatim to [archive/compiler-bugs-to-2026-11-20.md](archive/compiler-bugs-to-2026-11-20.md) on 2026-11-20 (H38).
 
+## FIXED sw232 (found and fixed 2026-12-15, step F): `rows[v % 3].push(v)` with a `number` index
+
+`buckets[v % 3].push(v)` on a `number[][]` was an INVALID MODULE: the row-push statement emitted
+the index as f64 and used it as an address. Loud, pre-existing (any `number` index; the typed
+dialect's `i32` hid it). Now both index operands go through `emitArrayIndex`. Case:
+`63_ModuleGlobals2DAndBoolean.ts` under N5.
+
+## FIXED sw233 (found and fixed 2026-12-15, step F): N5 diagnostics quoted the rewritten source
+
+With the aliases read as `number` (a line-preserving pre-pass), a diagnostic quoted `number`
+where the program says `i32`, and its search for the quote failed, so it lost the `-->` location.
+Now the report searches the rewritten text (`SourceFile.searchText`) and maps line, column,
+length and the quote back to the line as written (`alignCol`, `located`). Case: typed_decl's
+"arrow without return type" (`--> …:4:1`, the original line).
+
+Also found under N5, before it was the default (never released): wasMath `f32` calls built an
+invalid module (an f32 call in an f64 slot): `wasmathF32` demotes the argument and promotes the
+result; and `number[][]` could not print (a 2-D printer for i32 only): `$__print_2d_f64_arr`.
+
 ## OPEN sw231 (found 2026-12-14, N3 arrays): `.map(cb)` on an array LITERAL ignores the callback
 
 `const sq: number[] = [1, 2].map((n: number): number => n * n);` prints `[ 1, 2 ]` (Deno

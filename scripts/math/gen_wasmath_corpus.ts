@@ -25,9 +25,14 @@ const ONE: Record<T, unknown[]> = {
 };
 const TWO: Record<T, unknown[][]> = {
   i32: [[2147483647, 1], [-7, 2], [0x55555555, 3], [-2147483648, -1], [5, 0], [12, 5]],
-  i64: [[9223372036854775807n, 1n], [-7n, 2n], [12345678901234567n, 3n], [-(2n ** 63n), -1n], [5n, 0n], [12n, 5n]],
+  i64: [[9223372036854775807n, 1n], [-7n, 2n], [12345678901234567n, 3n], [-(2n ** 63n), -1n], [
+    5n,
+    0n,
+  ], [12n, 5n]],
   f64: [[2.5, -0], [0.1, 3], [NaN, 1], [-1e300, 1e300], [-0, 0], [7, -2]],
-  f32: [[2.5, -0], [0.1, 3], [NaN, 1], [-1e30, 1e30], [-0, 0], [7, -2]].map((p) => p.map((x) => Math.fround(x))),
+  f32: [[2.5, -0], [0.1, 3], [NaN, 1], [-1e30, 1e30], [-0, 0], [7, -2]].map((p) =>
+    p.map((x) => Math.fround(x))
+  ),
 };
 
 const lit = (v: unknown, t: T): string => {
@@ -62,7 +67,9 @@ const emit = (ns: string, m: string, params: T[]) => {
   const pool = params.length === 1 ? ONE[params[0]].map((v) => [v]) : TWO[params[0]];
   const picks = pool.filter((a) => usable(ns, m, a)).slice(0, 3);
   if (!picks.length) return;
-  const calls = picks.map((a) => `${ns}.${m}(${a.map((v, j) => lit(v, params[Math.min(j, params.length - 1)])).join(", ")})`);
+  const calls = picks.map((a) =>
+    `${ns}.${m}(${a.map((v, j) => lit(v, params[Math.min(j, params.length - 1)])).join(", ")})`
+  );
   (sections[ns] ??= []).push(`console.log("${ns}.${m}", ${calls.join(", ")});`);
 };
 for (const [key, h] of Object.entries(WM_WAT)) {

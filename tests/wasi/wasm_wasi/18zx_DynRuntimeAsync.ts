@@ -1,4 +1,5 @@
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // #14 Route A 2e.10 — dynrt async/await + Promise (SYNCHRONOUS model — the re-parse interpreter has no
 // event loop). Compiles the dynrt library (modc) + a self-checking driver (wasic), then runs it. A clean
 // `run` proves: an `async function` (id=-4) runs to completion and wraps its result in a settled Promise

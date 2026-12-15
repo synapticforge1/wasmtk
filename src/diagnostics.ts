@@ -35,6 +35,26 @@ export interface SourceFile {
   /** The path as shown to the user. */
   path: string;
   text: string;
+  /** The text the compiler read, when it rewrote the file line for line (step F: N5 reads
+   *  `i32` / `u32` / `f32` / `f64` as `number`). A message quotes THIS text; the report
+   *  shows the file as written, its column and quote mapped back (`alignCol`). */
+  searchText?: string;
+}
+
+/** The column in `orig` of column `col` (1-based) in `rew`, `orig` rewritten as N5 does: an
+ *  alias token (`i32` …) became `number`, a `type i32 = number;` declaration was blanked. */
+function alignCol(orig: string, rew: string, col: number): number {
+  let i = 0, j = 0;
+  while (j < col - 1 && i < orig.length) {
+    if (orig[i] === rew[j]) {
+      i++;
+      j++;
+    } else if (/^(?:i32|u32|f32|f64)\b/.test(orig.slice(i)) && rew.startsWith("number", j)) {
+      i += 3;
+      j += 6;
+    } else break; // not the same line: the rewritten column is the best answer
+  }
+  return i + (col - 1 - j) + 1;
 }
 
 /** What kind of refusal a diagnostic is. */
@@ -124,7 +144,7 @@ function find(
   snippet: string,
   files: SourceFile[],
   used: Set<string>,
-): { file: string; line: number; col: number; length: number; sourceLine: string } | undefined {
+): ReturnType<typeof located> | undefined {
   const parts = snippet.split(/\s+/).filter(Boolean).map((p) =>
     p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
   );
@@ -132,9 +152,10 @@ function find(
   const re = new RegExp(parts.join("\\s*"), "g");
   let fallback: { f: SourceFile; m: RegExpMatchArray; key: string } | undefined;
   for (const f of files) {
-    const comments = commentRanges(f.text);
+    const text = f.searchText ?? f.text;
+    const comments = commentRanges(text);
     const inComment = (at: number) => comments.some(([s, e]) => at >= s && at < e);
-    for (const m of f.text.matchAll(re)) {
+    for (const m of text.matchAll(re)) {
       const key = `${f.path}:${m.index}`;
       if (used.has(key)) continue;
       if (inComment(m.index ?? 0)) {
@@ -155,14 +176,33 @@ function find(
 function located(
   f: SourceFile,
   m: RegExpMatchArray,
-): { file: string; line: number; col: number; length: number; sourceLine: string } {
-  const before = f.text.slice(0, m.index);
+): {
+  file: string;
+  line: number;
+  col: number;
+  length: number;
+  sourceLine: string;
+  asWritten?: string;
+} {
+  const text = f.searchText ?? f.text;
+  const before = text.slice(0, m.index);
   const line = before.split("\n").length;
   const lineStart = before.lastIndexOf("\n") + 1;
-  const sourceLine = f.text.slice(lineStart).split("\n")[0].replace(/\r$/, "");
-  const col = (m.index ?? 0) - lineStart + 1;
-  const length = Math.max(1, Math.min(m[0].split("\n")[0].length, sourceLine.length - col + 1));
-  return { file: f.path, line, col, length, sourceLine };
+  const searchLine = text.slice(lineStart).split("\n")[0].replace(/\r$/, "");
+  const sourceLine = (f.text.split("\n")[line - 1] ?? "").replace(/\r$/, "");
+  const colR = (m.index ?? 0) - lineStart + 1;
+  const firstLine = m[0].split("\n")[0];
+  // the rewritten text has the same lines: map the match's columns back to the file as written
+  const col = sourceLine === searchLine ? colR : alignCol(sourceLine, searchLine, colR);
+  const end = sourceLine === searchLine
+    ? colR + firstLine.length
+    : alignCol(sourceLine, searchLine, colR + firstLine.length);
+  const length = Math.max(1, Math.min(end - col, sourceLine.length - col + 1));
+  // the quote as written, for a one-line match the rewrite changed
+  const asWritten = sourceLine !== searchLine && !m[0].includes("\n")
+    ? sourceLine.slice(col - 1, end - 1)
+    : undefined;
+  return { file: f.path, line, col, length, sourceLine, asWritten };
 }
 
 /** Locates and splits every diagnostic, in the order given. */
@@ -177,7 +217,14 @@ export function locate(diagnostics: readonly string[], files: SourceFile[]): Loc
       if (m) [first, rest] = [m[1], [`help: ${m[2]}`]];
     }
     const code = classify(first);
-    const loc = quoted(first).map((q) => find(q, files, used)).find((l) => l !== undefined);
+    let quote = "";
+    const loc = quoted(first).map((q) => {
+      const l = find(q, files, used);
+      if (l && !quote) quote = q;
+      return l;
+    }).find((l) => l !== undefined);
+    // the headline quotes the file as written (step F: `i32`, not the `number` N5 read)
+    if (loc?.asWritten && quote && first.includes(quote)) first = first.replace(quote, loc.asWritten);
     return {
       code,
       headline: first.trim(),

@@ -893,6 +893,9 @@ interface FuncParam {
   /** N3: a `number` param that can be `undefined` (`x?: number`, `x: number | undefined`): the
    *  caller passes UNDEF_TAG_WAT for undefined; the body sees a `__null` flag. */
   undefTag?: boolean;
+  /** step F: an `f32` parameter of a wasMath function: under N5 the argument is a `number`,
+   *  rounded once on the way in (`undefTagArg`, both call paths). */
+  wasmathF32?: boolean;
 }
 
 interface StructField {
@@ -2299,7 +2302,8 @@ class WasicTranspiler {
   private needsStrGatherHelper = false;
   private needsArrPrintHelper = false;
   private needsJoinHelper = false;
-  private needsMatrix2DPrintHelper = false; // Phase 6d
+  private needsMatrix2DPrintHelper = false; // Phase 6d: an `i32[][]`
+  private needsMatrix2DPrintHelperF64 = false; // step F: a `number[][]` (f64 rows)
   private needsNumParsers = false; // Phase 53: $__parse_int / $__parse_float
   private needsStrToNumber = false; // ld60: $__str_to_number (Number(string)); needs the parsers
   private needsToFixed = false; // ld38: $__f64_to_fixed (and the $__bn_* big-integer helpers)
@@ -3338,7 +3342,11 @@ class WasicTranspiler {
       const h = WM_WAT[key];
       this.functions.push({
         name: `__wm_${key}`,
-        params: h.params.map((t, i) => ({ name: `p${i}`, type: t as WatType })),
+        params: h.params.map((t, i) => ({
+          name: `p${i}`,
+          type: t as WatType,
+          ...(t === "f32" && this.numberModel ? { wasmathF32: true } : {}),
+        })),
         result: h.result as WatType,
         exported: false,
         bodyLines: [],
@@ -11053,6 +11061,10 @@ ${arms.join("\n")}
     arg: string,
     locals: Map<string, WatType>,
   ): string | undefined {
+    // step F: under N5 an `f32` is a `number`, so a wasMath f32 parameter takes the f64 rounded
+    // once (`f32.demote_f64`, its TypeScript body's `Math.fround`); an f64 went in as is: an
+    // invalid module ("type mismatch in call", 28 wasMath functions). Both call paths come here.
+    if (p?.wasmathF32) return `(f32.demote_f64 ${this.emitExpr(arg.trim(), locals, "f64")})`;
     if (!p?.undefTag) return undefined;
     const a = arg.trim();
     if (a === "undefined" || a === "void 0") return UNDEF_TAG_WAT;
@@ -14891,6 +14903,8 @@ ${prefixed}
           if (capType) emittedArgsList.push(this.captureArg(fn, cap, locals, capType));
         }
       }
+      // A wasMath f32 result in an f64 slot (step F) needs nothing here: the caller's coercion
+      // promotes it (a promote added here was an equivalent mutant, 2026-12-15).
       const callWat = `(call $${callee} ${emittedArgsList.join(" ")})`.trim();
       // Gap fix (2026-06-30): an f64/f32-returning call used in an i32 context — e.g. `f() | 0`,
       // `s + (f() | 0)`, `let n: i32 = f()` — must truncate. The `| 0` idiom folds away in Binaryen,
@@ -18305,7 +18319,7 @@ ${prefixed}
       const outerName = subscriptPushStmt[1];
       const outerInfo = this.arrayVars.get(outerName);
       if (outerInfo?.dynamic && outerInfo.is2D) {
-        const idxWat = this.emitExpr(subscriptPushStmt[2], locals, "i32");
+        const idxWat = this.emitArrayIndex(subscriptPushStmt[2], locals); // an f64 index (`v % 3`) was not converted: an invalid module
         const valWat = this.emitExpr(subscriptPushStmt[4], locals, outerInfo.elemType);
         const addrWat = `(i32.add (i32.add ${
           this.arrGetWat(outerName)
@@ -18317,7 +18331,7 @@ ${prefixed}
       }
       // Phase 5h: 2D array captured as i32 local (closure param) — treat as dynamic i32[][]
       if (!outerInfo && locals.get(outerName) === "i32") {
-        const idxWat = this.emitExpr(subscriptPushStmt[2], locals, "i32");
+        const idxWat = this.emitArrayIndex(subscriptPushStmt[2], locals); // an f64 index (`v % 3`) was not converted: an invalid module
         const valWat = this.emitExpr(subscriptPushStmt[4], locals, "i32");
         const addrWat =
           `(i32.add (i32.add (local.get $${outerName}) (i32.const 8)) (i32.shl ${idxWat} (i32.const 2)))`;
@@ -18950,13 +18964,19 @@ ${prefixed}
       // Phase 6d: console.log of a 2D i32 array variable → call $__print_2d_i32_arr helper
       const log2DArg = logMatch[1].trim();
       const log2DInfo = this.arrayVars.get(log2DArg);
-      if (log2DInfo?.is2D && log2DInfo.elemType === "i32") {
-        this.needsMatrix2DPrintHelper = true;
+      // step F: a `number[][]` (f64 rows) too: under N5 every `i32[][]` is one ("printing a
+      // whole 2D array is not supported yet")
+      if (log2DInfo?.is2D && (log2DInfo.elemType === "i32" || log2DInfo.elemType === "f64")) {
+        const f64Rows = log2DInfo.elemType === "f64";
+        if (f64Rows) {
+          this.needsMatrix2DPrintHelperF64 = true;
+          this.mathHelpers.add("f64_to_str_console");
+        } else this.needsMatrix2DPrintHelper = true;
         this.needsNumericHelpers = true;
         const sb = this.scratchBase;
         return [
           `    (i32.store (i32.const ${this.iovBase}) (i32.const ${sb}))`,
-          `    (i32.store (i32.const ${this.iovBase + 4}) (call $__print_2d_i32_arr ${
+          `    (i32.store (i32.const ${this.iovBase + 4}) (call $__print_2d_${f64Rows ? "f64" : "i32"}_arr ${
             this.arrGetWat(log2DArg)
           } (i32.const ${sb})))`,
           `    (i32.store8 (i32.add (i32.const ${sb}) (i32.load (i32.const ${
@@ -22063,6 +22083,7 @@ ${prefixed}
     if (this.dynArrHelpers.size > 0) parts.push(this.emitDynArrHelpers());
     if (this.typedArrHelpers.size > 0) parts.push(this.emitTypedArrHelpers());
     if (this.needsMatrix2DPrintHelper) parts.push(this.emitMatrix2DPrintHelper());
+    if (this.needsMatrix2DPrintHelperF64) parts.push(this.emitMatrix2DPrintHelper("f64"));
     if (this.needsPromiseRuntime) parts.push(this.getPromiseRuntimeWat());
     // Phase 13.2: per-call-site .then reaction trampolines (registered in the funcref table).
     if (this.promiseTrampolineWat.length > 0) parts.push(this.promiseTrampolineWat.join("\n"));
@@ -23324,16 +23345,20 @@ ${sum}
   }
 
   /** Phase 6d: Emits $__print_2d_i32_arr — writes "[ [ 1, 2 ], [ 3, 4 ] ]" to buf, returns bytes written. */
-  private emitMatrix2DPrintHelper(): string {
-    return `  ;; Phase 6d: print a 2D i32 array as "[ [ e, ... ], ... ]", returns bytes written.
-  (func $__print_2d_i32_arr (param $arr i32) (param $buf i32) (result i32)
+  /** Phase 6d: print a 2-D array as "[ [ e, ... ], ... ]". `kind` is its element type: i32 rows
+   *  (4-byte elements, the integer printer) or, step F, f64 rows (a `number[][]`: 8-byte elements,
+   *  console.log's number printer). */
+  private emitMatrix2DPrintHelper(kind: "i32" | "f64" = "i32"): string {
+    const f = kind === "f64";
+    return `  ;; Phase 6d: print a 2D ${kind} array as "[ [ e, ... ], ... ]", returns bytes written.
+  (func $__print_2d_${kind}_arr (param $arr i32) (param $buf i32) (result i32)
     (local $ptr i32)
     (local $outerLen i32)
     (local $i i32)
     (local $inner i32)
     (local $innerLen i32)
     (local $j i32)
-    (local $elem i32)
+    (local $elem ${kind})
     (local.set $ptr (local.get $buf))
     (local.set $outerLen (i32.load (local.get $arr)))
     (i32.store8 (local.get $ptr) (i32.const 91))
@@ -23354,8 +23379,8 @@ ${sum}
         (block $inner_done
           (loop $inner_loop
             (br_if $inner_done (i32.ge_u (local.get $j) (local.get $innerLen)))
-            (local.set $elem (i32.load (i32.add (i32.add (local.get $inner) (i32.const 8)) (i32.shl (local.get $j) (i32.const 2)))))
-            (local.set $ptr (i32.add (local.get $ptr) (call $__i32_to_str (local.get $elem) (local.get $ptr))))
+            (local.set $elem (${kind}.load (i32.add (i32.add (local.get $inner) (i32.const 8)) (i32.shl (local.get $j) (i32.const ${f ? 3 : 2})))))
+            (local.set $ptr (i32.add (local.get $ptr) (call ${f ? "$__f64_to_str_console" : "$__i32_to_str"} (local.get $elem) (local.get $ptr))))
             (if (i32.lt_u (i32.add (local.get $j) (i32.const 1)) (local.get $innerLen))
               (then
                 (i32.store8 (local.get $ptr) (i32.const 44))
@@ -27363,11 +27388,12 @@ ${sum}
         d.kind === "name"
           ? head +
             `Every let/const/var states its type on its first definition, e.g. '${d.keyword} ` +
-            `${d.target}: number = …' (or ': i32' for an integer).`
+            // step F: a program has no `i32` (N5); only wasmtk's typed runtime is told of it
+            `${d.target}: number = …'${this.numberModel ? "" : " (or ': i32' for an integer)"}.`
           : head +
             `Type the pattern, e.g. ${
               d.target === "["
-                ? `'${d.keyword} [a, b]: [i32, i32] = …'`
+                ? `'${d.keyword} [a, b]: [${this.numberModel ? "number, number" : "i32, i32"}] = …'`
                 : `'${d.keyword} { x, y }: Point = …'`
             }.`,
       );
@@ -29579,7 +29605,14 @@ async function abortWithReport(
   } catch { /* keep the path as given */ }
   for (const f of files?.length ? files : [entry]) {
     try {
-      sources.push({ path: f === entryReal ? entry : f, text: await host.readTextFile(f) });
+      const text = await host.readTextFile(f);
+      // step F: the compiler read the aliases as `number` (N5, line for line): its messages quote
+      // that text, the report shows the file as written
+      sources.push({
+        path: f === entryReal ? entry : f,
+        text,
+        ...(numberModelOn() ? { searchText: readAliasesAsNumber(text) } : {}),
+      });
     } catch { /* an unreadable file just cannot be pointed into */ }
   }
   console.error(formatReport(warnings, sources));

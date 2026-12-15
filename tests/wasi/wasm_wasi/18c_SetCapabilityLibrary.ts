@@ -17,6 +17,7 @@
 // survival of keys across rehash, and negative keys — all over the shared heap.
 //
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // @step modc ../wasm_wasi_bundle/set_bundle/set_lib_modc.ts
 // @step wasic ../wasm_wasi_bundle/set_bundle/main_wasic.ts
 // @step run ../wasm_wasi_bundle/set_bundle/main_wasic.wasm

@@ -69,7 +69,10 @@ for (const [fn, inputs] of Object.entries(CASES)) {
     let call: string;
     if (fn === "random") {
       call = "Math.random()";
-      lines.push(`const r: f64 = ${call};`, `console.log(r >= 0 && r < 1 ? "in [0, 1)" : "OUT OF RANGE");`);
+      lines.push(
+        `const r: f64 = ${call};`,
+        `console.log(r >= 0 && r < 1 ? "in [0, 1)" : "OUT OF RANGE");`,
+      );
     } else if (fn === "sumPrecise") {
       call = `Math.sumPrecise(${args[0]})`;
       lines.push(`const xs: f64[] = ${args[0]};`, `console.log(Math.sumPrecise(xs));`);
@@ -95,11 +98,19 @@ const cell = async (j: Job): Promise<string> => {
   if (c.code !== 0) {
     const why = (c.out + "\n" + c.err).split("\n").find((l) => /^error\[|⚠️|❌/.test(l)) ?? "";
     wasm = `COMPILE ERROR (${
-      why.replace(/^error\[[\w-]+\]:\s*/, "").replace(/^\s*(⚠️|❌)\s*/, "").replace(/^wasic:\s*/, "").slice(0, 60)
+      why.replace(/^error\[[\w-]+\]:\s*/, "").replace(/^\s*(⚠️|❌)\s*/, "").replace(
+        /^wasic:\s*/,
+        "",
+      ).slice(0, 60)
     })`;
   } else {
     const w = await run("wasmtk", ["run", j.file.replace(/\.ts$/, ".wasm")]);
-    wasm = w.code === 0 ? w.out : `CRASH (${(w.out + w.err).match(/(RuntimeError|CompileError)[^@\n]*/)?.[0]?.slice(0, 60) ?? "exit " + w.code})`;
+    wasm = w.code === 0
+      ? w.out
+      : `CRASH (${
+        (w.out + w.err).match(/(RuntimeError|CompileError)[^@\n]*/)?.[0]?.slice(0, 60) ??
+          "exit " + w.code
+      })`;
   }
   const same = nat.out === wasm;
   return `${j.label}\t${nat.out}\t${wasm}\t${same ? "same" : "DIFFERENT"}`;

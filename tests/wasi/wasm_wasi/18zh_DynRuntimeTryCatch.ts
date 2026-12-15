@@ -1,4 +1,5 @@
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // #14 Route A 2e.6 — dynrt `throw` / `try` / `catch` / `finally` in eval source. Compiles the dynrt
 // library (modc) + a self-checking driver (wasic), then runs it. The driver traps on any wrong result,
 // so a clean `run` proves exception handling: throw propagation through statements/loops/calls, catch

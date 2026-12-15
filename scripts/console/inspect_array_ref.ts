@@ -23,7 +23,11 @@ const quoteStr = (s: string): string => {
   return q + out + q;
 };
 const fmtElem = (v: Elem): string =>
-  typeof v === "string" ? quoteStr(v) : typeof v === "number" ? (Object.is(v, -0) ? "-0" : String(v)) : String(v);
+  typeof v === "string"
+    ? quoteStr(v)
+    : typeof v === "number"
+    ? (Object.is(v, -0) ? "-0" : String(v))
+    : String(v);
 
 export function formatArray(values: Elem[]): string {
   if (values.length === 0) return "[]";
@@ -80,7 +84,9 @@ function group(output: string[], value: Elem[]): string[] {
     const maxLineLength: number[] = [];
     for (let i = 0; i < columns; i++) {
       let lineLength = 0;
-      for (let j = i; j < output.length; j += columns) if (dataLen[j] > lineLength) lineLength = dataLen[j];
+      for (let j = i; j < output.length; j += columns) {
+        if (dataLen[j] > lineLength) lineLength = dataLen[j];
+      }
       maxLineLength.push(lineLength + sep);
     }
     const numeric = value.slice(0, output.length).every((v) => typeof v === "number");
@@ -90,7 +96,9 @@ function group(output: string[], value: Elem[]): string[] {
       let j = i;
       for (; j < max - 1; j++) {
         const padding = maxLineLength[j - i];
-        str += numeric ? `${output[j]}, `.padStart(padding, " ") : `${output[j]}, `.padEnd(padding, " ");
+        str += numeric
+          ? `${output[j]}, `.padStart(padding, " ")
+          : `${output[j]}, `.padEnd(padding, " ");
       }
       if (numeric) str += output[j].padStart(maxLineLength[j - i] - sep, " ");
       else str += output[j];

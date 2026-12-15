@@ -232,3 +232,16 @@ N3 researched; owner 2026-12-14: option (a), the reserved NaN (number-model-n3.m
   a 16-byte area (discriminant byte, f64 at 8) + `cabi_post_`; bindgen reads it (its WIT parser
   dropped generic results silently; fixed). A README Breaking Changes row. number-model-n3.md
   § "Option result"; counts: testing-2.md. N3 is complete; next: step F (4.0.0).
+- **Step F BUILT 2026-12-15 on `feat/number-model-f-2026-12-15` (committed, owner: "commit").** Owner:
+  "continue"; asked, chose "Internal typed build" (design-decisions-9.md). N5 is the default
+  (`numberModelOn()`: off only for `WASMTK_NUMBER_MODEL=0`). Moved with it: typed_decl (21
+  retired refusals now ACCEPTED, each = Deno), tool_rows (2 rows to JS results), 30_ x2 and 5h_
+  rewritten and renamed, 44 `@typed-runtime` pipelines (wasi_tests and golden build them typed),
+  golden 587 re-recorded (321 changed, none flipped success; an i32 export is f64, N6), the
+  cross-check baseline (renames). Fixed: sw232, sw233, wasMath f32 calls, 2-D `number[][]`
+  printing (compiler-bugs.md). README: a 4.0.0 Breaking Changes row, the WIT types row; wasMath
+  `@deprecated` (N4). Letter C69 drafted in workspace (the loaders, act at 4.0.0). pncheck plain
+  450 / 462, `--n5` 466 / 479 (only deliberate refusals and sw222). Found, separate: the embedded
+  caps bytes are stale since 2026-10-21 (all six libraries rebuild larger, same WIT; owner: a
+  separate item). Also: `bun scripts/gate.ts`, run times (run-times.md); scripts/ formatted and
+  lint-clean (phase0 repros and the stamped check-cmem.ts excluded). Left: 4.0.0 (the owner's).

@@ -20,6 +20,7 @@
 // (1969-12-31 → -1).
 //
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // @step modc ../wasm_wasi_bundle/date_bundle/date_lib_modc.ts
 // @step wasic ../wasm_wasi_bundle/date_bundle/main_wasic.ts
 // @step run ../wasm_wasi_bundle/date_bundle/main_wasic.wasm

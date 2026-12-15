@@ -7,20 +7,88 @@ import { writeFile } from "node:fs/promises";
 
 const dir = process.argv[2]!;
 const VALS = [
-  "0", "-0", "0.5", "-0.5", "1", "-1", "1.5", "-1.5", "2", "2.5", "-2.5", "3", "3.7", "-3.7",
-  "10", "100", "0.1", "1e-300", "5e-324", "1e300", "1e10", "2147483647", "-2147483648",
-  "4294967295", "9007199254740993", "0.49999999999999994", "NaN", "Infinity", "-Infinity",
+  "0",
+  "-0",
+  "0.5",
+  "-0.5",
+  "1",
+  "-1",
+  "1.5",
+  "-1.5",
+  "2",
+  "2.5",
+  "-2.5",
+  "3",
+  "3.7",
+  "-3.7",
+  "10",
+  "100",
+  "0.1",
+  "1e-300",
+  "5e-324",
+  "1e300",
+  "1e10",
+  "2147483647",
+  "-2147483648",
+  "4294967295",
+  "9007199254740993",
+  "0.49999999999999994",
+  "NaN",
+  "Infinity",
+  "-Infinity",
 ];
 const PAIRS: Array<[string, string]> = [
-  ["1", "2"], ["2", "1"], ["0", "-0"], ["-0", "0"], ["-1", "0"], ["2", "0.5"], ["-8", "1/3"],
-  ["2", "10"], ["10", "-2"], ["0", "0"], ["NaN", "1"], ["1", "NaN"], ["Infinity", "-Infinity"],
-  ["3", "4"], ["1e200", "1e200"], ["-2.5", "3"], ["2147483647", "2"], ["65536", "65536"],
-  ["-1", "0.5"], ["1", "Infinity"], ["1.0000001", "1e8"],
+  ["1", "2"],
+  ["2", "1"],
+  ["0", "-0"],
+  ["-0", "0"],
+  ["-1", "0"],
+  ["2", "0.5"],
+  ["-8", "1/3"],
+  ["2", "10"],
+  ["10", "-2"],
+  ["0", "0"],
+  ["NaN", "1"],
+  ["1", "NaN"],
+  ["Infinity", "-Infinity"],
+  ["3", "4"],
+  ["1e200", "1e200"],
+  ["-2.5", "3"],
+  ["2147483647", "2"],
+  ["65536", "65536"],
+  ["-1", "0.5"],
+  ["1", "Infinity"],
+  ["1.0000001", "1e8"],
 ];
 const UNARY = [
-  "abs", "acos", "acosh", "asin", "asinh", "atan", "atanh", "cbrt", "ceil", "clz32", "cos", "cosh",
-  "exp", "expm1", "floor", "fround", "log", "log10", "log1p", "log2", "round", "sign", "sin", "sinh",
-  "sqrt", "tan", "tanh", "trunc",
+  "abs",
+  "acos",
+  "acosh",
+  "asin",
+  "asinh",
+  "atan",
+  "atanh",
+  "cbrt",
+  "ceil",
+  "clz32",
+  "cos",
+  "cosh",
+  "exp",
+  "expm1",
+  "floor",
+  "fround",
+  "log",
+  "log10",
+  "log1p",
+  "log2",
+  "round",
+  "sign",
+  "sin",
+  "sinh",
+  "sqrt",
+  "tan",
+  "tanh",
+  "trunc",
 ];
 const BINARY = ["atan2", "pow", "imul", "max", "min", "hypot"];
 const CONSTS = ["E", "LN10", "LN2", "LOG10E", "LOG2E", "PI", "SQRT1_2", "SQRT2"];
@@ -28,8 +96,16 @@ const CONSTS = ["E", "LN10", "LN2", "LOG10E", "LOG2E", "PI", "SQRT1_2", "SQRT2"]
 // deno-lint-ignore require-await
 const run = async (cmd: string, args: string[]) => {
   // `shell` on Windows: the installed `wasmtk` is a .cmd shim, which only a shell can start.
-  const o = spawnSync(cmd, args, { cwd: dir, encoding: "utf8", shell: process.platform === "win32" });
-  return { code: o.status ?? 1, out: o.stdout ?? "", err: (o.stderr ?? "") + (o.error ? String(o.error) : "") };
+  const o = spawnSync(cmd, args, {
+    cwd: dir,
+    encoding: "utf8",
+    shell: process.platform === "win32",
+  });
+  return {
+    code: o.status ?? 1,
+    out: o.stdout ?? "",
+    err: (o.stderr ?? "") + (o.error ? String(o.error) : ""),
+  };
 };
 
 const progs: Array<[string, string[]]> = [];
@@ -57,7 +133,9 @@ for (const [name, exprs] of progs) {
   const nat = await run("deno", ["run", file]);
   const c = await run("wasmtk", ["wasic", file]);
   if (c.code !== 0) {
-    const why = (c.out + c.err).split("\n").find((l) => /^error\[|⚠️|❌/.test(l))?.trim().slice(0, 90) ?? "";
+    const why = (c.out + c.err).split("\n").find((l) =>
+      /^error\[|⚠️|❌/.test(l)
+    )?.trim().slice(0, 90) ?? "";
     rows.push(`${name}\tCOMPILE-FAIL\t${why}`);
     continue;
   }
@@ -65,8 +143,18 @@ for (const [name, exprs] of progs) {
   const a = nat.out.trim().split("\n"), b = w.out.trim().split("\n");
   const bad: string[] = [];
   a.forEach((l, k) => {
-    if (l !== b[k]) bad.push(`${exprs[+l.split(" ")[0]] ?? k}: deno ${l.split(" ").slice(1).join(" ")} wasm ${(b[k] ?? "<none>").split(" ").slice(1).join(" ")}`);
+    if (l !== b[k]) {
+      bad.push(
+        `${exprs[+l.split(" ")[0]] ?? k}: deno ${l.split(" ").slice(1).join(" ")} wasm ${
+          (b[k] ?? "<none>").split(" ").slice(1).join(" ")
+        }`,
+      );
+    }
   });
-  rows.push(`${name}\t${bad.length === 0 ? "MATCH" : `DIFF ${bad.length}/${a.length}`}\t${bad.slice(0, 4).join(" | ")}`);
+  rows.push(
+    `${name}\t${bad.length === 0 ? "MATCH" : `DIFF ${bad.length}/${a.length}`}\t${
+      bad.slice(0, 4).join(" | ")
+    }`,
+  );
 }
 console.log(rows.join("\n"));

@@ -43,7 +43,11 @@ export function splitPackages(pkgs: string[]): { npm: NpmPackage[]; uncovered: s
 export function vulnFindings(pkgs: NpmPackage[], answer: unknown): string[] {
   const results = (answer as { results?: unknown })?.results;
   if (!Array.isArray(results) || results.length !== pkgs.length) {
-    throw new Error(`OSV answered ${Array.isArray(results) ? results.length : "no"} results for ${pkgs.length} queries`);
+    throw new Error(
+      `OSV answered ${
+        Array.isArray(results) ? results.length : "no"
+      } results for ${pkgs.length} queries`,
+    );
   }
   const out: string[] = [];
   results.forEach((r, i) => {
@@ -51,7 +55,9 @@ export function vulnFindings(pkgs: NpmPackage[], answer: unknown): string[] {
     if (vulns.length) {
       const ids = vulns.map((v) => v.id ?? "<no id>");
       const p = pkgs[i];
-      out.push(`npm:${p.name}@${p.version}: ${ids.join(", ")} (https://osv.dev/vulnerability/${ids[0]})`);
+      out.push(
+        `npm:${p.name}@${p.version}: ${ids.join(", ")} (https://osv.dev/vulnerability/${ids[0]})`,
+      );
     }
   });
   return out;
@@ -62,7 +68,10 @@ async function queryOsv(pkgs: NpmPackage[]): Promise<unknown> {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      queries: pkgs.map((p) => ({ package: { name: p.name, ecosystem: "npm" }, version: p.version })),
+      queries: pkgs.map((p) => ({
+        package: { name: p.name, ecosystem: "npm" },
+        version: p.version,
+      })),
     }),
     signal: AbortSignal.timeout(TIME_LIMIT_MS),
   });
@@ -83,7 +92,9 @@ function selfTest(): boolean {
   const cases: [string, boolean][] = [
     [
       "npm entries are split from JSR ones, scoped names and peer suffixes read",
-      JSON.stringify(splitPackages(["jsr:@std/path@1.1.6", "npm:@s/b@2.0.0_x@1.0.0", "npm:a@1.0.0"])) ===
+      JSON.stringify(
+        splitPackages(["jsr:@std/path@1.1.6", "npm:@s/b@2.0.0_x@1.0.0", "npm:a@1.0.0"]),
+      ) ===
         JSON.stringify({
           npm: [{ name: "@s/b", version: "2.0.0" }, { name: "a", version: "1.0.0" }],
           uncovered: ["jsr:@std/path@1.1.6"],
@@ -96,7 +107,10 @@ function selfTest(): boolean {
         vulnFindings(two, { results: [{}, { vulns: [{ id: "GHSA-xxxx" }] }] }).join(),
       ),
     ],
-    ["an answer with the wrong count throws (never passes)", throws(() => vulnFindings(two, { results: [{}] }))],
+    [
+      "an answer with the wrong count throws (never passes)",
+      throws(() => vulnFindings(two, { results: [{}] })),
+    ],
     ["a malformed answer throws (never passes)", throws(() => vulnFindings(two, { error: "x" }))],
   ];
   for (const [n, ok] of cases) console.log(`${ok ? "  ✓" : "  ✗"} ${n}`);
@@ -112,7 +126,9 @@ if (import.meta.main) {
     console.error(`check-vulns: cannot read deno.lock: ${(e as Error).message}`);
     process.exit(2);
   }
-  const { npm, uncovered } = splitPackages(lockPackages(lock as Parameters<typeof lockPackages>[0]));
+  const { npm, uncovered } = splitPackages(
+    lockPackages(lock as Parameters<typeof lockPackages>[0]),
+  );
   let findings: string[] = [];
   if (npm.length) {
     try {

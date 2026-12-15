@@ -25,5 +25,6 @@
 // ops don't exist in native TS):
 //
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // @step wasic ../wasm_wasi_bundle/dynrt_any_bundle/main_wasic.ts
 // @step run ../wasm_wasi_bundle/dynrt_any_bundle/main_wasic.wasm

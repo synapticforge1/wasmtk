@@ -7,6 +7,7 @@ Read STATE.md first. Open another file only when the task matches its line. Spli
 - `next-work-number-model.md`: the number model's open items and the record of each step
 - `workflow.md`: before a batch, a fix, a binaryang bump or a release; the full gate
 - `testing.md`: before running or adding tests; the impact map and counts
+- `run-times.md`: before a long run; each run's usual time, when it is suspect, `scripts/gate.ts`
 - `compiler-bugs.md`: before debugging; the open defects and the tally
 - `design-decisions.md`: when a change touches codegen, a backend, the CLI or the release scripts
 - `best-practices.md`: before an audit, a review or a bump; method lessons

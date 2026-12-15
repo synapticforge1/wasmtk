@@ -263,6 +263,10 @@ Per the regression-gate trigger in [INDEX.md](INDEX.md): when a bug is found/fix
 entirely (owner directive 2026-07-30). New test files alone cannot regress the corpus, and the wasi
 suite alone costs >10 minutes.
 
+**Run it with `bun scripts/gate.ts`** (2026-12-15): the order below, timed against
+`tests/run_times.json`, warning when a run is past its usual time (run-times.md). The list stays
+as the record of what each step checks.
+
 Order that works:
 
 ```bash

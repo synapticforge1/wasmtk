@@ -1,4 +1,5 @@
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // #14 Route A 2e.7 — dynrt lexical BLOCK SCOPING in eval source. Compiles the dynrt library (modc) +
 // a self-checking driver (wasic), then runs it. The driver traps on any wrong result, so a clean `run`
 // proves the scoping rules: each `{ }` block / `for` loop / `catch` runs in a fresh child scope so

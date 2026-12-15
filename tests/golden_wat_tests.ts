@@ -171,9 +171,18 @@ async function main(): Promise<void> {
     }
   };
 
+  const envNM = Deno.env.get("WASMTK_NUMBER_MODEL");
   try {
     for (const file of files) {
       const tsPath = join(CORPUS, file);
+      // `// @typed-runtime` (step F): wasmtk's own runtime libraries build in the typed dialect,
+      // so freeze what wasi_tests.ts builds for them, with the number model off.
+      const typed = /\/\/\s*@typed-runtime\b/.test(
+        Deno.readTextFileSync(tsPath).split("\n").slice(0, 40).join("\n"),
+      );
+      if (typed) Deno.env.set("WASMTK_NUMBER_MODEL", "0");
+      else if (envNM === undefined) Deno.env.delete("WASMTK_NUMBER_MODEL");
+      else Deno.env.set("WASMTK_NUMBER_MODEL", envNM);
       // Pipeline compile steps first, in order (the pipeline's later steps import these outputs).
       for (const step of pipelineCompiles(tsPath)) {
         if (doneSteps.has(step.path)) continue;
@@ -190,6 +199,8 @@ async function main(): Promise<void> {
       );
     }
   } finally {
+    if (envNM === undefined) Deno.env.delete("WASMTK_NUMBER_MODEL");
+    else Deno.env.set("WASMTK_NUMBER_MODEL", envNM);
     await Deno.remove(work, { recursive: true }).catch(() => {});
   }
 

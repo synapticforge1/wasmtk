@@ -1,4 +1,5 @@
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // #14 Route A 2e.11 — the remaining ES6 surface in dynrt eval source: `instanceof`, object spread
 // `{ ...o }`, call spread `f(...args)`, array/object destructuring (`const [a, b] = …`,
 // `const { x, y } = …` incl. holes and `key: alias` rename), and class expressions

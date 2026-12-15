@@ -16,7 +16,16 @@ branch audit and superseded plan):** `git show 56f96070efb:cmem/next-work.md`.
 ## The number model (steps A–E, BG1)
 
 Its open items and the record of each step: [next-work-number-model.md](next-work-number-model.md)
-(moved there 2026-12-14). Left: N3 (waits on the owner), then step F.
+(moved there 2026-12-14). N3 done; step F built 2026-12-15; left: the 4.0.0 release (the owner's).
+
+## Open: the embedded capability bytes are stale (found 2026-12-15, step F; owner: "a separate item")
+
+`src/wasm/caps_bytes.ts` (what `wasmtk:set`, `:map`, `:date`, `:json`, `:regex` and dynrt ship) was
+last generated 2026-10-21 (`fc0bb405`). Today's compiler builds all six larger with the same WIT
+(`set` 726 → 1485 bytes, dynrt 40,369 → 44,788): main's compiler gives the same new bytes, so it is
+drift, not step F. To do: regenerate (`scripts/gen_caps_bytes.ts`, after the `18*` pipelines build
+the bundles with `WASMTK_NUMBER_MODEL=0`), read what changed, run the gate; and a check that the
+embedded bytes match a fresh build, so this cannot drift silently again.
 
 ## 2026-11-20 — review round 7, the first under the final standard (owner: "review", then "push")
 

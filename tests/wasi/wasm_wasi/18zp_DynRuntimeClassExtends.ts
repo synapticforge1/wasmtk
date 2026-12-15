@@ -1,4 +1,5 @@
 // @test-pipeline
+// @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // #14 Route A 2e.8a — dynrt CLASS COMPLETION: extends / super / static / fields / getters+setters.
 // Compiles the dynrt library (modc) + a self-checking driver (wasic), then runs it. The driver traps on
 // any wrong result, so a clean `run` proves: `extends` (prototype-chained inheritance + inherited
