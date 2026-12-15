@@ -15,6 +15,40 @@
 
 > Closed sections (68) moved verbatim to [archive/compiler-bugs-to-2026-11-20.md](archive/compiler-bugs-to-2026-11-20.md) on 2026-11-20 (H38).
 
+## OPEN sw238-sw242 (found 2026-12-15, fixing sw219/sw221/sw226/sw231)
+
+- sw238 (silent): `console.log(ys, ys.pop(), ys)` prints `ys` before the pop; Deno evaluates
+  every argument first (`[0n, 1n, 2n] 3n [0n, 1n, 2n]`, we print the first with `3n` in it).
+- sw239 (silent, or a trap): a one-line `for` body with a block-local array literal,
+  `for (…) { const d: number[] = [i, 9]; console.log(d); }`, traps "memory access out of
+  bounds" (with `.map` on `d` it printed `[]`). The same body over several lines is right.
+- sw240 (silent): a second statement on a line that goes on past it is lost:
+  `const zs: number[] = [6, 7]; zs.forEach((n: number): void => {` … prints nothing.
+- sw241 (loud, invalid module): `f(s) + "!"` where `f` is a string function value (`f: Fmt`).
+- sw242 (loud): a callback that captures a top-level loop variable, `[10, 20].map((n) => n + i)`
+  in a top-level `for`, "Unsupported expression: i" (through a variable too).
+- Loud gaps seen (not numbered): a method on a call's result (`mk().map(f)`, `pick(true)(3, 4)`);
+  `for…of` over a method's result or a literal; `const p: Op = pick(true)`; `for (const g of fs)
+  g(a, b)` over a function array; a multi-line `console.log(` argument list.
+
+## FIXED sw234-sw237 (found and fixed 2026-12-15, fixing sw219)
+
+- sw234 (loud, invalid module): a `bigint[]` the program pushes to: the dynamic-array helpers
+  took the element as `param $val i32` and stepped 4 bytes. Now i64 elements are 8 bytes and
+  `i64` values in every helper (push, unshift, grow, concat, flat). Case:
+  `4v_BigIntArrayHelpersConcat.ts`.
+- sw235 (loud or silent): `console.log(a.pop())` (or `shift()`) of a number, boolean or bigint
+  array: an invalid module, or 0 / 1 for a boolean. The console types it by the array
+  (`consolePopType`). Case: `4v_ConsoleArrayValues.ts`.
+- sw236 (silent): printing an array a method returns, `ns.map(f)`, `ns.slice(1)`, printed
+  pointers for every element type; now `__arr_inspect` (console_log.ts). Case:
+  `4v_ConsoleArrayValues.ts`.
+- sw237 (silent): `concat` with a literal argument, `ns.concat([9, 0.5])`, read an f64 literal as
+  integers (4.4e-323), and a `string[]` concat read raw memory. A literal argument is built in the
+  array's element type (`concatArgWat`); a literal onto a `string[]` is refused (write
+  `[...a, "z"]`). Cases: `4v_BigIntArrayHelpersConcat.ts`; typed_decl "concat of a literal onto a
+  string[]".
+
 ## FIXED sw232 (found and fixed 2026-12-15, step F): `rows[v % 3].push(v)` with a `number` index
 
 `buckets[v % 3].push(v)` on a `number[][]` was an INVALID MODULE: the row-push statement emitted
@@ -34,12 +68,19 @@ Also found under N5, before it was the default (never released): wasMath `f32` c
 invalid module (an f32 call in an f64 slot): `wasmathF32` demotes the argument and promotes the
 result; and `number[][]` could not print (a 2-D printer for i32 only): `$__print_2d_f64_arr`.
 
-## OPEN sw231 (found 2026-12-14, N3 arrays): `.map(cb)` on an array LITERAL ignores the callback
+## FIXED sw231 (found 2026-12-14, fixed 2026-12-15): `.map(cb)` on an array LITERAL ignores the callback
 
-`const sq: number[] = [1, 2].map((n: number): number => n * n);` prints `[ 1, 2 ]` (Deno
-`[ 1, 4 ]`); the same through a variable (`b.map(…)`) is right. Silent, pre-existing (on
-`main` `b4cc914e`). Not fixed: outside N3. Fix: the literal receiver must reach the `map` path
-the variable takes (bind it to a temporary first); a corpus case for `map` / `filter` on a literal.
+`const sq: number[] = [1, 2].map((n: number): number => n * n);` printed `[ 1, 2 ]` (Deno
+`[ 1, 4 ]`): the declaration paths read `= [1, 2]` as the whole initializer (an unanchored
+regex) and dropped the call. `map`, `filter`, `sort` silent; `reduce`, `some`, `indexOf`,
+`join`, `.length` refused. Fixed by a pre-pass, `hoistArrayLiteralReceivers` (wasic.ts): a
+literal whose elements are all literals of one kind (number, string, boolean, bigint), followed
+by an array method or `.length`, on a line that begins a statement, is bound to a temporary
+declared on its OWN line just before it (on the statement's line it was lost when the statement
+went on past the line: sw240). A literal that begins a declaration's initializer and cannot be
+bound (an element that is a name, or a one-line block) is refused with the way round. A spread
+literal keeps its own refusal. Cases: `4v_ArrayLiteralReceivers.ts`; typed_decl "a method on an
+array literal of names".
 
 ## FIXED sw229 (found and fixed 2026-12-14, N3 arrays): `a[i] as number` of an f64 array
 
@@ -73,7 +114,19 @@ instance set every flag to 2 before the constructor, an omitted literal field is
 field's flag is a KIND (`nullTestIsKind`): `=== null` and `=== undefined` tell them apart and
 the text is `undefined`. Cases in `4t_UndefinedNumber.ts`.
 
-## OPEN sw226 (found 2026-12-14, BG1): a callback that captures a start-function local traps
+## FIXED sw226 (found 2026-12-14, BG1; fixed 2026-12-15): a callback that captures a start-function local traps
+
+FIXED with sw221 (its convention half, below). The by-value half: a top-level `let` OR `const`
+declared `number` / `bigint` / `boolean` (or an alias of one; `SCALAR_TS_TYPE`, so never a class
+pointer), with a computed initialiser, that a function uses (a lifted arrow is one by then; not a
+member `.x`, not a function's own parameter `x`) is a module global (`parseModuleGlobals`): it
+starts at zero, and `_start` declares `const __g_x: T = init;` (the declaration path, which a
+method call or a bigint widening needs) then `x = __g_x;`. The arrow lifter's capture scan skips
+it, as it skipped a literal one (ld96). Also fixed by it: a computed top-level `const` used in a
+function was refused, "Unsupported expression: k" (on `570199f8` too). First tries promoted class
+instances and made the initialiser a bare assignment: 8 corpus tests failed (`29_*`, `42_*`,
+`4s_*`, `5h_*`, `18q`), each fixed before the gate. Cases: `4v_FunctionValueConventions.ts`
+(number, bigint, boolean, `const`). The report as found:
 
 ```ts
 const m: number = 5;
@@ -167,7 +220,25 @@ sites now fail the compile on a `wasmmerge:` error, with its message (it was dow
 `tests/wasmmerge_guard_tests.ts` (the bump module refused; a counter and a stack pointer merge),
 `18_Multi-Scope…` marked `@expect-fail: compile` (the refusal, with its message).
 
-## OPEN sw221 (found 2026-12-11, step C): an arrow declared with a function-type alias
+## FIXED sw221 (found 2026-12-11, step C; fixed 2026-12-15): an arrow declared with a function-type alias
+
+FIXED. The root was two calling conventions for a function value: a plain function's table index
+(a named function, a capture-free arrow) and a closure pointer (a heap block, word 0 its
+trampoline's table index). A parameter typed by an alias was called as a closure, one typed
+inline as an index; the caller passed whichever its arrow was. Now every call through a function
+value (`fnValueCallWat`, wasic.ts) tells them apart at run time: `$__fn_split` is the heap start,
+which is at least the table's size, so below it is an index (`call_indirect` of the plain type),
+at or above it a closure (the trampoline, with the pointer first). A string argument is its pair
+in both. The console fallback types the typed `if` as it typed the `call_indirect`. A MODULE-level
+`const half: Scaler = (v: number): number => …` (all parameters typed, no top-level variable
+used: a capturing one, `() => describe(co)`, stays the closure) drops the annotation, so it is
+lifted as the function `half`. Every call through a function value pays a compare and a branch,
+and its argument WAT is written twice (one branch runs). And `closureTypedVars` is keyed by
+name across functions: a call prefers the current function's own parameters
+(`currentParamFnSigs`), and a local function-typed declaration drops a stale entry of its name.
+Golden: 30 entries re-recorded, every change the dual call (`$__fn_split`, the `if`, its
+function types). Cases:
+`4v_FunctionValueConventions.ts`. The report as found:
 
 `type Scaler = (v: number) => number; const half: Scaler = (v: number): number => v / 2;` — the
 annotation names the alias, and the variable is typed by `mapType("Scaler")`, a number. Three
@@ -190,7 +261,13 @@ a declaration whose annotation is a `namedFuncTypeAliases` entry (or an inline `
 closure pointer, i32, with the alias's signature for `call_indirect`, at both pre-scans. Test: the
 three faces, typed and plain.
 
-## OPEN sw219 (found 2026-12-11, step B): a class instance's array FIELD prints its pointer
+## FIXED sw219 (found 2026-12-11, step B; fixed 2026-12-15): a class instance's array FIELD prints its pointer
+
+FIXED: the struct-field lookup the console uses (`withFieldArrays`, wasic.ts) gives an array
+field's element kind (`arrayElem`), so `b.items`, `r.xs`, `this.ns` print through
+`__arr_inspect`, every element kind; a 2-D or struct-array field is refused ("printing a whole
+2D array is not supported yet; print its elements"). Cases: `4v_ConsoleArrayValues.ts`. The
+report as found:
 
 `console.log(b.items)` (`items: number[]` or `i32[]`, a field of a class instance `b`) prints the
 heap address (`268`), alone or among other arguments; `console.log(b)` prints the array correctly.

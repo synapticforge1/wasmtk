@@ -1,6 +1,7 @@
 # STATE: wasmtk
 
-Updated: 2026-12-15, step F committed as `04d6a50e` on `feat/number-model-f-2026-12-15` (owner: "commit"), gate GREEN; pushed (owner: "push")
+Updated: 2026-12-15, the compiler bugs fixed on `fix/compiler-bugs-2026-12-15` (from `570199f8`,
+step F's head), gate GREEN, committed (owner: "commit"), not pushed; step F pushed, not merged
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -11,16 +12,17 @@ Updated: 2026-12-15, step F committed as `04d6a50e` on `feat/number-model-f-2026
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5, Node 24 through fnm
 
 ## Now
+- Compiler bugs (owner: "fix the compiler buges"), committed on `fix/compiler-bugs-2026-12-15`:
+  FIXED sw219, sw221 + sw226 (a function value's two conventions told apart at run time,
+  `$__fn_split`; a top-level scalar a function uses is a global), sw231 (a literal receiver bound
+  to a temporary); found and fixed sw234-sw237; found OPEN sw238-sw242 (compiler-bugs.md). 4 new
+  `4v_` tests; gate GREEN (testing-2.md). Pitfall: never `deno fmt` src/wasic.ts or console_log.ts
+  (HEAD is not fmt-clean; format only the changed hunks)
 - Step F (owner: "continue"; asked, chose "Internal typed build", design-decisions-9.md): N5 is
   the default; wasmtk's own runtime libraries build typed (`// @typed-runtime`, an internal env
   switch, never a user option); typed_decl / tool_rows / 30_ / 5h_ moved to JavaScript's results;
-  golden re-recorded (N6: an `i32` export is `f64`); wasMath `@deprecated` (N4); README 4.0.0
-  Breaking Changes and WIT rows. Record: next-work-number-model.md § "Step F BUILT"
-- Found and fixed: sw232 (row push with a `number` index), sw233 (N5 diagnostics lost the
-  location), wasMath f32 calls and `number[][]` printing under N5 (compiler-bugs.md)
-- Gate GREEN through the new `bun scripts/gate.ts` (26 min): wasi 528, golden 587 / 0, wast clean,
-  cross-check 1431, typed_decl 48, pncheck 450 / 462 and 466 / 479; 4 / 5 mutants, M2 equivalent
-  (its code removed). Counts: testing-2.md
+  golden re-recorded (N6); wasMath `@deprecated` (N4); README 4.0.0 rows; sw232, sw233 fixed.
+  Record: next-work-number-model.md § "Step F BUILT"; gate GREEN, counts: testing-2.md
 - New (owner: "a time log for each run"): `tests/run_times.json`, run-times.md; scripts/ formatted
   and lint-clean (owner: "better to fix now than later")
 - Letter C69 drafted in workspace (uncommitted there): the loaders re-stamp at 4.0.0
@@ -36,10 +38,12 @@ Updated: 2026-12-15, step F committed as `04d6a50e` on `feat/number-model-f-2026
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
 
 ## Next
-1. Step F: "merge to main" on the owner's word; then "review"; 4.0.0 is the owner's release
-2. The stale embedded caps bytes (next-work.md, owner: a separate item)
-3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
-   sw231; sw226 with sw221; sw219; the H38 pass; H12 audit round 3; `--self-check` on linux-x64 (WSL)
+1. The compiler-bug branch: "push" / "merge to main" on the owner's word (it sits on
+   step F's head, so merging it after step F's merge, or with it)
+2. Step F: "merge to main" on the owner's word; then "review"; 4.0.0 is the owner's release
+3. The stale embedded caps bytes (next-work.md, owner: a separate item); sw238-sw242
+4. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
+   the H38 pass; H12 audit round 3; `--self-check` on linux-x64 (WSL)
 
 ## Waiting on owner
 - The word to merge step F; C69 to commit in workspace (drafted at the owner's word)

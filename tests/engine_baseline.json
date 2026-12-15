@@ -1559,6 +1559,26 @@
     "wasmer": "match",
     "wazero": "reject"
   },
+  "4v_ArrayLiteralReceivers": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4v_BigIntArrayHelpersConcat": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4v_ConsoleArrayValues": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4v_FunctionValueConventions": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "51_AtCharCodeChain": {
     "wasmtime": "match",
     "wasmer": "match",

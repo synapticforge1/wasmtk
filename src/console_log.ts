@@ -602,6 +602,25 @@ export function arrInspectKind(elemType: string): number | undefined {
   return undefined;
 }
 
+/** sw236: whether the parenthesis at `open` closes at the token's last character (one call, not
+ *  `a.map(f).length` or `a.slice(1)[0]`). Quotes and template text are skipped. */
+function closesAtEnd(token: string, open: number): boolean {
+  let depth = 0;
+  let quote = "";
+  for (let i = open; i < token.length; i++) {
+    const c = token[i]!;
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = "";
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") quote = c;
+    else if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return i === token.length - 1;
+  }
+  return false;
+}
+
 /** A call that may print: a user function (helpers are `$__…`) or any indirect call. */
 const USER_CALL = /\(call \$(?!__)|\(call_indirect\b/;
 
@@ -757,7 +776,16 @@ export type ArrayLookup = (name: string) => {
 export type StructFieldLookup = (
   varName: string,
   fieldName: string,
-) => { type: string; watLoad: string; watLoadLen?: string } | undefined;
+) => {
+  type: string;
+  watLoad: string;
+  watLoadLen?: string;
+  /** sw219: the field holds an array: its element type as console.log names one (`number`,
+   *  `string`, `boolean`, `bigint`...), so it prints its elements, not its address. */
+  arrayElem?: string;
+  /** sw219: the field holds an array with no writer (a struct or 2-D array): what it is. */
+  arrayUnsupported?: string;
+} | undefined;
 
 /**
  * Callback to resolve a dot-call expression like `receiver.method(args)`.
@@ -774,6 +802,8 @@ export type ClosureVarLookup = (name: string) => {
   params: string[];
   result: string | null;
   funcType: string; // e.g. "$ftype_i32_r_f64"
+  /** The call's WAT, a table index or a closure told apart at run time (sw221). */
+  call?: (args: string[], locals: Map<string, string>) => string;
 } | undefined;
 
 /** True if `e` is KNOWN to be a float: a float literal (`2.5`, `1e3`) or a variable declared
@@ -1472,6 +1502,16 @@ function parseSingleArg(
   if (sfDotMatch && structLookup) {
     const fi = structLookup(sfDotMatch[1], sfDotMatch[2]);
     if (fi) {
+      // sw219: an array field prints its elements as an array variable does, not its address
+      if (fi.arrayUnsupported) {
+        _diagnosticSink?.(
+          `console argument: printing a whole ${fi.arrayUnsupported} is not supported yet; print its elements (${token})`,
+        );
+        return [{ kind: "literal", text: "" }];
+      }
+      if (fi.arrayElem && arrInspectKind(fi.arrayElem) !== undefined) {
+        return [{ kind: "arrptr" as const, wat: fi.watLoad, elemType: fi.arrayElem }];
+      }
       if (fi.type === "string" && fi.watLoadLen) {
         return [{ kind: "strexpr" as const, ptrWat: fi.watLoad, lenWat: fi.watLoadLen }];
       }
@@ -1600,6 +1640,25 @@ function parseSingleArg(
     ) {
       const r = _stringExprResolver(token, locals);
       if (r) return [{ kind: "strexpr" as const, ptrWat: r.ptrWat, lenWat: r.lenWat }];
+    }
+  }
+  // sw236: an array method that RETURNS an array (`a.map(f)`, `a.filter(f)`, `a.slice(1)`…), the
+  // whole argument: it prints as an array of the receiver's element type (every helper's result
+  // has it), not its address. Only one call on an array variable, closed at the end of the token.
+  {
+    const am = token.match(
+      /^(\w+)\.(map|filter|slice|concat|reverse|sort|toSorted|toReversed|fill|splice)\s*\(/,
+    );
+    if (am && dotCallLookup && arrayLookup && closesAtEnd(token, am[0].length - 1)) {
+      const ai = arrayLookup(am[1]!);
+      const elem = ai?.isStringArr ? "string" : ai?.elemType;
+      if (
+        ai && elem && !ai.is2D && !ai.structTypeName && !ai.customLoadOp &&
+        arrInspectKind(elem) !== undefined
+      ) {
+        const r = dotCallLookup(token);
+        if (r) return [{ kind: "arrptr" as const, wat: r.wat, elemType: elem }];
+      }
     }
   }
   if (
@@ -1799,7 +1858,7 @@ function parseSingleArg(
     // Phase 5g: closure-typed variable dispatch via trampoline (call_indirect)
     const closureSig = closureVarLookup?.(callee);
     if (closureSig) {
-      const watArgsList = argList.map((a, idx) => {
+      const watArgsList = closureSig.call ? [] : argList.map((a, idx) => {
         const pt = (closureSig.params[idx] ?? "i32") as string;
         return intArgWat(
           exprToWat(
@@ -1820,8 +1879,9 @@ function parseSingleArg(
         );
       });
       const argsPart = watArgsList.length > 0 ? ` ${watArgsList.join(" ")}` : "";
-      const wat =
-        `(call_indirect (type ${closureSig.funcType}) (local.get $${callee})${argsPart} (i32.load (local.get $${callee})))`;
+      const wat = closureSig.call
+        ? closureSig.call(argList.map((a) => a.trim()), locals)
+        : `(call_indirect (type ${closureSig.funcType}) (local.get $${callee})${argsPart} (i32.load (local.get $${callee})))`;
       const result = closureSig.result;
       if (result === "f64") return [{ kind: "f64expr", wat }];
       if (result === "f32") return [{ kind: "f64expr", wat: `(f64.promote_f32 ${wat})` }]; // ld17

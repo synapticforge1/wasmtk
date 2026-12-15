@@ -152,6 +152,19 @@ const REFUSED: [string, string, string | string[]][] = [
       "2 errors in r_the_report_notes_and_a_column_inside_the_line.ts; no .wasm was written.",
     ],
   ],
+  // sw231 (2026-12-15): a method on an array literal whose elements are not all literals (or in a
+  // one-line block) kept the literal and dropped the call; it is refused with the way round
+  [
+    "a method on an array literal of names",
+    `const a: number = 1;\nconst r: number[] = [a, 2].map((n: number): number => n * 10);\nconsole.log(r);`,
+    ["A method on an array literal is not supported in this declaration yet: '[a, 2].map(", "Declare the array on a line of its own first"],
+  ],
+  // sw237: concat of a literal onto a string[] read raw memory
+  [
+    "concat of a literal onto a string[]",
+    `const ss: string[] = ["a"];\nconst u: string[] = ss.concat(["z"]);\nconsole.log(u);`,
+    "concat of an array literal onto a string[] is not supported",
+  ],
 ];
 
 // [name, source, expected stdout]. Each is compiled and RUN, so acceptance is also correctness.
