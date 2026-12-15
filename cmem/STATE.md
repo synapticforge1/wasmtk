@@ -1,7 +1,8 @@
 # STATE: wasmtk
 
 Updated: 2026-12-15, the compiler bugs fixed on `fix/compiler-bugs-2026-12-15` (from `570199f8`,
-step F's head), gate GREEN, committed (owner: "commit"), not pushed; step F pushed, not merged
+step F's head), gate GREEN, committed `5411ce5c` (owner: "commit"), pushed (owner: "push");
+step F pushed, not merged
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -38,7 +39,7 @@ step F's head), gate GREEN, committed (owner: "commit"), not pushed; step F push
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
 
 ## Next
-1. The compiler-bug branch: "push" / "merge to main" on the owner's word (it sits on
+1. The compiler-bug branch: "merge to main" on the owner's word (it sits on
    step F's head, so merging it after step F's merge, or with it)
 2. Step F: "merge to main" on the owner's word; then "review"; 4.0.0 is the owner's release
 3. The stale embedded caps bytes (next-work.md, owner: a separate item); sw238-sw242
