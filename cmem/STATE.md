@@ -1,6 +1,6 @@
 # STATE: wasmtk
 
-Updated: 2026-12-15, step F committed as `04d6a50e` on `feat/number-model-f-2026-12-15` (owner: "commit"), gate GREEN; not pushed
+Updated: 2026-12-15, step F committed as `04d6a50e` on `feat/number-model-f-2026-12-15` (owner: "commit"), gate GREEN; pushed (owner: "push")
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -36,13 +36,13 @@ Updated: 2026-12-15, step F committed as `04d6a50e` on `feat/number-model-f-2026
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
 
 ## Next
-1. Step F: push / merge on the owner's word; then "review"; 4.0.0 is the owner's release
+1. Step F: "merge to main" on the owner's word; then "review"; 4.0.0 is the owner's release
 2. The stale embedded caps bytes (next-work.md, owner: a separate item)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    sw231; sw226 with sw221; sw219; the H38 pass; H12 audit round 3; `--self-check` on linux-x64 (WSL)
 
 ## Waiting on owner
-- The word to push step F; C69 to commit in workspace (drafted at the owner's word)
+- The word to merge step F; C69 to commit in workspace (drafted at the owner's word)
 - H48's two questions once drafted: the dynrt collector as the one heap; I17 (one definition)
 - Round 6's remaining groups; H6.5b; JSR provenance names pre-rewrite commits
 
