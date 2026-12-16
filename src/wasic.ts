@@ -3173,8 +3173,20 @@ class WasicTranspiler {
   private i32ChainPending = false;
   private i32ChainHits = 0;
 
+  /** wasmtk's own typed runtime (a library built with `WASMTK_NUMBER_MODEL=0`, step F): a failed
+   *  check traps instead of throwing (owner, 2026-12-15), so the six embedded libraries carry no
+   *  exception tag and every `dync` / `wasmtk:<cap>` program still runs where exception handling
+   *  is off (wazero at its defaults). An overflow there is a wasmtk bug, never a user's to catch. */
+  private get runtimeTraps(): boolean {
+    return this.mode === "library" && !this.numberModel;
+  }
+
   private useI32Fit(op: string): void {
     if (this.i32FitUsed.has(op)) return;
+    if (this.runtimeTraps) {
+      this.i32FitUsed.set(op, "");
+      return;
+    }
     if (op.startsWith("big")) {
       // BG1: a bigint helper; `pow` checks its products with `mul_ovf`
       const msgs = bigMessages(op);
@@ -3215,6 +3227,7 @@ class WasicTranspiler {
    *    its own would give a data-less library (Date) a data range, and wasmmerge relocates the
    *    in-range constants it cannot tell from pointers, a divisor 365 among them (sw138). */
   private i32FitThrowWat(msg: string): string {
+    if (this.runtimeTraps) return "(unreachable)";
     const kind = `(global.set $__exn_kind (i32.const ${EXN_KINDS.indexOf("RangeError")}))`;
     const bytes = new TextEncoder().encode(msg);
     if (this.mode !== "library" && !this.needsExceptionTag) {

@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
-Updated: 2026-12-15, items 4 and 5 (`fix/compiler-bugs-sw238-2026-12-15`, `62bf3fc2`) merged to main
-(owner: "merge to main"); the branch deleted on GitHub and here
+Updated: 2026-12-15, the stale capability bytes fixed on `fix/caps-bytes-2026-12-15` (committed, owner: "commit"; not pushed;
+cut from main `af720736`, which holds items 4 and 5)
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -13,12 +13,11 @@ Updated: 2026-12-15, items 4 and 5 (`fix/compiler-bugs-sw238-2026-12-15`, `62bf3
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5, Node 24 through fnm
 
 ## Now
-- Items 4 and 5 (owner: "fix the item 4 and 5 compiler bugs"), merged to main from
-  `fix/compiler-bugs-sw238-2026-12-15`: sw238-sw249 FIXED; H12 round 3's silent rows sw143-sw193
-  and ld115-ld117's invalid modules FIXED (compiler-bugs.md § "FIXED audit round 3 (item 5)");
-  13 new `4v_`/`4w_` tests; left: the loud refusals (73 repros), ld118
-- Compiler bugs (owner: "fix the compiler buges"), merged to main from `fix/compiler-bugs-2026-12-15`:
-  sw219, sw221, sw226, sw231, sw234-sw237 fixed (compiler-bugs-1b.md); gate GREEN. Pitfall
+- Stale capability bytes (owner: "fix the stale embedded capability bytes"), committed on
+  `fix/caps-bytes-2026-12-15`: re-embedded; the typed runtime traps, never throws (asked, chose
+  "Trap, no throw"; design-decisions-9.md), so wazero runs dync; `caps_bytes_tests.ts` guards it
+- Merged to main: items 4 and 5 (sw238-sw249; round 3's sw143-sw193, ld115-ld117; compiler-bugs.md)
+  and before them sw219, sw221, sw226, sw231, sw234-sw237 (compiler-bugs-1b.md). Pitfall
   (workflow.md): never `deno fmt` src whole (format only the changed hunks)
 - Step F (owner: "continue"; asked, chose "Internal typed build", design-decisions-9.md): N5 is
   the default; wasmtk's own runtime libraries build typed (`// @typed-runtime`, an internal env
@@ -41,7 +40,7 @@ Updated: 2026-12-15, items 4 and 5 (`fix/compiler-bugs-sw238-2026-12-15`, `62bf3
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. The stale embedded caps bytes (next-work.md, owner: a separate item)
+2. ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    the H38 pass; `--self-check` on linux-x64 (WSL)
 
