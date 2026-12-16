@@ -9,6 +9,10 @@
 // (the wasi suite's `@typed-runtime` pipelines do the same) before regenerating, so the embedded bytes match
 // the current compiler.
 //
+// tests/caps_bytes_tests.ts (in the gate) fails when the embedded bytes are not a fresh build, or
+// when one carries an exception tag: the typed runtime traps instead of throwing (2026-12-15), so
+// `dync` and `wasmtk:<cap>` programs run where exception handling is off (wazero's defaults).
+//
 // Usage: bun scripts/gen_caps_bytes.ts
 // (The output is not formatted: `src/wasm/` is excluded from `deno fmt` in deno.json, so the long
 //  byte-array lines are expected. The `deno fmt` step this ran could only fail with "No target

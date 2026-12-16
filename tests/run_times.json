@@ -6,6 +6,7 @@
     "api_surface_tests.ts": 1,
     "bindgen_tests.ts": 7,
     "bundle_tests.ts": 5,
+    "caps_bytes_tests.ts": 7,
     "dync_conformance_tests.ts": 7,
     "dync_cross_runtime_tests.ts": 7,
     "engine_cross_check_tests.ts": 162,

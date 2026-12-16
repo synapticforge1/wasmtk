@@ -1,29 +1,25 @@
 // Self-checking driver for a merged library's RangeError (sw119, 2026-10-24): the library's checked
-// i32 store throws wasic's exception, which wasmmerge maps onto THIS program's tag and kind, so the
+// operation throws wasic's exception, which wasmmerge maps onto THIS program's tag and kind, so the
 // program catches it as a RangeError, with its message. Before the mapping the merged module
-// referenced a tag it did not have (an invalid module). Trap-on-failure.
-type i32 = number;
+// referenced a tag it did not have (an invalid module). A failed check throws, uncaught: a
+// non-zero exit.
 import { divByYear, sq } from "./sq_lib_modc.wasm";
 
-const guard: i32[] = [0];
-function check(cond: i32): void {
-  if (cond === 0) {
-    const x: i32 = guard[5000000]; // OOB read -> trap -> nonzero exit
-    console.log(x);
-  }
+function check(cond: boolean, what: string): void {
+  if (!cond) throw new Error("check failed: " + what);
 }
 
-check(sq(3) === 9 ? 1 : 0);
-check(divByYear(800) === 70 ? 1 : 0);
-let caught: i32 = 0;
-let named: i32 = 0;
+check(sq(3n) === 9n, "sq(3n)");
+check(divByYear(800) === 70, "divByYear(800)");
+let caught: boolean = false;
+let named: boolean = false;
 try {
-  sq(65536);
+  sq(4294967296n);
 } catch (e) {
-  if (e instanceof RangeError) caught = 1;
+  if (e instanceof RangeError) caught = true;
   const msg: string = e.message;
-  if (msg.startsWith("the result of '*'")) named = 1;
+  if (msg.startsWith("the result of '*'")) named = true;
 }
-check(caught);
-check(named);
+check(caught, "caught as a RangeError");
+check(named, "its message");
 console.log("library RangeError OK");

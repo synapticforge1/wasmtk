@@ -258,6 +258,15 @@ table/type ref would dangle), and `main.ts` surfaces thrown errors as a clean `â
   As built: `// @typed-runtime` in a pipeline test (the 44 `18*` tests on wasmtk's own runtime,
   18e and 18g included) runs its steps with `WASMTK_NUMBER_MODEL=0`; golden_wat_tests.ts does the
   same, so the frozen WAT is the build that ships. The typed build is byte-identical to main's.
+- **The typed runtime TRAPS on a failed check, it does not throw (owner, 2026-12-15, asked, chose
+  "Trap, no throw").** Found re-embedding the stale capability bytes: since sw119 a library's
+  failed i32 check (and BG1's bigint ones) THROWS a RangeError a program may catch, so all six
+  runtime libraries gained an exception tag, and wazero at its defaults refuses any module with
+  one: every `dync` and `wasmtk:<cap>` program (tested: the 3 dync demos failed on wazero). Now a
+  LIBRARY built with `WASMTK_NUMBER_MODEL=0` keeps every check but fails it with `unreachable`
+  (`runtimeTraps` in wasic.ts); a user's library still throws. An overflow inside the runtime is a
+  wasmtk bug, so it stops the program rather than wrapping. Not chosen: wrap as before (no checks,
+  an overflow silent); throw as built (wazero loses every dync program).
 - **`deno fmt` covers `scripts/` except two paths (owner, 2026-12-15: "better to fix now than
   later").** `scripts/phase0/` holds bug repros kept exactly as found; `scripts/check-cmem.ts` is a
   stamped copy of `workspace/tools/check-cmem.ts` (byte-identical), formatted at its source or not

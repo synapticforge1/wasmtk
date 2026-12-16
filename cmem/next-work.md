@@ -34,7 +34,21 @@ committed `62bf3fc2` (owner: "commit"), pushed, merged to main (owner: "merge to
 round 3 (item 5)"; compiler-bugs-5.md). Round-3 repros: 117 MATCH, 73 COMPILE-FAIL (loud
 refusals), 0 DIFFER. Left OPEN: the refusals and gaps (compiler-bugs.md's new OPEN list), ld118.
 
-## Open: the embedded capability bytes are stale (found 2026-12-15, step F; owner: "a separate item")
+## FIXED 2026-12-15: the embedded capability bytes were stale (`fa72db73`, merged to main)
+
+Owner: "fix the stale embedded capability bytes", "commit", "push", "merge to main"; branch `fix/caps-bytes-2026-12-15`.
+
+What drifted: sw119's i32 checks (`aa211ec0`, after the last embed). A fresh build also gave each
+library an exception tag (a library throws), which wazero refuses: asked, the owner chose "Trap,
+no throw" (design-decisions-9.md), built as `runtimeTraps`. Re-embedded (set 726 → 996 bytes, map
+980 → 1266, date 929 → 1387, json 2447 → 2897, regex 1779 → 2142, dynrt 40,369 → 44,530; WIT and
+exports unchanged; the growth is the check helpers and their calls). New `tests/caps_bytes_tests.ts`
+(19 checks; in the gate): a fresh build of each must equal the embedded bytes and `.wit`, and
+none may carry a tag; 3 / 3 mutants killed (the old bytes, the throw, a throwing build embedded).
+`18zz_LibraryRangeErrorCaught` (a user library's RangeError caught) was `@typed-runtime` and so
+trapped: rewritten in N5 with a bigint check (the same library throw path). Gate: testing-2.md.
+
+The finding, as recorded before the fix:
 
 `src/wasm/caps_bytes.ts` (what `wasmtk:set`, `:map`, `:date`, `:json`, `:regex` and dynrt ship) was
 last generated 2026-10-21 (`fc0bb405`). Today's compiler builds all six larger with the same WIT

@@ -6,7 +6,16 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-15, latest: items 4 and 5 (sw238-sw249; H12 round 3's silent rows sw143-sw193 and
+> **2026-12-15, latest: the stale capability bytes re-embedded, the typed runtime traps (owner,
+> "Trap, no throw"), on `fix/caps-bytes-2026-12-15`, full gate (g10), then wasi and golden again
+> (g11): every run passed.** New suite `caps_bytes_tests.ts` **19** (3 / 3 mutants killed) · wasi
+> **545/545** (g10 failed 1: `18zz_LibraryRangeErrorCaught` was `@typed-runtime`, so it trapped;
+> rewritten as a user's N5 library with a bigint check, BG1's same throw path, data-less) · golden
+> **604** / 0 (51 pipe entries re-recorded, every line read: throw → `unreachable` in the typed
+> runtime; the sw119 checks in the 3 programs on the embedded bytes; 18zz) · dync_cross_runtime 3/3
+> (wazero runs dync again; 0/3 with the throwing bytes) · every other suite at its count.
+
+> **2026-12-15: items 4 and 5 (sw238-sw249; H12 round 3's silent rows sw143-sw193 and
 > ld115-ld117), on `fix/compiler-bugs-sw238-2026-12-15`, `bun scripts/gate.ts` (g8), then the
 > failing and affected suites again (g9).** wasi **545/545** (+13: 4 `4v_`, 9 `4w_`, each = Deno;
 > g8 failed 14, sw191's first cut refused closure factories: narrowed, then green) · golden **604**
