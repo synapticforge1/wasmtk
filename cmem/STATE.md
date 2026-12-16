@@ -1,11 +1,11 @@
 # STATE: wasmtk
 
-Updated: 2026-12-15, items 4 and 5 fixed on `fix/compiler-bugs-sw238-2026-12-15`, committed `62bf3fc2`
-(owner: "commit"), pushed (owner: "push"); cut from main `51c9d4b5` (step F and the first compiler-bug branch)
+Updated: 2026-12-15, items 4 and 5 (`fix/compiler-bugs-sw238-2026-12-15`, `62bf3fc2`) merged to main
+(owner: "merge to main"); the branch deleted on GitHub and here
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Branch: `main`; steps B–F, BG1, N3 and the compiler-bug fixes merged; not released (4.0.0
+- Branch: `main`; steps B–F, BG1, N3 and the compiler-bug fixes (items 4 and 5 too) merged; not released (4.0.0
   waits on a "review"). `feat/number-model-f-2026-12-15` is contained in main, kept on GitHub
   (not asked to delete)
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
@@ -13,7 +13,7 @@ Updated: 2026-12-15, items 4 and 5 fixed on `fix/compiler-bugs-sw238-2026-12-15`
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5, Node 24 through fnm
 
 ## Now
-- Items 4 and 5 (owner: "fix the item 4 and 5 compiler bugs"), committed on
+- Items 4 and 5 (owner: "fix the item 4 and 5 compiler bugs"), merged to main from
   `fix/compiler-bugs-sw238-2026-12-15`: sw238-sw249 FIXED; H12 round 3's silent rows sw143-sw193
   and ld115-ld117's invalid modules FIXED (compiler-bugs.md § "FIXED audit round 3 (item 5)");
   13 new `4v_`/`4w_` tests; left: the loud refusals (73 repros), ld118

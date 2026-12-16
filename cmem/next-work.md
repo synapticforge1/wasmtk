@@ -29,7 +29,7 @@ one-line `for` body's block-local array (sw239), a second statement on a line th
 variable (sw242), and the loud gaps listed there.
 
 **2026-12-15, `fix/compiler-bugs-sw238-2026-12-15` (owner: "fix the item 4 and 5 compiler bugs"),
-committed `62bf3fc2` (owner: "commit"), pushed (owner: "push"):** item 4, sw238-sw249, FIXED; item 5, the H12 audit round 3's silent rows
+committed `62bf3fc2` (owner: "commit"), pushed, merged to main (owner: "merge to main"):** item 4, sw238-sw249, FIXED; item 5, the H12 audit round 3's silent rows
 (sw143-sw193) and the invalid modules of ld115-ld117, FIXED (compiler-bugs.md § "FIXED audit
 round 3 (item 5)"; compiler-bugs-5.md). Round-3 repros: 117 MATCH, 73 COMPILE-FAIL (loud
 refusals), 0 DIFFER. Left OPEN: the refusals and gaps (compiler-bugs.md's new OPEN list), ld118.
