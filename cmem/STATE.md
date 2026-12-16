@@ -1,11 +1,11 @@
 # STATE: wasmtk
 
-Updated: 2026-12-15, the stale capability bytes fixed on `fix/caps-bytes-2026-12-15`, committed `fa72db73`
-(owner: "commit"), pushed (owner: "push"); cut from main `af720736`, which holds items 4 and 5
+Updated: 2026-12-15, the stale capability bytes (`fix/caps-bytes-2026-12-15`, `fa72db73`) merged to main
+(owner: "merge to main"); the branch deleted on GitHub and here
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Branch: `main`; steps B–F, BG1, N3 and the compiler-bug fixes (items 4 and 5 too) merged; not released (4.0.0
+- Branch: `main`; steps B–F, BG1, N3 and the compiler-bug fixes (items 4 and 5 too) and the re-embedded capability bytes merged; not released (4.0.0
   waits on a "review"). `feat/number-model-f-2026-12-15` is contained in main, kept on GitHub
   (not asked to delete)
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
@@ -13,7 +13,7 @@ Updated: 2026-12-15, the stale capability bytes fixed on `fix/caps-bytes-2026-12
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5, Node 24 through fnm
 
 ## Now
-- Stale capability bytes (owner: "fix the stale embedded capability bytes"), committed on
+- Stale capability bytes (owner: "fix the stale embedded capability bytes"), merged to main from
   `fix/caps-bytes-2026-12-15`: re-embedded; the typed runtime traps, never throws (asked, chose
   "Trap, no throw"; design-decisions-9.md), so wazero runs dync; `caps_bytes_tests.ts` guards it
 - Merged to main: items 4 and 5 (sw238-sw249; round 3's sw143-sw193, ld115-ld117; compiler-bugs.md)
