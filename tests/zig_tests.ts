@@ -153,6 +153,52 @@ async function main(): Promise<void> {
       /undeclared|use of undeclared identifier/i.test(badBuild.text),
     );
     ok("…and leaves no artifact", (await size(bad)) === -1);
+
+    // 6) sw182: an `export fn` in an @imported file is exported too (it was dropped once the root
+    //    had one of its own)
+    const lib2 = join(tmp, "zlib");
+    await Deno.mkdir(lib2);
+    await Deno.writeTextFile(
+      join(lib2, "main.zig"),
+      `comptime {\n    _ = @import("more.zig");\n}\n\nexport fn add(a: i32, b: i32) i32 {\n    return a + b;\n}\n`,
+    );
+    await Deno.writeTextFile(
+      join(lib2, "more.zig"),
+      `export fn mul(a: i32, b: i32) i32 {\n    return a * b;\n}\n`,
+    );
+    const both = await run(WASMTK, ["modc", join(lib2, "main.zig")]);
+    ok("modc main.zig exits 0", both.code === 0);
+    const mulOut = await run(WASMTK, ["mod", join(lib2, "main.wasm"), "mul", "6", "7"]);
+    ok(
+      "the imported file's mul is exported (sw182)",
+      mulOut.code === 0 && mulOut.text.trim() === "42",
+    );
+
+    // 7) sw183: a RELATIVE -o is the working directory's (zig ran in the source's folder and
+    //    wrote there, while a stale module at the given path was reported and run)
+    const zprog = join(tmp, "zprog");
+    await Deno.mkdir(join(zprog, "zout"), { recursive: true });
+    await Deno.mkdir(join(tmp, "zout"));
+    await Deno.writeTextFile(
+      join(zprog, "hello.zig"),
+      `const std = @import("std");\n\npub fn main() void {\n    std.debug.print("fresh build\\n", .{});\n}\n`,
+    );
+    await Deno.writeTextFile(join(tmp, "zout", "hello.wasm"), "stale"); // not even a module
+    const rel = await new Deno.Command(WASMTK, {
+      args: ["run", join("zprog", "hello.zig"), "-o", join("zout", "hello.wasm")],
+      cwd: tmp,
+      stdout: "piped",
+      stderr: "piped",
+    }).output();
+    const relText = new TextDecoder().decode(rel.stdout) + new TextDecoder().decode(rel.stderr);
+    ok(
+      "run with a relative -o builds and runs the fresh module (sw183)",
+      rel.code === 0 && relText.includes("fresh build"),
+    );
+    ok(
+      "…and nothing is written beside the source (zprog/zout)",
+      (await size(join(zprog, "zout", "hello.wasm"))) === -1,
+    );
   } finally {
     await Deno.remove(tmp, { recursive: true }).catch(() => {});
   }

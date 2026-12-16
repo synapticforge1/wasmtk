@@ -132,6 +132,9 @@ export interface WatMergeResult {
   /** The bodies throw or catch wasic's exception (`$__exn_tag`, the kind in `$__exn_kind`): the
    *  host must declare both (sw119, 2026-10-24: a library's checked i32 store throws). */
   usesExnTag: boolean;
+  /** The module's `(start …)` function, renamed: the caller runs it (sw178: it was dropped, and
+   *  the state it set up, a value stored at load, read 0). */
+  startFunc?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -616,6 +619,7 @@ export function mergeWasmWat(
   // ── Build funcIdx → canonical WAT $name ──────────────────────────────────
 
   const funcName = new Map<number, string>();
+  let startFunc: string | undefined;
 
   // Imported WASI functions → keep canonical name (deduplicated in main module)
   for (const [idx, info] of importMap) {
@@ -1124,10 +1128,19 @@ export function mergeWasmWat(
                 `the right path for any module with its own allocator.`,
             );
           }
-          // Any other mutable global (a stack pointer that grows DOWN, state) keeps its place at
-          // the page-2 boundary, as before.
-          renamed = replaceConstExpr(renamed, () => 2 * 65536);
-          hasMutableGlobals = true;
+          // A stack pointer (it starts high and grows DOWN: set to itself minus a size) keeps its
+          // place at the page-2 boundary, as before. Any other mutable global is state, a counter or
+          // a flag, and keeps its value: a counter started at 131072 (sw180, 2026-12-15).
+          const init = constExprValue(form.replace(/^[\s\S]*?\(mut i32\)/, "")) ?? 0;
+          const bumpsDown = new RegExp(
+            `\\(global\\.set\\s+${g}\\s+\\(i32\\.sub\\b|i32\\.sub\\s+global\\.set\\s+${g}\\b`,
+          ).test(wat);
+          if (init >= 1024 && bumpsDown) {
+            renamed = replaceConstExpr(renamed, () => 2 * 65536);
+            hasMutableGlobals = true;
+          } else {
+            renamed = relocateDataPtrs(renamed);
+          }
         }
       } else {
         renamed = relocateDataPtrs(renamed);
@@ -1141,6 +1154,13 @@ export function mergeWasmWat(
       // Relocate the data segment's base address
       const relocated = replaceConstExpr(form, (n) => n + dataReloc);
       dataParts.push(relocated);
+      continue;
+    }
+
+    // The start function: renamed, for the caller to run (sw178, 2026-12-15: dropped silently)
+    if (kind === "start") {
+      const n = Number(form.match(/\(start\s+(\d+)\s*\)/)?.[1] ?? NaN);
+      if (Number.isInteger(n)) startFunc = funcName.get(n) ?? `${prefix}__fn${n}`;
       continue;
     }
 
@@ -1161,5 +1181,6 @@ export function mergeWasmWat(
     // the bodies reference $__heap_ptr (and $__malloc when it survived): the host must define them
     droppedAllocator: droppedHeapPtrGlobalIdx !== null,
     usesExnTag,
+    startFunc,
   };
 }

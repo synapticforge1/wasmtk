@@ -366,6 +366,48 @@ async function testAnyPolicyWarnPipeline() {
 
 // ── Entry point ───────────────────────────────────────────────────────────────
 
+// ── audit round 3 (2026-12-15): sw188, sw189, sw190 ──────────────────────────
+
+function testRound3() {
+  console.log(cyan(bold("\n── jstyper: comments, more function forms, defaults (sw188–sw190)")));
+  const js = [
+    `export function label(n) {`,
+    `  // it's the count; a "quote and a { brace`,
+    `  /* and it's } here */`,
+    `  return n + 1;`,
+    `}`,
+    `export const sq = x => x * x;`,
+    `export const half = function (n) { return n / 2; };`,
+    `export function add(a, b = 10) { return a + b; }`,
+    `export function* gen() { yield 1; }`,
+  ].join("\n");
+  const fns = parseJsFunctions(js);
+  const names = fns.map((f) => f.name).sort().join(",");
+  ok(
+    "a comment with an apostrophe or a brace keeps the function (sw188)",
+    fns.some((f) => f.name === "label"),
+  );
+  ok("`x => …` and `function (…) {…}` are read (sw189)", names === "add,half,label,sq");
+  const dts = parseDtsFunctions(
+    `export declare function label(n: i32): i32;\nexport declare function sq(x: i32): i32;\n` +
+      `export declare function half(n: f64): f64;\nexport declare function add(a: i32, b?: i32): i32;\n` +
+      `export declare function gen(): i32;\n`,
+  );
+  const { source, warnings } = generateTypedTs(fns, dts, "warn", "calc.d.ts");
+  ok(
+    "the JS default is kept, `b: i32 = 10` (sw190)",
+    source.includes("function add(a: i32, b: i32 = 10): i32"),
+  );
+  ok(
+    "an unread declared function is named (sw189)",
+    warnings.some((w) => /'gen' is declared in calc\.d\.ts but no function/.test(w)),
+  );
+  ok(
+    "the skeleton marks a default optional",
+    generateSkeletonDts(fns).includes("add(a: number, b?: number)"),
+  );
+}
+
 async function main() {
   console.log(magenta(bold("\n🔬 Phase 39 jstyper Test Suite\n")));
 
@@ -381,6 +423,7 @@ async function main() {
   testGenerateTypedTsNumberMapping();
   testGenerateTypedTsMissingDeclaration();
   testAnyPolicySkip();
+  testRound3();
   testAnyPolicyWarn();
   testAnyPolicyDefault();
 

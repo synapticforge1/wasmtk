@@ -151,11 +151,13 @@ async function main(): Promise<void> {
     "on-conflict": ["prefix", "alias", "exclude"],
     "go-runtime": ["tinygo", "std"],
     "go-target": ["wasm-unknown", "leaf", "reactor", "wasm"],
+    // (sw175: `--lang=pyhton` was "not a producer", and the file ran as whatever it was)
+    "lang": ["go", "zig", "rust"],
   };
   for (const [flag, choices] of Object.entries(FLAG_CHOICES)) {
     const raw = args[flag] as string | undefined;
     if (raw === undefined) continue;
-    const v = flag.startsWith("go-") ? raw.toLowerCase() : raw;
+    const v = flag.startsWith("go-") || flag === "lang" ? raw.toLowerCase() : raw;
     if (!choices.includes(v)) {
       console.error(
         `❌ wasmtk: --${flag}=${raw} is not a value it takes; use one of: ${choices.join(", ")}`,
@@ -302,6 +304,49 @@ Options:
   const effLang: string | undefined = (lang === "go" || lang === "zig" || lang === "rust")
     ? lang
     : (autoDetectVerb ? (await detectRunLang(langPath)) ?? undefined : undefined);
+
+  // A flag wasmtk does not know is refused (sw175: `--on-conflit=prefix`, a typo, built with the
+  // default policy; `--outdir` was ignored). Not for a Rust verb: rsxtk takes its own flags.
+  if (effLang !== "rust" && !rustExclusiveVerbs.has(command)) {
+    const known = new Set([
+      ...["version", "help", "dts-only", "dry-run", "auto", "verbose", "self-check"],
+      ...[
+        "name",
+        "on-conflict",
+        "alias",
+        "any-policy",
+        "runtime",
+        "lang",
+        "go-runtime",
+        "go-target",
+      ],
+      ...["v", "V", "h", "n", "o"],
+    ]);
+    for (const t of cliArgs) {
+      if (t === "--") break;
+      if (!t.startsWith("-") || !isNaN(Number(t))) continue;
+      const key = t.replace(/^--?/, "").split("=")[0];
+      if (!known.has(key)) {
+        console.error(
+          `❌ wasmtk ${command}: ${t.split("=")[0]} is not an option; see wasmtk --help`,
+        );
+        host.exit(1);
+      }
+    }
+    // a switch only one command reads (`run lib.wasm --verbose add 2 3` ignored it)
+    const ONLY: Record<string, string> = {
+      "verbose": "wast",
+      "dts-only": "jstyper",
+      "dry-run": "jstyper",
+      "auto": "hybrid",
+    };
+    for (const [flag, cmd] of Object.entries(ONLY)) {
+      if (args[flag] && command !== cmd) {
+        console.error(`❌ wasmtk ${command}: --${flag} is an option of ${cmd} only`);
+        host.exit(1);
+      }
+    }
+  }
 
   // Args to forward to rsxtk: the raw CLI args minus the wasmtk command token and any --lang flag,
   // so rsxtk's own positional args AND flags pass straight through.

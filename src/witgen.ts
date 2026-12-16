@@ -36,6 +36,19 @@ function toKebabCase(s: string): string {
 /** A WIT identifier: kebab words, each starting with a letter. */
 const WIT_ID = /^[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*$/;
 
+/** WIT's keywords: as a name, one is written `%list` (sw170: `export list: …` is no WIT). */
+const WIT_KEYWORDS = new Set(
+  ("as async bool borrow char constructor enum error-context export f32 f64 flags float32 float64 " +
+    "from func future import include interface list option own package record resource result " +
+    "s8 s16 s32 s64 static stream string tuple type u8 u16 u32 u64 use variant with world")
+    .split(" "),
+);
+
+/** A WIT identifier as written: a keyword gets WIT's `%` escape. */
+export function witIdent(id: string): string {
+  return WIT_KEYWORDS.has(id) ? `%${id}` : id;
+}
+
 /**
  * The package/world name for a file name. Kebab-cased, then made a WIT identifier: a file
  * `2048.wasm` wrote `package local:2048;`, which no WIT parser accepts (sw118, 2026-10-19). A word
@@ -120,7 +133,7 @@ export function witFromWasm(bytes: Uint8Array, name: string): string {
       } else if ("why" in s) skipped.push(`export ${exp.name}: ${s.why}`);
       else {
         witNames.set(id, exp.name);
-        exports.push(`  export ${id}: ${s.sig};`);
+        exports.push(`  export ${witIdent(id)}: ${s.sig};`);
       }
     }
   } finally {
@@ -137,9 +150,9 @@ export function witFromWasm(bytes: Uint8Array, name: string): string {
         }`,
       ]
       : []),
-    `package local:${pkg};`,
+    `package local:${witIdent(pkg)};`,
     ``,
-    `world ${pkg} {`,
+    `world ${witIdent(pkg)} {`,
     ...exports,
     `}`,
     ``,

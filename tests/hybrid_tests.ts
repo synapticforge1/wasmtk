@@ -69,7 +69,7 @@ Deno.test("hybrid — call rewriting descends through a doubly-nested-backtick i
   const r = parseHybridFile(src);
   const runner = generateRunner(
     r.remainingSrc,
-    new Set(r.wasmFuncs.map((f) => f.name)),
+    r.wasmFuncs.map((f) => f.name),
     "./m.bindings.ts",
     "./m.wasm",
   );
@@ -223,4 +223,37 @@ Deno.test("hybrid — loadModule is injected after a multi-line import, not mid-
   // The `foo,` continuation must not have been split from its `import {`.
   assert(!runner.includes("import {\nimport { loadModule"), "loader spliced inside the import");
   assert(runner.includes("const a = lib.add(1);"), "call not rewritten in runner body");
+});
+
+// ── audit round 3 (2026-12-15): sw191, sw192 ──────────────────────────────────
+
+Deno.test("hybrid --auto — a function with no return annotation stays in the host (sw191)", () => {
+  const src = ["function dbl(a: i32) {", "  return a * 2;", "}", "console.log(dbl(4));"].join("\n");
+  const r = parseHybridFile(src, { auto: true });
+  assertEquals(r.wasmFuncs.length, 0);
+});
+
+Deno.test("hybrid — a routed function's default is supplied by the runner (sw192)", () => {
+  const src = [
+    "// @wasm",
+    "function addd(a: i32, b: i32 = 10): i32 {",
+    "  return a + b;",
+    "}",
+    "console.log(addd(5));",
+  ]
+    .join("\n");
+  const r = parseHybridFile(src);
+  assertEquals(r.wasmFuncs.map((f) => f.name), ["addd"]);
+  assert(
+    !r.warnings.some((w) => /may not be wasic-compatible/.test(w)),
+    "the default read as part of the type",
+  );
+  const runner = generateRunner(
+    r.remainingSrc,
+    ["addd"],
+    "./b.bindings.ts",
+    "./m.wasm",
+    r.wasmFuncs.map((f) => f.text),
+  );
+  assert(runner.includes("unknown>).addd = (a: i32, b: i32 = 10) => __f(a, b);"), runner);
 });

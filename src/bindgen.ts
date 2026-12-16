@@ -25,7 +25,17 @@ import { assertNotInput, defaultOutPath } from "./outpath.ts";
 // ── WIT type definitions ─────────────────────────────────────────────────────
 
 /** WIT primitive type that can appear as a parameter or return type in a world declaration. */
-export type WitType = "s32" | "s64" | "f32" | "f64" | "bool" | "string" | "any" | "option-f64";
+export type WitType =
+  | "s32"
+  | "u32"
+  | "s64"
+  | "u64"
+  | "f32"
+  | "f64"
+  | "bool"
+  | "string"
+  | "any"
+  | "option-f64";
 
 /** A single parameter in a WIT function signature with its camelCase TypeScript name and WIT type. */
 export interface WitParam {
@@ -70,16 +80,20 @@ export interface BindgenOptions {
 function parseWitType(raw: string): WitType {
   switch (raw.trim()) {
     case "s8":
-    case "u8":
     case "s16":
-    case "u16":
     case "s32":
-    case "u32":
     case "char":
-      return "s32"; // all marshal as a plain JS number
+      return "s32";
+    // an unsigned value lifts unsigned: `u32` 0xFFFFFFFF came back -1 (sw176)
+    // a plain JS number
+    case "u8":
+    case "u16":
+    case "u32":
+      return "u32";
     case "s64":
-    case "u64":
       return "s64";
+    case "u64":
+      return "u64";
     case "f32":
       return "f32";
     case "f64":
@@ -123,7 +137,7 @@ function parseWitParams(raw: string): WitParam[] {
   return raw.split(",").map((part) => {
     const colon = part.indexOf(":");
     if (colon < 0) return null;
-    const rawName = part.slice(0, colon).trim();
+    const rawName = part.slice(0, colon).trim().replace(/^%/, "");
     const type = parseWitType(part.slice(colon + 1));
     return { name: kebabToCamel(rawName), type };
   }).filter(Boolean) as WitParam[];
@@ -136,7 +150,7 @@ function parseWitFuncs(body: string, keyword: "import" | "export"): WitFunc[] {
   // the function from the bindings (→ `undefined` at call time). wasic never emits
   // these; this only guards a hand-written .wit.
   const multiRe = new RegExp(
-    `\\b${keyword}\\s+([\\w-]+)\\s*:\\s*func\\s*\\([^)]*\\)\\s*->\\s*\\(`,
+    `\\b${keyword}\\s+(%?[\\w-]+)\\s*:\\s*func\\s*\\([^)]*\\)\\s*->\\s*\\(`,
     "g",
   );
   let mm: RegExpExecArray | null;
@@ -150,12 +164,12 @@ function parseWitFuncs(body: string, keyword: "import" | "export"): WitFunc[] {
   const re = new RegExp(
     // a result may be generic (`option<f64>`, N3); an unsupported one reaches parseWitType and
     // is refused there (it was not matched at all: the function was silently dropped)
-    `\\b${keyword}\\s+([\\w-]+)\\s*:\\s*func\\s*\\(([^)]*)\\)(?:\\s*->\\s*([\\w-]+(?:\\s*<[^>;]*>)?))?\\s*;`,
+    `\\b${keyword}\\s+(%?[\\w-]+)\\s*:\\s*func\\s*\\(([^)]*)\\)(?:\\s*->\\s*([\\w-]+(?:\\s*<[^>;]*>)?))?\\s*;`,
     "g",
   );
   let m: RegExpExecArray | null;
   while ((m = re.exec(body)) !== null) {
-    const name = m[1]; // kebab-case WIT name
+    const name = m[1].replace(/^%/, ""); // kebab-case WIT name (a keyword is `%`-escaped, sw170)
     const params = parseWitParams(m[2]);
     const result = m[3] ? parseWitType(m[3]) : null;
     funcs.push({ name, tsName: kebabToCamel(name), params, result });
@@ -165,10 +179,10 @@ function parseWitFuncs(body: string, keyword: "import" | "export"): WitFunc[] {
 
 /** Parse a WIT file produced by `wasmtk wasic` or `wasmtk modc`. */
 export function parseWit(src: string): ParsedWit {
-  const pkgMatch = src.match(/package\s+([\w:/-]+)\s*;/);
+  const pkgMatch = src.match(/package\s+([%\w:/-]+)\s*;/);
   const packageName = pkgMatch ? pkgMatch[1] : "";
 
-  const worldMatch = src.match(/world\s+([\w-]+)\s*\{([\s\S]*)\}/);
+  const worldMatch = src.match(/world\s+%?([\w-]+)\s*\{([\s\S]*)\}/); // (`world %list`, sw170)
   const worldName = worldMatch ? worldMatch[1] : "";
   const worldBody = worldMatch ? worldMatch[2] : "";
 
@@ -185,10 +199,12 @@ export function parseWit(src: string): ParsedWit {
 function witTypeToTs(t: WitType): string {
   switch (t) {
     case "s32":
+    case "u32":
     case "f32":
     case "f64":
       return "number";
     case "s64":
+    case "u64":
       return "bigint";
     case "bool":
       return "boolean";
@@ -335,9 +351,17 @@ function genLoadModule(parsed: ParsedWit, runtime: "deno" | "node" | "bun"): str
     lines.push(`  const env: Record<string, unknown> = {};`);
     for (const fn of importedFns) {
       const wasmName = kebabToWasmName(fn.name);
-      const argList = fn.params.map((_, i) => `_a${i}`).join(", ");
+      const argList = fn.params.map((p, i) =>
+        p.type === "string" || p.type === "option-f64" ? `_a${i}, _b${i}` : `_a${i}`
+      ).join(", ");
       const callArgs = fn.params.map((p, i) => {
         if (p.type === "bool") return `_a${i} !== 0`;
+        if (p.type === "u32") return `_a${i} >>> 0`;
+        if (p.type === "u64") return `BigInt.asUintN(64, _a${i} as unknown as bigint)`;
+        if (p.type === "string") {
+          return `new TextDecoder().decode(_wasiU8().subarray(_a${i}, _a${i} + _b${i}))`;
+        }
+        if (p.type === "option-f64") return `_a${i} === 0 ? undefined : _b${i}`;
         return `_a${i}`;
       }).join(", ");
       if (fn.result === null) {
@@ -645,6 +669,14 @@ function genLoadModule(parsed: ParsedWit, runtime: "deno" | "node" | "bun"): str
       lines.push(`    },`);
     } else if (fn.result === "bool") {
       lines.push(`    ${fn.tsName}(${paramStr}): boolean { return ${wasm}(${callArgs}) !== 0; },`);
+    } else if (fn.result === "u32") {
+      lines.push(
+        `    ${fn.tsName}(${paramStr}): number { return (${wasm}(${callArgs}) as number) >>> 0; },`,
+      );
+    } else if (fn.result === "u64") {
+      lines.push(
+        `    ${fn.tsName}(${paramStr}): bigint { return BigInt.asUintN(64, ${wasm}(${callArgs}) as bigint); },`,
+      );
     } else if (fn.result === null) {
       lines.push(`    ${fn.tsName}(${paramStr}): void { ${wasm}(${callArgs}); },`);
     } else {
@@ -667,6 +699,23 @@ function genLoadModule(parsed: ParsedWit, runtime: "deno" | "node" | "bun"): str
 export function generateBindings(witSrc: string, opts: BindgenOptions = {}): string {
   const runtime = opts.runtime ?? "deno";
   const parsed = parseWit(witSrc);
+  // A host import's `any` parameter, or a result that needs the module's memory (a string, an
+  // option), has no lowering here: refused, as an aggregate is (sw177: a string parameter reached
+  // the host as its pointer)
+  for (const fn of parsed.imports) {
+    const bad = fn.params.find((p) => p.type === "any")?.type ??
+      (fn.result === "string" || fn.result === "option-f64" || fn.result === "any"
+        ? fn.result
+        : undefined);
+    if (bad) {
+      throw new Error(
+        `bindgen: WIT import '${fn.name}' uses '${bad === "option-f64" ? "option<f64>" : bad}' ${
+          fn.params.some((p) => p.type === bad) ? "as a parameter" : "as its result"
+        }, ` +
+          `which an import does not support yet.`,
+      );
+    }
+  }
 
   const parts: string[] = [
     `// auto-generated by wasmtk bindgen — do not edit manually`,

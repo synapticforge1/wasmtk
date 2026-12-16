@@ -88,19 +88,28 @@ async function resolveBuild(
 }
 
 /**
- * Scans a Zig source file for `export fn <name>` declarations (best-effort, root file only) so the
- * library build can pass explicit `--export=<name>` flags — giving a clean library (only the marked
- * functions + memory, no `_start`) rather than `-rdynamic` (which also exports the entry/main).
+ * Scans a Zig source file for `export fn <name>` declarations (best-effort) so the library build
+ * can pass explicit `--export=<name>` flags — giving a clean library (only the marked functions +
+ * memory, no `_start`) rather than `-rdynamic` (which also exports the entry/main). The files it
+ * `@import("x.zig")`s are scanned too: an imported file's `export fn` was dropped once the root
+ * had one (sw182, 2026-12-15).
  */
-async function scanExportFns(file: string): Promise<string[]> {
+async function scanExportFns(file: string, seen = new Set<string>()): Promise<string[]> {
+  if (seen.has(file)) return [];
+  seen.add(file);
+  let src: string;
   try {
-    const src = await host.readTextFile(file);
-    const names = new Set<string>();
-    for (const m of src.matchAll(/\bexport\s+fn\s+([A-Za-z_][A-Za-z0-9_]*)/g)) names.add(m[1]);
-    return [...names];
+    src = await host.readTextFile(file);
   } catch {
     return [];
   }
+  const code = src.replace(/\/\/[^\n]*/g, ""); // (a commented-out `export fn` is no export)
+  const names = new Set<string>();
+  for (const m of code.matchAll(/\bexport\s+fn\s+([A-Za-z_][A-Za-z0-9_]*)/g)) names.add(m[1]);
+  for (const m of code.matchAll(/@import\s*\(\s*"([^"]+\.zig)"\s*\)/g)) {
+    for (const n of await scanExportFns(join(dirname(file), m[1]), seen)) names.add(n);
+  }
+  return [...names];
 }
 
 async function report(out: string, how: string): Promise<ZigResult> {
@@ -140,7 +149,9 @@ export async function compileZig(input: string, opts: ZigCompileOptions = {}): P
   }
   const target: ZigTarget = opts.target ?? "library";
   const { baseDir, srcFile, name } = await resolveBuild(input);
-  const out = opts.outPath ?? join(baseDir, `${name}.wasm`);
+  // a relative -o is the working directory's: zig runs in the source's folder, so it wrote there
+  // while the report read (and `run` ran) the path as given, a stale module (sw183, as Go's sw117)
+  const out = opts.outPath !== undefined ? resolve(opts.outPath) : join(baseDir, `${name}.wasm`);
 
   // library  → freestanding, exports the `export fn` functions (no entry/WASI). We pass explicit
   //            `--export=<name>` (scanned from the root source) for a CLEAN library — only the marked
