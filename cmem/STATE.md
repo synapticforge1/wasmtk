@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
 Updated: 2026-12-15, items 4 and 5 fixed on `fix/compiler-bugs-sw238-2026-12-15`, committed `62bf3fc2`
-(owner: "commit"), not pushed; cut from main `51c9d4b5` (step F and the first compiler-bug branch)
+(owner: "commit"), pushed (owner: "push"); cut from main `51c9d4b5` (step F and the first compiler-bug branch)
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
