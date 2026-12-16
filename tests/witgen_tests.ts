@@ -177,6 +177,33 @@ async function main(): Promise<void> {
       /func\(\) -> s32;/.test(bwit) && bwit.split("export ").length - 1 >= 2,
       bwit,
     );
+
+    console.log("── a WIT keyword is %-escaped, and bindgen reads it back (sw170) ──");
+    Deno.writeTextFileSync(
+      join(tmp, "list.wat"),
+      `(module (func (export "list") (result i32) (i32.const 7)) (func (export "add") (result i32) (i32.const 1)))`,
+    );
+    await run(["convert", "list.wat"], tmp);
+    const kwit = read(join(tmp, "list.wit")) ?? "";
+    ok("the keyword export is `%list`", /^ {2}export %list: func\(\) -> s32;$/m.test(kwit), kwit);
+    ok(
+      "the package and world are `%list`",
+      /^package local:%list;$/m.test(kwit) && /^world %list \{$/m.test(kwit),
+      kwit,
+    );
+    const kp = parseWit(kwit);
+    ok("bindgen reads both exports", kp.exports.map((f) => f.name).join(",") === "list,add", kwit);
+    Deno.writeTextFileSync(
+      join(tmp, "kw.ts"),
+      `type i32 = number;\nexport function type(from: i32): i32 { return from + 1; }\n`,
+    );
+    const kw = await run(["modc", "kw.ts"], tmp);
+    ok("modc kw.ts exits 0", kw.code === 0, kw.text);
+    ok(
+      "wasic's own .wit escapes the export and the parameter",
+      /export %type: func\(%from: \w+\) -> \w+;/.test(read(join(tmp, "kw.wit")) ?? ""),
+      read(join(tmp, "kw.wit")) ?? "",
+    );
   } finally {
     await Deno.remove(tmp, { recursive: true }).catch(() => {});
   }

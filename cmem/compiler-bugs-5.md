@@ -29,6 +29,14 @@ Classified 2026-09-28 from each entry's own text; re-tally whenever an entry is 
 
 **Class:** per row · **Status:** OPEN unless struck · **Scope:** compiler and tools
 
+**2026-12-15 (branch `fix/compiler-bugs-sw238-2026-12-15`): every silent row below is FIXED**
+(sw143-sw169 compiler, sw170-sw193 tools; sw172 / sw173 were already fixed by H10), and every
+INVALID-MODULE file of ld115-ld117 now matches Deno, as do the misleading-message files f134,
+f170, f172. What a fix did, and its case, is in [compiler-bugs.md](compiler-bugs.md) "FIXED audit
+round 3 (item 5)". Still open from this section: ld116's refusals and ld117's gaps (the 73
+COMPILE-FAIL repros: numeric literal forms, built-in method arities, `#private`, static `this`,
+IIFE, `for…in`, the comma operator, `void`, braced `case` bodies, …) and ld118.
+
 Four parallel auditors over a frozen worktree of `main` (`1ca8a240`), as round 2: fall-throughs
 (252 probes), wasic codegen (148), wasic ↔ console (461 expressions × up to 5 forms = 1,677
 forms), and the other source files + CLI + dead code (~86 checks, two forks on wast.ts and on

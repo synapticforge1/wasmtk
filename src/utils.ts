@@ -376,6 +376,12 @@ export async function runWasi(path: string, args: string[]): Promise<void> {
         if (res !== undefined) console.log(`${res}`);
         return;
       }
+      // a library with no such export: say so, as `mod` does (sw171: `run lib.wasm addd 1 2`, a
+      // typo, ran nothing and exited 0)
+      console.error(`❌ wasmtk run: no exported function named "${name}" in ${path}`);
+      console.error(`   Use "wasmtk info ${path}" to list available functions.`);
+      host.exit(1);
+      return;
     }
 
     const init = wasiInstance.exports._initialize || wasiInstance.exports._start;

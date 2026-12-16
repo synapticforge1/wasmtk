@@ -99,7 +99,8 @@ export function analyzeSignature(
   const returnType = decl.match(/\)\s*:\s*([^{]+)/)?.[1]?.trim();
   const params = paramSection.split(",").map((p) => p.trim()).filter(Boolean);
   for (const p of params) {
-    const t = p.split(":")[1]?.trim();
+    // (a default, `b: i32 = 10`, is not part of the type; the runner supplies it, sw192)
+    const t = p.split(":")[1]?.split("=")[0]?.trim();
     if (!t) return { isAsync, routable: false, reason: `untyped parameter '${p}'` };
     if (!isWasicType(t)) return { isAsync, routable: false, reason: `parameter type '${t}'` };
   }
@@ -119,6 +120,8 @@ export function analyzeSignature(
   if (isAsync && promiseInner === undefined) {
     return { isAsync, routable: false, reason: "async without Promise<T> return annotation" };
   }
+  // no return annotation: wasic does not infer a result, so the host got `undefined` (sw191)
+  if (!returnType) return { isAsync, routable: false, reason: "no return type annotation" };
   return { isAsync, routable: true, promiseInner };
 }
 
@@ -630,6 +633,24 @@ export function generateCoreModule(wasmFuncs: WasmFunc[]): string {
   return parts.join("\n");
 }
 
+/** A routed function's parameter defaults, supplied on the host side: the binding passed an
+ *  omitted argument as `undefined`, which the module read as 0 (`addd(5)` gave 5, sw192). */
+function defaultWrappers(texts: string[]): string[] {
+  const out: string[] = [];
+  for (const t of texts) {
+    const m = t.match(/function\s+(\w+)\s*\(([^)]*)\)/);
+    if (!m || !m[2]!.includes("=")) continue;
+    const params = m[2]!.split(",").map((p) => p.trim()).filter(Boolean);
+    const names = params.map((p) => p.match(/^(\w+)/)?.[1] ?? p);
+    out.push(
+      `{ const __f = lib.${m[1]}; (lib as Record<string, unknown>).${m[1]} = (${
+        params.join(", ")
+      }) => __f(${names.join(", ")}); }`,
+    );
+  }
+  return out;
+}
+
 /**
  * Generate the TypeScript runner from the non-@wasm source.
  *
@@ -643,6 +664,7 @@ export function generateRunner(
   wasmFuncNames: string[],
   bindingsRelPath: string,
   wasmRelPath: string,
+  wasmFuncTexts: string[] = [],
 ): string {
   // Rewrite call sites: funcName( → lib.funcName( via a context-aware scan that
   // skips strings, comments, member accesses, word-prefix collisions, and object
@@ -673,6 +695,7 @@ export function generateRunner(
     `import { loadModule } from "${bindingsRelPath}";`,
     ``,
     `const lib = await loadModule(new URL("${wasmRelPath}", import.meta.url));`,
+    ...defaultWrappers(wasmFuncTexts),
   ];
   patchedLines.splice(lastImportEnd + 1, 0, "", ...injection, "");
 
@@ -850,6 +873,7 @@ export async function runHybrid(
       routedNames,
       `./${base}_core.bindings.ts`,
       `./${base}_core.wasm`,
+      wasmFuncs.map((f) => f.text),
     ),
   );
   console.log(`   hybrid: runner   → ${runnerPath}`);

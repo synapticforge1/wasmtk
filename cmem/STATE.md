@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
-Updated: 2026-12-15, `fix/compiler-bugs-2026-12-15` merged to main (owner: "merge to main"), and
-step F with it (the branch sat on step F's head `570199f8`); gate GREEN
+Updated: 2026-12-15, items 4 and 5 fixed on `fix/compiler-bugs-sw238-2026-12-15` (committed, owner: "commit"; not pushed;
+cut from main `51c9d4b5`, which holds step F and the first compiler-bug branch)
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -13,12 +13,13 @@ step F with it (the branch sat on step F's head `570199f8`); gate GREEN
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5, Node 24 through fnm
 
 ## Now
-- Compiler bugs (owner: "fix the compiler buges"), committed on `fix/compiler-bugs-2026-12-15`:
-  FIXED sw219, sw221 + sw226 (a function value's two conventions told apart at run time,
-  `$__fn_split`; a top-level scalar a function uses is a global), sw231 (a literal receiver bound
-  to a temporary); found and fixed sw234-sw237; found OPEN sw238-sw242 (compiler-bugs.md). 4 new
-  `4v_` tests; gate GREEN (testing-2.md). Pitfall (workflow.md): never `deno fmt` src whole
-  (format only the changed hunks)
+- Items 4 and 5 (owner: "fix the item 4 and 5 compiler bugs"), committed on
+  `fix/compiler-bugs-sw238-2026-12-15`: sw238-sw249 FIXED; H12 round 3's silent rows sw143-sw193
+  and ld115-ld117's invalid modules FIXED (compiler-bugs.md § "FIXED audit round 3 (item 5)");
+  13 new `4v_`/`4w_` tests; left: the loud refusals (73 repros), ld118
+- Compiler bugs (owner: "fix the compiler buges"), merged to main from `fix/compiler-bugs-2026-12-15`:
+  sw219, sw221, sw226, sw231, sw234-sw237 fixed (compiler-bugs-1b.md); gate GREEN. Pitfall
+  (workflow.md): never `deno fmt` src whole (format only the changed hunks)
 - Step F (owner: "continue"; asked, chose "Internal typed build", design-decisions-9.md): N5 is
   the default; wasmtk's own runtime libraries build typed (`// @typed-runtime`, an internal env
   switch, never a user option); typed_decl / tool_rows / 30_ / 5h_ moved to JavaScript's results;
@@ -40,9 +41,9 @@ step F with it (the branch sat on step F's head `570199f8`); gate GREEN
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. The stale embedded caps bytes (next-work.md, owner: a separate item); sw238-sw242
+2. The stale embedded caps bytes (next-work.md, owner: a separate item)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
-   the H38 pass; H12 audit round 3; `--self-check` on linux-x64 (WSL)
+   the H38 pass; `--self-check` on linux-x64 (WSL)
 
 ## Waiting on owner
 - C69 to commit in workspace (drafted at the owner's word)

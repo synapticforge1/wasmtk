@@ -440,6 +440,23 @@ export function setStringExprResolver(
   _stringExprResolver = fn;
 }
 
+/** Whether wasic types an expression as a string (its `isStringExpr`). Set with the resolvers. */
+let _isStringPred: ((token: string, locals: Map<string, string>) => boolean) | undefined =
+  undefined;
+export function setStringPredicate(
+  fn: ((token: string, locals: Map<string, string>) => boolean) | undefined,
+): void {
+  _isStringPred = fn;
+}
+
+/** sw157: an object operand of string conversion (`"q=" + q`, `${p}`) as wasic reads it:
+ *  `p.toString()` (its class's own) or `"[object Object]"`; null for any other name. It printed the
+ *  object's address (`q=260`). Set by wasic.ts with the resolvers. */
+let _objectStringRewrite: ((name: string) => string | null) | undefined = undefined;
+export function setObjectStringRewrite(fn: ((name: string) => string | null) | undefined): void {
+  _objectStringRewrite = fn;
+}
+
 /** Delegates an expression `exprToWat` cannot emit to wasic's `emitExpr`, the more complete of the
  *  two parallel expression emitters (a speculative probe on wasic's side: no diagnostic survives
  *  it). Returns the WAT and its numeric type, or undefined. Set by wasic.ts around
@@ -508,9 +525,20 @@ export function setTypeofResolver(
   _typeofResolver = fn;
 }
 
-/** N3: an omitted parameter whose default is the tag (its default text is `undefined`). */
-function undefTagDefault(p: unknown): string | undefined {
-  const q = p as { undefTag?: boolean; defaultValue?: string };
+/** Whether a callee's signature ends in a rest parameter (`...ns: number[]`). */
+function hasRestParam(sig: unknown): boolean {
+  const ps = (sig as { params?: { isRest?: boolean }[] } | undefined)?.params;
+  return !!ps?.some((p) => p.isRest);
+}
+
+/** N3: an omitted parameter whose default is the tag (its default text is `undefined`); an
+ *  omitted optional string is the static "undefined" text, as wasic passes it (ld116: it was the
+ *  string expression `0`). */
+function undefTagDefault(p: unknown, allocString?: DataAllocator): string | undefined {
+  const q = p as { undefTag?: boolean; defaultValue?: string; type?: string };
+  if (q.type === "string" && q.defaultValue === "0" && allocString) {
+    return `(i32.const ${allocString("undefined")[0]}) (i32.const 9)`;
+  }
   return q.undefTag && q.defaultValue === "undefined"
     ? "(f64.const -nan:0x800000000dead)"
     : undefined;
@@ -621,14 +649,17 @@ function closesAtEnd(token: string, open: number): boolean {
   return false;
 }
 
-/** A call that may print: a user function (helpers are `$__…`) or any indirect call. */
-const USER_CALL = /\(call \$(?!__)|\(call_indirect\b/;
+/** A call that may print: a user function (helpers are `$__…`) or any indirect call. sw238: or a
+ *  helper that changes an array, `ys.pop()`, which a later argument, `ys`, prints. */
+const USER_CALL =
+  /\(call \$(?!__)|\(call_indirect\b|\(call \$__(?:dynarr_(?:pop|shift|push|unshift|splice|sort|reverse|fill|copywithin)|ta_(?:fill|set))/i;
 
 /**
  * sw68: when an argument calls a user function, every expression argument is evaluated, in order,
  * into a `$__clt_<type>_<n>` temporary BEFORE the line is built (`pre`), and its segment reads the
  * temporary. Variable segments are locals of this function, which a callee cannot change.
- * The emitting function declares the temporaries it finds (consoleTempLocals).
+ * The emitting function declares the temporaries it finds (consoleTempLocals). sw238: an array
+ * argument is its pointer, so it prints the array as the arguments left it, as JavaScript does.
  */
 function hoistCallingArgs(segments: LogSegment[]): { segments: LogSegment[]; pre: string[] } {
   const wats = (s: LogSegment): string[] =>
@@ -713,7 +744,7 @@ export function consoleTempLocals(
   declared: { has(name: string): boolean },
 ): string[] {
   const names = new Set<string>();
-  for (const m of body.matchAll(/\$(__clt_(i32|i64|f64)_(?:\d+|rem\d+[ab]))\b/g)) {
+  for (const m of body.matchAll(/\$(__clt_(i32|i64|f64)_(?:\d+|rem\d+[ab]|fv\d+))\b/g)) {
     if (!declared.has(m[1])) names.add(m[1]);
   }
   return [...names].sort().map((n) => `    (local $${n} ${n.split("_")[3]})`);
@@ -1005,12 +1036,25 @@ function looksLikeString(
   const t = expr.trim();
   if (/^["']/.test(t)) return true; // string literal
   if (/^\w+$/.test(t) && locals.get(t) === "string") return true; // string variable
+  // a string array's element (or its character, `ss[1][0]`); not `ss[1].length` (sw165:
+  // `ss[1].length + 1` printed `21`)
   const bm = t.match(/^(\w+)\[/);
-  if (bm && arrayLookup) {
+  if (bm && arrayLookup && isBracketChain(t.slice(bm[1]!.length))) {
     const ai = arrayLookup(bm[1]);
     if (ai?.elemType === "string") return true; // string array element
   }
   return false;
+}
+
+/** `[…]` subscripts only, `[1]` / `[i][0]`: nothing outside the brackets. */
+function isBracketChain(s: string): boolean {
+  let d = 0;
+  for (const ch of s) {
+    if (ch === "[") d++;
+    else if (ch === "]") d--;
+    else if (d === 0) return false;
+  }
+  return d === 0;
 }
 
 /** Does `s` read an f64 / f32 struct FIELD (`t.b`, `qs[i].x`)? Such a field makes an i32-led sum a
@@ -1057,9 +1101,16 @@ function isConcatString(
   arrayLookup?: ArrayLookup,
   funcLookup?: FuncLookup,
   globals?: Map<string, string>,
+  structLookup?: StructFieldLookup,
 ): boolean {
   const t = p.trim();
   if (/^["'`]/.test(t) || looksLikeString(t, locals, arrayLookup)) return true;
+  // a string field, `p.s` / `ps[0].s` (sw161: `p.s + 1` added 1 to its pointer)
+  const fm = t.match(/^(\w+(?:\[[^\]]*\])?)\.(\w+)$/);
+  if (fm && structLookup?.(fm[1]!, fm[2]!)?.type === "string") return true;
+  // a string-returning METHOD, `c.tag()` (ld115: `c.tag() + a` was an f64.add of it, invalid)
+  const om = t.match(/^(?:this|\w+)\.\w+\s*\(/);
+  if (om && closesAtEnd(t, om[0].length - 1) && _isStringPred?.(t, locals)) return true;
   if (/^\w+$/.test(t)) {
     const g = globals?.get(t);
     return g === "string" || !!g?.startsWith("string:");
@@ -1075,14 +1126,14 @@ function isConcatString(
   if (
     mm &&
     (/^(join|toFixed|toString)$/.test(mm[2]!) ||
-      isConcatString(mm[1]!, locals, arrayLookup, funcLookup, globals))
+      isConcatString(mm[1]!, locals, arrayLookup, funcLookup, globals, structLookup))
   ) {
     return true;
   }
   const i = findTopLevelOp(t, "+");
   return i > 0 &&
-    (isConcatString(t.slice(0, i), locals, arrayLookup, funcLookup, globals) ||
-      isConcatString(t.slice(i + 1), locals, arrayLookup, funcLookup, globals));
+    (isConcatString(t.slice(0, i), locals, arrayLookup, funcLookup, globals, structLookup) ||
+      isConcatString(t.slice(i + 1), locals, arrayLookup, funcLookup, globals, structLookup));
 }
 
 /** Parses a single argument token into LogSegments. */
@@ -1125,6 +1176,20 @@ function parseSingleArg(
         _inNullPrint = false;
       }
     }
+  }
+
+  // ── `Boolean(x)`: wasic's `!!x` (ld115: an undefined `$Boolean` in the assembler)
+  if (
+    /^Boolean\s*\(/.test(token) && closesAtEnd(token, token.indexOf("(")) && _exprFallbackResolver
+  ) {
+    const r = _exprFallbackResolver(token, locals);
+    if (r) return [{ kind: "boolexpr", wat: r.wat }];
+  }
+  // ── A call of what a call returns, `isBig(2)(5)`: wasic's, typed by the returned function's
+  // result (a boolean printed `1`; a gap listed with sw238-sw242)
+  if (/^\w+\s*\(/.test(token) && token.includes(")(") && _exprFallbackResolver) {
+    const r = _exprFallbackResolver(token, locals);
+    if (r?.type === "bool") return [{ kind: "boolexpr", wat: r.wat }];
   }
 
   // ── `BigInt.asIntN` / `asUintN` alone (BG1): a bigint, which wasic's emitExpr gives (the
@@ -1333,11 +1398,12 @@ function parseSingleArg(
   if (concatIdx !== -1) {
     const lhs = token.slice(0, concatIdx).trim();
     const rhs = token.slice(concatIdx + 1).trim();
-    const lhsIsStr = isConcatString(lhs, locals, arrayLookup, funcLookup, globals);
-    const rhsIsStr = isConcatString(rhs, locals, arrayLookup, funcLookup, globals);
+    const lhsIsStr = isConcatString(lhs, locals, arrayLookup, funcLookup, globals, structLookup);
+    const rhsIsStr = isConcatString(rhs, locals, arrayLookup, funcLookup, globals, structLookup);
     if (lhsIsStr || rhsIsStr) {
       // An array operand of a string concat is string conversion, `.join(",")` (sw09).
-      const asJoined = (p: string) => /^\w+$/.test(p) && arrayLookup?.(p) ? `${p}.join(",")` : p;
+      const asJoined = (p: string) =>
+        !/^\w+$/.test(p) ? p : arrayLookup?.(p) ? `${p}.join(",")` : _objectStringRewrite?.(p) ?? p;
       // each operand is string conversion too: -0 is "0" ("c" + fa[2] printed "c-0", step B)
       const operand = (p: string): LogSegment[] =>
         markU64(
@@ -1642,6 +1708,16 @@ function parseSingleArg(
       if (r) return [{ kind: "strexpr" as const, ptrWat: r.ptrWat, lenWat: r.lenWat }];
     }
   }
+  // sw243: a string array's pop() / shift() is a string (wasic's resolver); as a number it printed
+  // the element's address
+  {
+    const pm = token.match(/^(\w+)\.(?:pop|shift)\s*\(\s*\)$/);
+    const ai = pm && arrayLookup ? arrayLookup(pm[1]!) : undefined;
+    if (ai && (ai.isStringArr || ai.elemType === "string") && !ai.is2D && _stringExprResolver) {
+      const r = _stringExprResolver(token, locals);
+      if (r) return [{ kind: "strexpr" as const, ptrWat: r.ptrWat, lenWat: r.lenWat }];
+    }
+  }
   // sw236: an array method that RETURNS an array (`a.map(f)`, `a.filter(f)`, `a.slice(1)`…), the
   // whole argument: it prints as an array of the receiver's element type (every helper's result
   // has it), not its address. Only one call on an array variable, closed at the end of the token.
@@ -1796,8 +1872,11 @@ function parseSingleArg(
         ? `(local.get $${arrName})`
         : `(i32.const ${arrInfo.ptr})`;
       // a string array joins its (ptr, len) slots' TEXT ($__cbuf_join_str, sw76)
+      // ...and a 2-D array its rows, each joined with "," (sw159)
       const joinElem = arrInfo.isStringArr || arrInfo.elemType === "string"
         ? "string"
+        : arrInfo.is2D && /^(?:i32|f64|i64|bool)$/.test(arrInfo.elemType)
+        ? `rows:${arrInfo.elemType}`
         : arrInfo.elemType;
       return [{ kind: "joinarr", arrWat, sepPtr, sepLen, elemType: joinElem }];
     }
@@ -1891,11 +1970,19 @@ function parseSingleArg(
       return [{ kind: "i32expr", wat }];
     }
     const sig = funcLookup?.(callee);
+    if (hasRestParam(sig) && sig?.result === "string" && _stringExprResolver) {
+      const r = _stringExprResolver(token, locals); // a rest call's string (ld117)
+      if (r) return [{ kind: "strexpr" as const, ptrWat: r.ptrWat, lenWat: r.lenWat }];
+    }
     // Not a function: a function-typed VARIABLE (`const op: (x: i32) => i32 = …`), which wasic
     // calls through call_indirect. A direct `call $op` was an undefined function (ld01).
     // ...and a call with an inline ARRAY LITERAL argument, which wasic lays out by the
     // parameter's element type (`first([1, 2, 3])` of an f64[] read garbage here, sw128)
-    if ((!sig || argList.some((a) => a.trim().startsWith("["))) && _exprFallbackResolver) {
+    // ...or a REST parameter, whose array wasic builds (ld117: the arguments went in one by one)
+    if (
+      (!sig || argList.some((a) => a.trim().startsWith("[")) || hasRestParam(sig)) &&
+      _exprFallbackResolver
+    ) {
       const r = _exprFallbackResolver(token, locals);
       if (r) {
         const kind = r.type === "f64"
@@ -1971,7 +2058,7 @@ function parseSingleArg(
       for (let i = argList.length; i < baseParamCount; i++) {
         const param = sig.params[i];
         if (param.defaultValue !== undefined) {
-          const tagDefault = undefTagDefault(param);
+          const tagDefault = undefTagDefault(param, allocString);
           if (tagDefault) {
             watArgsList.push(tagDefault);
             continue;
@@ -2152,6 +2239,9 @@ function parseSingleArg(
         if (/^\w+$/.test(bracketMatch[2].trim())) {
           const idxT = locals.get(bracketMatch[2].trim()) ?? globals?.get(bracketMatch[2].trim());
           if (idxT === "f64" || idxT === "f32") idxWat = `(i32.trunc_f64_s ${idxWat})`;
+        } else if (/^\(f64\./.test(idxWat)) {
+          // a float index expression, `xs[k - 2]`: an invalid module (i32.shl of an f64)
+          idxWat = `(i32.trunc_f64_s ${idxWat})`;
         }
         const getOp = arrInfo.isGlobal
           ? `(global.get $${bracketMatch[1]})`
@@ -2188,6 +2278,9 @@ function parseSingleArg(
       if (/^\w+$/.test(bracketMatch[2].trim())) {
         const idxT = locals.get(bracketMatch[2].trim()) ?? globals?.get(bracketMatch[2].trim());
         if (idxT === "f64" || idxT === "f32") idxWat = `(i32.trunc_f64_s ${idxWat})`;
+      } else if (/^\(f64\./.test(idxWat)) {
+        // a float index expression, `xs[k - 2]`: an invalid module (i32.shl of an f64)
+        idxWat = `(i32.trunc_f64_s ${idxWat})`;
       }
       // All arrays use an 8-byte [length, capacity] header; data starts at +8.
       const getOp2 = arrInfo.isGlobal
@@ -2227,6 +2320,9 @@ function parseSingleArg(
     if (/^\w+$/.test(bracketMatch[2].trim())) {
       const idxT = locals.get(bracketMatch[2].trim()) ?? globals?.get(bracketMatch[2].trim());
       if (idxT === "f64" || idxT === "f32") idxWat = `(i32.trunc_f64_s ${idxWat})`;
+    } else if (/^\(f64\./.test(idxWat)) {
+      // a float index expression, `xs[k - 2]`: an invalid module (i32.shl of an f64)
+      idxWat = `(i32.trunc_f64_s ${idxWat})`;
     }
     return [{
       kind: "i32expr" as const,
@@ -2354,6 +2450,22 @@ function parseSingleArg(
       findTopLevelOp(token, ">") !== -1 ||
       findTopLevelOp(token, "<") !== -1)
   ) {
+    // a string from a function value, `f("a") < f("b")`, or a string variable / field, `!s`,
+    // `p.s < s` (ld115: `$s` undefined in the assembler): wasic's (its operands went in as numbers)
+    if (
+      _exprFallbackResolver &&
+      ([...token.matchAll(/\b(\w+)\s*\(/g)].some((m) =>
+        closureVarLookup?.(m[1]!)?.result === "string"
+      ) ||
+        [...token.matchAll(/(?<![.\w"'`])([A-Za-z_]\w*)(?:\.(\w+))?(?![\w(.\[])/g)].some((m) =>
+          m[2]
+            ? structLookup?.(m[1]!, m[2])?.type === "string"
+            : locals.get(m[1]!) === "string" || !!globals?.get(m[1]!)?.startsWith("string")
+        ))
+    ) {
+      const r = _exprFallbackResolver(token, locals);
+      if (r) return [{ kind: "boolexpr", wat: r.wat }];
+    }
     return [{
       kind: "boolexpr",
       wat: exprToWat(
@@ -2673,6 +2785,11 @@ function parseTemplateLiteral(
   let textStart = 0;
 
   while (i < body.length) {
+    // an escaped character is text: `\${n}` prints `${n}` (sw154: it was substituted)
+    if (body[i] === "\\") {
+      i += 2;
+      continue;
+    }
     if (body[i] === "$" && body[i + 1] === "{") {
       // Flush preceding text (unescape escape sequences in the static text)
       if (i > textStart) {
@@ -2689,9 +2806,11 @@ function parseTemplateLiteral(
       const rawExpr = body.slice(i + 2, j - 1).trim();
       // An ARRAY in a template is string conversion: `${nums}` is `nums.join(",")` ("1,2,3"),
       // not the array's address (sw09, 2026-10-09).
-      const expr = /^\w+$/.test(rawExpr) && arrayLookup?.(rawExpr)
+      const expr = !/^\w+$/.test(rawExpr)
+        ? rawExpr
+        : arrayLookup?.(rawExpr)
         ? `${rawExpr}.join(",")`
-        : rawExpr;
+        : _objectStringRewrite?.(rawExpr) ?? rawExpr;
       _inStrConv++;
       let holeSegs: LogSegment[];
       try {
@@ -3017,11 +3136,13 @@ function exprToWat(
     // String .length (UTF-8 byte length): local string, module string const, or string global.
     // Without this, a string `.length` used as a comparison/arithmetic operand (it reaches exprToWat,
     // not parseSingleArg) fell through to the terminal stub → 0.
-    if (locals.get(dotLenM[1]) === "string") return `(local.get $${dotLenM[1]}_len)`;
+    // At the type asked for (ld115: `s.length * 0.5` in a function put the i32 into f64.mul).
+    const asked = (w: string) => widenNumeric(w, "i32", expectedType) ?? w;
+    if (locals.get(dotLenM[1]) === "string") return asked(`(local.get $${dotLenM[1]}_len)`);
     const glt = globals?.get(dotLenM[1]);
     if (glt?.startsWith("string:")) return `(i32.const ${Number(glt.split(":")[2])})`;
     if (glt?.startsWith("strglobal:")) {
-      return `(global.get $${glt.slice("strglobal:".length)}_len)`;
+      return asked(`(global.get $${glt.slice("strglobal:".length)}_len)`);
     }
     // Phase 12: i32 local holding a dynamic array pointer
     if (locals.get(dotLenM[1]) === "i32") return `(i32.load (local.get $${dotLenM[1]}))`;
@@ -3135,6 +3256,9 @@ function exprToWat(
       if (/^\w+$/.test(bracketM[2].trim())) {
         const idxT = locals.get(bracketM[2].trim()) ?? globals?.get(bracketM[2].trim());
         if (idxT === "f64" || idxT === "f32") idxWat = `(i32.trunc_f64_s ${idxWat})`;
+      } else if (/^\(f64\./.test(idxWat)) {
+        // a float index expression, `xs[k - 2]`: an invalid module (i32.shl of an f64)
+        idxWat = `(i32.trunc_f64_s ${idxWat})`;
       }
       // All arrays use an 8-byte [length, capacity] header; data starts at ptr+8.
       const baseWat = arrBaseWat(bracketM[1], ai);
@@ -3142,6 +3266,8 @@ function exprToWat(
       const addrWat = shift === 0
         ? `(i32.add ${dataBase} ${idxWat})`
         : `(i32.add ${dataBase} (i32.shl ${idxWat} (i32.const ${shift})))`;
+      // a Uint32Array element (sw193) in an i32 context is its bits, ToInt32 of its value
+      if (loadOp === "call $__u32_load" && expectedType === "i32") return `(i32.load ${addrWat})`;
       const elemWat = `(${loadOp} ${addrWat})`;
       // a Float32Array element (customLoadOp f32.load) widens too: it reached `f64.eq` raw, an
       // invalid module (step B, re-review 5); f32AsExpected leaves every other element type as is
@@ -3500,7 +3626,11 @@ function exprToWat(
     const sig = funcLookup?.(callee);
     // Not a function: a function-typed variable, called through call_indirect (ld01; the twin
     // in parseSingleArg); or a call with an inline array literal argument (sw128)
-    if ((!sig || argList.some((a) => a.trim().startsWith("["))) && _exprFallbackResolver) {
+    // ...or a REST parameter, whose array wasic builds (ld117: the arguments went in one by one)
+    if (
+      (!sig || argList.some((a) => a.trim().startsWith("[")) || hasRestParam(sig)) &&
+      _exprFallbackResolver
+    ) {
       const r = _exprFallbackResolver(expr, locals);
       const widened = r ? widenNumeric(r.wat, r.type, expectedType) : null;
       if (widened !== null) return widened;
@@ -3555,7 +3685,7 @@ function exprToWat(
       for (let i = argList.length; i < baseParamCount; i++) {
         const param = sig.params[i];
         if (param.defaultValue !== undefined) {
-          const tagDefault = undefTagDefault(param);
+          const tagDefault = undefTagDefault(param, allocString);
           if (tagDefault) {
             watArgsList.push(tagDefault);
             continue;
@@ -4477,6 +4607,50 @@ function findTopLevelOp(expr: string, op: string): number {
   return -1;
 }
 
+/** sw168: a first argument that is a string literal with format specifiers, followed by more
+ *  arguments, is formatted as Deno does: `%s` is `String(x)`, `%d` / `%i` `parseInt(String(x))`,
+ *  `%f` `parseFloat(String(x))`, `%c` takes its argument and prints nothing, `%%` is `%`; a
+ *  specifier with no argument left stays as written, and the arguments past them print after it.
+ *  `%o` / `%O` / `%j` are refused. They printed as written, the arguments after them. */
+function applyFormatSpecifiers(args: string[]): string[] {
+  const first = args[0]?.trim() ?? "";
+  const lit = first.match(/^(["'])((?:[^\\]|\\.)*)\1$/);
+  if (args.length < 2 || !lit || !/%[sdifcoOj%]/.test(lit[2]!)) return args;
+  const body = lit[2]!;
+  let out = "";
+  let next = 1;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i]!;
+    if (ch === "\\") {
+      out += body.slice(i, i + 2);
+      i++;
+      continue;
+    }
+    if (ch === "$" && body[i + 1] === "{") out += "\\$";
+    else if (ch !== "%" || i + 1 >= body.length) out += ch;
+    else {
+      const sp = body[i + 1]!;
+      if (sp === "%") out += "%";
+      else if (!/[sdifcoOj]/.test(sp) || next >= args.length) {
+        out += ch;
+        continue;
+      } else if (/[oOj]/.test(sp)) {
+        _diagnosticSink?.(
+          `console argument: the format specifier %${sp} is not supported (${first})`,
+        );
+        return args;
+      } else {
+        const a = args[next++]!.trim();
+        if (sp === "s") out += "${String(" + a + ")}";
+        else if (sp === "d" || sp === "i") out += "${parseInt(String(" + a + "))}";
+        else if (sp === "f") out += "${parseFloat(String(" + a + "))}";
+      }
+      i++;
+    }
+  }
+  return ["`" + out + "`", ...args.slice(next)];
+}
+
 /**
  * Parses the full argument list from a `console.log(...)` call into an ordered
  * array of LogSegments, ready for WAT emission.
@@ -4500,7 +4674,7 @@ export function parseConsoleLogArgs(
   enumStringLookup?: (key: string) => string | undefined,
   closureVarLookup?: ClosureVarLookup,
 ): LogSegment[] {
-  const args = splitTopLevelArgs(argsStr);
+  const args = applyFormatSpecifiers(splitTopLevelArgs(argsStr));
   const segments: LogSegment[] = [];
 
   for (let i = 0; i < args.length; i++) {
@@ -4809,10 +4983,7 @@ export function emitConsoleLog(
         needsJoinHelper = true;
         needsHelpers = true; // $__dynarr_join_to_scratch_* depends on $__i32_to_str / $__f64_to_str
         pin();
-        const joinHelper = cbufJoinHelper(seg.elemType);
-        statements.push(
-          `${indent}(call ${joinHelper} ${seg.arrWat} (i32.const ${seg.sepPtr}) (i32.const ${seg.sepLen}) (i32.const ${cursorAddr}))`,
-        );
+        statements.push(`${indent}${joinCallWat(seg, `(i32.const ${cursorAddr})`, allocString)}`);
       } else if (seg.kind === "strcall") {
         // String-returning function: call (void, sets globals), then append from the globals
         statements.push(`${indent}${seg.callWat}`);
@@ -4961,10 +5132,9 @@ export function emitConsoleLog(
         needsJoinHelper = true;
         needsHelpers = true;
         needsStrGather = true; // the growable console buffer (sw62)
-        const joinHelper = cbufJoinHelper(seg.elemType);
         statements.push(
           `${indent}(i32.store (i32.const ${iovLen}) (i32.const 0))`,
-          `${indent}(call ${joinHelper} ${seg.arrWat} (i32.const ${seg.sepPtr}) (i32.const ${seg.sepLen}) (i32.const ${iovLen}))`,
+          `${indent}${joinCallWat(seg, `(i32.const ${iovLen})`, allocString)}`,
           `${indent}(i32.store (i32.const ${iovPtr}) (global.get $__cbuf))`,
         );
         lastNumericScratch = -1;
@@ -6036,6 +6206,29 @@ export function getArrPrintHelperWat(): string {
   )`;
 }
 
+/** The call that writes `arr.join(sep)` at the cursor in `cursor`: a boolean[], a bigint[] and a
+ *  2-D array's rows have their own writers (sw159: `1|0`, each bigint's 4-byte halves, the rows'
+ *  pointers as floats). */
+function joinCallWat(
+  seg: { arrWat: string; sepPtr: number; sepLen: number; elemType: string },
+  cursor: string,
+  allocString: DataAllocator,
+): string {
+  const head = `${seg.arrWat} (i32.const ${seg.sepPtr}) (i32.const ${seg.sepLen}) ${cursor}`;
+  const ek = seg.elemType;
+  if (ek === "i64") return `(call $__cbuf_join_i64 ${head})`;
+  if (ek !== "bool" && !ek.startsWith("rows:")) return `(call ${cbufJoinHelper(ek)} ${head})`;
+  const [t] = allocString("true");
+  const [f] = allocString("false");
+  if (ek === "bool") return `(call $__cbuf_join_bool ${head} (i32.const ${t}) (i32.const ${f}))`;
+  const [c] = allocString(",");
+  const kind =
+    ({ "rows:i32": 0, "rows:f64": 1, "rows:i64": 2, "rows:bool": 3 } as Record<string, number>)[
+      ek
+    ] ?? 0;
+  return `(call $__cbuf_join_rows ${head} (i32.const ${kind}) (i32.const ${c}) (i32.const ${t}) (i32.const ${f}))`;
+}
+
 /** The console-buffer join writer for an array's element kind ("string" for a string array). */
 function cbufJoinHelper(elemType: string): string {
   return elemType === "f64"
@@ -6197,6 +6390,63 @@ export function getJoinHelperWat(): string {
                (i32.const 8))))
     (call $__dynarr_join_to_scratch_f64 (local.get $arr) (local.get $sep_ptr) (local.get $sep_len)
       (global.get $__cbuf) (local.get $cursor_addr))
+  )
+  ;; ── join boolean[] / bigint[] / a 2-D array's rows (sw159: they printed 1|0, the 4-byte
+  ;; halves of each bigint, the rows' pointers as floats) ────────────────────────
+  (func $__cbuf_join_bool (param $arr i32) (param $sep_ptr i32) (param $sep_len i32) (param $cursor_addr i32)
+    (param $t_ptr i32) (param $f_ptr i32)
+    (local $len i32) (local $i i32)
+    (local.set $len (i32.load (local.get $arr)))
+    (block $d (loop $l
+      (br_if $d (i32.ge_u (local.get $i) (local.get $len)))
+      (if (local.get $i)
+        (then (call $__cbuf_put (local.get $sep_ptr) (local.get $sep_len) (local.get $cursor_addr))))
+      (if (i32.load (i32.add (i32.add (local.get $arr) (i32.const 8)) (i32.shl (local.get $i) (i32.const 2))))
+        (then (call $__cbuf_put (local.get $t_ptr) (i32.const 4) (local.get $cursor_addr)))
+        (else (call $__cbuf_put (local.get $f_ptr) (i32.const 5) (local.get $cursor_addr))))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br $l)))
+  )
+  (func $__cbuf_join_i64 (param $arr i32) (param $sep_ptr i32) (param $sep_len i32) (param $cursor_addr i32)
+    (local $len i32) (local $i i32)
+    (local.set $len (i32.load (local.get $arr)))
+    (block $d (loop $l
+      (br_if $d (i32.ge_u (local.get $i) (local.get $len)))
+      (if (local.get $i)
+        (then (call $__cbuf_put (local.get $sep_ptr) (local.get $sep_len) (local.get $cursor_addr))))
+      (call $__cbuf_need (i32.add (i32.load (local.get $cursor_addr)) (i32.const 24)))
+      ;; the printer writes the digits and an "n", which a join drops
+      (i32.store (local.get $cursor_addr) (i32.add (i32.load (local.get $cursor_addr))
+        (i32.sub
+          (call $__i64_to_str
+            (i64.load (i32.add (i32.add (local.get $arr) (i32.const 8)) (i32.shl (local.get $i) (i32.const 3))))
+            (i32.add (global.get $__cbuf) (i32.load (local.get $cursor_addr))))
+          (i32.const 1))))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br $l)))
+  )
+  ;; each row joined with "," (kind: 0 i32, 1 f64, 2 bigint, 3 boolean), the rows with the separator
+  (func $__cbuf_join_rows (param $arr i32) (param $sep_ptr i32) (param $sep_len i32) (param $cursor_addr i32)
+    (param $kind i32) (param $comma_ptr i32) (param $t_ptr i32) (param $f_ptr i32)
+    (local $len i32) (local $i i32) (local $row i32)
+    (local.set $len (i32.load (local.get $arr)))
+    (block $d (loop $l
+      (br_if $d (i32.ge_u (local.get $i) (local.get $len)))
+      (if (local.get $i)
+        (then (call $__cbuf_put (local.get $sep_ptr) (local.get $sep_len) (local.get $cursor_addr))))
+      (local.set $row
+        (i32.load (i32.add (i32.add (local.get $arr) (i32.const 8)) (i32.shl (local.get $i) (i32.const 2)))))
+      (if (i32.eq (local.get $kind) (i32.const 1))
+        (then (call $__cbuf_join_f64 (local.get $row) (local.get $comma_ptr) (i32.const 1) (local.get $cursor_addr)))
+        (else (if (i32.eq (local.get $kind) (i32.const 2))
+          (then (call $__cbuf_join_i64 (local.get $row) (local.get $comma_ptr) (i32.const 1) (local.get $cursor_addr)))
+          (else (if (i32.eq (local.get $kind) (i32.const 3))
+            (then (call $__cbuf_join_bool (local.get $row) (local.get $comma_ptr) (i32.const 1)
+              (local.get $cursor_addr) (local.get $t_ptr) (local.get $f_ptr)))
+            (else (call $__cbuf_join_i32 (local.get $row) (local.get $comma_ptr) (i32.const 1)
+              (local.get $cursor_addr))))))))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br $l)))
   )
   ;; ── join string[] (8-byte (ptr, len) slots) ─────────────────────────────────
   ;; The i32 writer printed each slot's pointer and length as numbers (\`a-b\` → \`260-1\`, sw76,

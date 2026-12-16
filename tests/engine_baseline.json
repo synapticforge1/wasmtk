@@ -1559,6 +1559,11 @@
     "wasmer": "match",
     "wazero": "reject"
   },
+  "4v_ArrayExpressionBindings": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "4v_ArrayLiteralReceivers": {
     "wasmtime": "match",
     "wasmer": "match",
@@ -1569,12 +1574,72 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "4v_ConsoleArgValues": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "4v_ConsoleArrayValues": {
     "wasmtime": "match",
     "wasmer": "match",
     "wazero": "match"
   },
+  "4v_FunctionValueCalls": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "4v_FunctionValueConventions": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4v_StatementLines": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4w_AccessorOverrides": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4w_CallForms": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4w_ConsoleOperands": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4w_ConsoleTypedOperands": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4w_ObjectStrings": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4w_StringSearchReplace": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4w_TypeAliases": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "4w_TypeFormsAndJoins": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "reject"
+  },
+  "4w_UnsignedAndIndex": {
     "wasmtime": "match",
     "wasmer": "match",
     "wazero": "match"

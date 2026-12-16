@@ -812,6 +812,70 @@ async function testCli() {
   contains("CLI binding has ModuleExports", content, "ModuleExports");
 }
 
+// ── sw170 / sw176 / sw177 (audit round 3, 2026-12-15): `%` names, unsigned results, a string
+// import parameter, through a hand-written .wit (wasic's own .wit uses none of them) ──────────────
+function testParseWitRound3() {
+  console.log(yellow(bold("\n── parseWit: `%`-escaped names, u32 / u64 (sw170, sw176)")));
+  const w = parseWit(
+    `package local:%list;\nworld %list {\n  export %list: func(%type: u32) -> u64;\n}\n`,
+  );
+  ok("the escaped export is read", w.exports[0]?.name === "list");
+  ok("the escaped parameter is read", w.exports[0]?.params[0]?.name === "type");
+  ok("u32 is unsigned", w.exports[0]?.params[0]?.type === "u32");
+  ok("u64 is unsigned", w.exports[0]?.result === "u64");
+  let msg = "";
+  try {
+    generateBindings(`package local:a;\nworld a {\n  import name: func() -> string;\n}\n`);
+  } catch (e) {
+    msg = (e as Error).message;
+  }
+  ok("an import's string result is refused", /import 'name' uses 'string' as its result/.test(msg));
+}
+
+async function testIntegrationRound3() {
+  console.log(
+    yellow(
+      bold(
+        "\n── Integration: u32 / u64 results, a %-named export, a string import (sw170, sw176, sw177)",
+      ),
+    ),
+  );
+  const dir = await Deno.makeTempDir({ prefix: "wasmtk_bindgen_r3_" });
+  try {
+    await Deno.writeTextFile(
+      join(dir, "r3.wat"),
+      `(module\n  (import "env" "log" (func $log (param i32 i32)))\n  (memory (export "memory") 1)\n` +
+        `  (data (i32.const 16) "hello")\n  (func (export "big") (result i32) i32.const -1)\n` +
+        `  (func (export "huge") (result i64) i64.const -1)\n  (func (export "list") (result i32) i32.const 7)\n` +
+        `  (func (export "go") (call $log (i32.const 16) (i32.const 5))))\n`,
+    );
+    const conv = await run(WASMTK_BIN, ["convert", join(dir, "r3.wat")]);
+    ok("the module converts", conv.success);
+    const wit = `package local:r3;\nworld r3 {\n  import log: func(msg: string);\n` +
+      `  export big: func() -> u32;\n  export huge: func() -> u64;\n  export %list: func() -> s32;\n` +
+      `  export go: func();\n}\n`;
+    await Deno.writeTextFile(join(dir, "r3.bindings.ts"), generateBindings(wit));
+    await Deno.writeTextFile(
+      join(dir, "host.ts"),
+      `import { loadModule } from "./r3.bindings.ts";\n` +
+        `const m = await loadModule(await Deno.readFile(new URL("./r3.wasm", import.meta.url)), {\n` +
+        `  env: { log: (msg: string) => console.log(typeof msg, msg) },\n});\n` +
+        `console.log(m.big(), m.huge(), m.list());\nm.go();\n`,
+    );
+    const r = await run("deno", ["run", "--allow-read", join(dir, "host.ts")]);
+    ok("host runner succeeded", r.success);
+    if (!r.success) console.log(red("    stderr: " + r.stderr.slice(0, 300)));
+    const lines = r.stdout.trim().split("\n").map((l) => l.trim());
+    ok(
+      "u32 0xFFFFFFFF is 4294967295, u64 -1 is 2^64-1, %list is bound",
+      lines[0] === "4294967295 18446744073709551615n 7",
+    );
+    ok("the import receives the string", lines[1] === "string hello");
+  } finally {
+    await Deno.remove(dir, { recursive: true }).catch(() => {});
+  }
+}
+
 // ── Main ─────────────────────────────────────────────────────────────────────
 
 console.log(cyan(bold("\nwasmtk Phase 50 — bindgen test suite\n")));
@@ -826,6 +890,7 @@ testGenBindingsBool();
 testGenBindingsStrings();
 testGenBindingsImports();
 testGenBindingsAnyFunction();
+testParseWitRound3();
 
 // Integration tests (async — require wasmtk binary)
 await testIntegrationMath();
@@ -836,6 +901,7 @@ await testIntegrationStrings();
 await testIntegrationImports();
 await testIntegrationFnAny();
 await testIntegrationHostFn();
+await testIntegrationRound3();
 await testCli();
 
 // ── Summary ───────────────────────────────────────────────────────────────────

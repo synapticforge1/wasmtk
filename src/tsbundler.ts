@@ -216,10 +216,41 @@ function applyRenames(src: string, renames: Map<string, string>): string {
   // (`console.log("add")` printed the module-prefixed name; a wasMath label "i32.add" printed
   // `__wm_i32_add`, 2026-10-09). Code inside a template's `${…}` is code.
   const code = codeMask(src);
-  return src.replace(
-    re,
-    (match, offset: number) => (code[offset] ? renames.get(match) ?? match : match),
-  );
+  return src.replace(re, (match, offset: number) => {
+    const to = renames.get(match);
+    if (!code[offset] || to === undefined) return match;
+    // a property key or an interface field that shares the name, `{ add: 10 }` /
+    // `add: number;`, is not the import: it was renamed and `o.add` read undefined (sw186). A
+    // shorthand property, `{ add }`, keeps its key: `{ add: util_add }`.
+    const before = src.slice(0, offset).match(/(\S)\s*$/)?.[1];
+    const after = src.slice(offset + match.length).match(/^\s*(\S)(\S?)/);
+    if (before !== undefined && /[{,;]/.test(before) && after) {
+      if ((after[1] === ":" && after[2] !== ":") || (after[1] === "?" && after[2] === ":")) {
+        return match;
+      }
+      // (only in an object literal: the nearest unclosed bracket is a `{`, and not an import or
+      // export clause's; `f(a, add, b)` is an argument)
+      let lb = -1;
+      for (let j = offset - 1, d = 0; j >= 0; j--) {
+        if (!code[j]) continue;
+        const c = src[j];
+        if (c === ")" || c === "]" || c === "}") d++;
+        else if (c === "(" || c === "[" || c === "{") {
+          if (d === 0) {
+            lb = c === "{" ? j : -2;
+            break;
+          }
+          d--;
+        }
+      }
+      const clause = lb < 0 ||
+        /\b(?:import|export)\s*(?:type\s*)?$/.test(src.slice(Math.max(0, lb - 24), lb));
+      if (/[{,]/.test(before) && /[,}]/.test(after[1]!) && !match.includes(".") && !clause) {
+        return `${match}: ${to}`;
+      }
+    }
+    return to;
+  });
 }
 
 /** 1 for each character of `s` that is CODE: not inside a comment, a string literal or a template
@@ -463,9 +494,14 @@ export async function bundleImportsEx(entryPath: string): Promise<BundleResult> 
       const clause = rm[1];
       const specifier = rm[2];
       if (!specifier.startsWith(".")) continue;
+      // `./util.js` names util.ts, as TypeScript resolves it: it looked for util.js.ts (sw187)
       const resolved = join(
         fileDir,
-        specifier.endsWith(".ts") ? specifier : specifier + ".ts",
+        specifier.endsWith(".ts")
+          ? specifier
+          : specifier.endsWith(".js")
+          ? specifier.slice(0, -3) + ".ts"
+          : specifier + ".ts",
       );
       const childResult = await load(resolved, false);
       // importedChunks: only add source if it hasn't already been added
@@ -486,9 +522,14 @@ export async function bundleImportsEx(entryPath: string): Promise<BundleResult> 
     while ((rs = reExportStarRe.exec(src)) !== null) {
       const specifier = rs[1];
       if (!specifier.startsWith(".")) continue;
+      // `./util.js` names util.ts, as TypeScript resolves it: it looked for util.js.ts (sw187)
       const resolved = join(
         fileDir,
-        specifier.endsWith(".ts") ? specifier : specifier + ".ts",
+        specifier.endsWith(".ts")
+          ? specifier
+          : specifier.endsWith(".js")
+          ? specifier.slice(0, -3) + ".ts"
+          : specifier + ".ts",
       );
       const childResult = await load(resolved, false);
       if (childResult.source) importedChunks.push(childResult.source);
@@ -586,9 +627,14 @@ export async function bundleImportsEx(entryPath: string): Promise<BundleResult> 
         continue; // do not attempt to load .wasm as TypeScript
       }
 
+      // `./util.js` names util.ts, as TypeScript resolves it: it looked for util.js.ts (sw187)
       const resolved = join(
         fileDir,
-        specifier.endsWith(".ts") ? specifier : specifier + ".ts",
+        specifier.endsWith(".ts")
+          ? specifier
+          : specifier.endsWith(".js")
+          ? specifier.slice(0, -3) + ".ts"
+          : specifier + ".ts",
       );
 
       const childResult = await load(resolved, false);

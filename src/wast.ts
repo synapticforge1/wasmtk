@@ -604,14 +604,25 @@ function lowType(node: Sexp): LowType | null {
   return null;
 }
 
+/** The known-unbuilt ceiling of a file: the VENDORED corpus's files only (under
+ *  `wasm_wast/testsuite-main/`). A user's file named like one, `table.wast`, inherited its
+ *  ceiling and passed with an unbuilt module (sw185). */
+function knownUnbuilt(file: string): number {
+  if (!/(?:^|[\\/])wasm_wast[\\/]testsuite-main[\\/]/.test(file)) return 0;
+  return KNOWN_UNBUILT[file.split(/[\\/]/).pop() ?? file] ?? 0;
+}
+
 /**
  * True when an assertion needs the trampoline: any `v128.const`, or any float literal carrying an
- * explicit NaN payload (`nan:0x…`). Everything else keeps the direct JS call, which is proven.
+ * explicit NaN payload (`nan:0x…`), or a `nan:arithmetic` expectation: through JavaScript a
+ * signalling NaN came back quieted, so an sNaN result passed it (sw184). Everything else keeps the
+ * direct JS call, which is proven.
  */
 function needsTrampoline(nodes: Sexp[]): boolean {
   return nodes.some((n) =>
     isList(n) && (head(n) === "v128.const" || head(n) === "either" ||
-      ((head(n) === "f32.const" || head(n) === "f64.const") && /nan:0x/.test(n.list[1] as string)))
+      ((head(n) === "f32.const" || head(n) === "f64.const") &&
+        /nan:(?:0x|arithmetic)/.test(n.list[1] as string)))
   );
 }
 
@@ -1929,10 +1940,7 @@ export async function wastCli(target: string, opts: { verbose?: boolean } = {}):
     }
   }
   // ld88: an unbuilt module above its known ceiling fails the run (see the end)
-  const unknownUnbuilt = results.filter((r) => {
-    const base = r.file.split(/[\\/]/).pop() ?? r.file;
-    return r.modulesFailed > (KNOWN_UNBUILT[base] ?? 0);
-  });
+  const unknownUnbuilt = results.filter((r) => r.modulesFailed > knownUnbuilt(r.file));
   const runOk = tf === 0 && unknownUnbuilt.length === 0 && results.length > 0;
   console.log(
     `\n${
@@ -1984,7 +1992,7 @@ export async function wastCli(target: string, opts: { verbose?: boolean } = {}):
     );
     for (const r of unknownUnbuilt.slice(0, 20)) {
       const base = r.file.split(/[\\/]/).pop() ?? r.file;
-      console.log(`   ${base}: ${r.modulesFailed} unbuilt (known: ${KNOWN_UNBUILT[base] ?? 0})`);
+      console.log(`   ${base}: ${r.modulesFailed} unbuilt (known: ${knownUnbuilt(r.file)})`);
     }
     return 1;
   }

@@ -45,9 +45,45 @@ try {
 
   console.log("── `wasmtk wast` exit codes (ld88) ──");
   await expect("a clean file exits 0", good, 0, /✅ wast: 1 file/);
-  await expect("an unbuilt module not on the known list exits 1", mine, 1, /not on the\s+known-unbuilt list/);
+  await expect(
+    "an unbuilt module not on the known list exits 1",
+    mine,
+    1,
+    /not on the\s+known-unbuilt list/,
+  );
   await expect("a directory with no .wast file exits 1", empty, 1, /no \.wast file found/);
-  await expect("a known-unbuilt corpus file within its count exits 0", join(corpus, "table.wast"), 0);
+  await expect(
+    "a known-unbuilt corpus file within its count exits 0",
+    join(corpus, "table.wast"),
+    0,
+  );
+  // sw185: a user's file NAMED like a corpus file does not inherit its ceiling
+  await Deno.mkdir(join(dir, "user"));
+  const userTable = join(dir, "user", "table.wast");
+  await Deno.writeTextFile(userTable, `(module (memory 1 (pagesize 1)))\n`);
+  await expect(
+    "a user's table.wast with an unbuilt module exits 1",
+    userTable,
+    1,
+    /not on the\s+known-unbuilt list/,
+  );
+  // sw184: an sNaN result fails `nan:arithmetic` (V8 quieted it on the way through JavaScript)
+  const snan = join(dir, "snan.wast");
+  await Deno.writeTextFile(
+    snan,
+    `(module\n  (func (export "f32") (result f32) (f32.const nan:0x200000))\n` +
+      `  (func (export "f64") (result f64) (f64.const nan:0x4000000000000))\n` +
+      `  (func (export "q") (result f64) (f64.const nan:0x8000000000001)))\n` +
+      `(assert_return (invoke "f32") (f32.const nan:arithmetic))\n` +
+      `(assert_return (invoke "f64") (f64.const nan:arithmetic))\n` +
+      `(assert_return (invoke "q") (f64.const nan:arithmetic))\n`,
+  );
+  await expect(
+    "an sNaN result fails nan:arithmetic; a quiet one passes",
+    snan,
+    1,
+    /1 passed, 2 failed/,
+  );
 } finally {
   await Deno.remove(dir, { recursive: true });
 }

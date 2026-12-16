@@ -165,14 +165,27 @@ const REFUSED: [string, string, string | string[]][] = [
     `const ss: string[] = ["a"];\nconst u: string[] = ss.concat(["z"]);\nconsole.log(u);`,
     "concat of an array literal onto a string[] is not supported",
   ],
+  // sw191 (2026-12-15): a function that returns a value with no return type was void: an invalid
+  // module (in a library, `undefined` silently). A nested arrow's `return` does not count.
+  [
+    "a value returned with no return type",
+    `function dbl(a: number) {\n  const f = (x: number): number => {\n    return x;\n  };\n  if (a > 0) {\n    return f(a) * 2;\n  }\n  return 0;\n}\nconsole.log(dbl(4));`,
+    "function 'dbl' returns a value but declares no return type",
+  ],
 ];
 
 // [name, source, expected stdout]. Each is compiled and RUN, so acceptance is also correctness.
 const ACCEPTED: [string, string, string][] = [
+  // sw191: a function with no return type whose only `return` with a value is a nested arrow's
+  [
+    "a void function holding an arrow that returns",
+    `function show(n: number) {\n  const sq = (x: number): number => {\n    return x * x;\n  };\n  console.log(sq(n));\n  return;\n}\nshow(3);`,
+    "9",
+  ],
   [
     // sw160's accepted forms: a bitwise operand wraps (ToInt32, as in JavaScript); the i32 limits
     // fit; a big literal printed or stored as f64. (A typed-array element store wraps too:
-    // 7d_ConsoleArrays; reading a Uint32Array element back is signed, sw193, open.)
+    // 7d_ConsoleArrays; reading a Uint32Array element back is unsigned, sw193.)
     "i32 literals: masks wrap, limits fit, f64 keeps a big one",
     `const big: f64 = 3000000000;
 const x: i32 = -5;

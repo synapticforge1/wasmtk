@@ -193,11 +193,53 @@ try {
     }
   }
   await step(["wasmbundle", "counter.wasm", "-o", "cb.wasm"], dir);
-  await expectOut("wasmbundle: a counter keeps its initial value (sw180)", ["mod", "cb.wasm", "next"], dir, "1");
+  await expectOut(
+    "wasmbundle: a counter keeps its initial value (sw180)",
+    ["mod", "cb.wasm", "next"],
+    dir,
+    "1",
+  );
+  // the wasic merge (`import … from "x.wasm"`), which keeps wasmmerge: the same two (2026-12-15)
+  await Deno.writeTextFile(
+    join(dir, "usestart.ts"),
+    `type i32 = number;\nimport { get } from "./startmem.wasm";\nconst v: i32 = get();\nconsole.log(v);\n`,
+  );
+  await step(["wasic", "usestart.ts"], dir);
+  await expectOut(
+    "wasic merge: a start function runs first, in a program (sw178)",
+    ["run", "usestart.wasm"],
+    dir,
+    "42",
+  );
+  await Deno.writeTextFile(
+    join(dir, "libstart.ts"),
+    `type i32 = number;\nimport { get } from "./startmem.wasm";\nexport function val(): i32 {\n  return get();\n}\n`,
+  );
+  await step(["modc", "libstart.ts"], dir);
+  await expectOut(
+    "wasic merge: … and in a library (sw178)",
+    ["mod", "libstart.wasm", "val"],
+    dir,
+    "42",
+  );
+  await Deno.writeTextFile(
+    join(dir, "usectr.ts"),
+    `type i32 = number;\nimport { next } from "./counter.wasm";\nconst a: i32 = next();\nconst b: i32 = next();\nconsole.log(a, b);\n`,
+  );
+  await step(["wasic", "usectr.ts"], dir);
+  await expectOut(
+    "wasic merge: a counter keeps its initial value (sw180)",
+    ["run", "usectr.wasm"],
+    dir,
+    "1 2",
+  );
   {
     const name = "wasmbundle: -o naming an input is refused, the input untouched (sw181)";
     const before = await Deno.readFile(join(dir, "counter.wasm"));
-    const r = await wasmtk(["wasmbundle", "counter.wasm", "startmem.wasm", "-o", "counter.wasm"], dir);
+    const r = await wasmtk(
+      ["wasmbundle", "counter.wasm", "startmem.wasm", "-o", "counter.wasm"],
+      dir,
+    );
     const after = await Deno.readFile(join(dir, "counter.wasm"));
     const same = before.length === after.length && before.every((b, i) => b === after[i]);
     if (r.code === 1 && same && /would be overwritten/.test(r.out)) {

@@ -6,7 +6,18 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-15, latest: the compiler bugs sw219, sw221, sw226, sw231 (and sw234-sw237 found with
+> **2026-12-15, latest: items 4 and 5 (sw238-sw249; H12 round 3's silent rows sw143-sw193 and
+> ld115-ld117), on `fix/compiler-bugs-sw238-2026-12-15`, `bun scripts/gate.ts` (g8), then the
+> failing and affected suites again (g9).** wasi **545/545** (+13: 4 `4v_`, 9 `4w_`, each = Deno;
+> g8 failed 14, sw191's first cut refused closure factories: narrowed, then green) · golden **604**
+> / 0 (re-recorded: each diff read, this session's fixes only) · wast 64,506 ALL CLEAN · cross-check
+> **1482** (+27 entered by hand; wazero `reject` for 4w_TypeFormsAndJoins: `new Array(n)` brings
+> the exception tag) · typed_decl **52** · tool_rows **67** · bindgen **160** · witgen **29** ·
+> jstyper **78** · hybrid **15** · wast_cli **6** · zig **24** · merge_layout **20** · every other
+> suite at its count · round-3 repros 117 MATCH / 73 COMPILE-FAIL / 0 DIFFER · mutants (scratch
+> `mut.ts`) M150-M183 killed or their code removed.
+
+> **2026-12-15: the compiler bugs sw219, sw221, sw226, sw231 (and sw234-sw237 found with
 > them), full gate GREEN on `fix/compiler-bugs-2026-12-15`, `bun scripts/gate.ts`,
 > every run passed.** wasi **532/532** (+4: `4v_ArrayLiteralReceivers`, `4v_FunctionValueConventions`,
 > `4v_ConsoleArrayValues`, `4v_BigIntArrayHelpersConcat`, each = Deno) · golden **591** / 0 (30
