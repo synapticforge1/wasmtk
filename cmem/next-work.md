@@ -34,7 +34,9 @@ committed `62bf3fc2` (owner: "commit"), pushed, merged to main (owner: "merge to
 round 3 (item 5)"; compiler-bugs-5.md). Round-3 repros: 117 MATCH, 73 COMPILE-FAIL (loud
 refusals), 0 DIFFER. Left OPEN: the refusals and gaps (compiler-bugs.md's new OPEN list), ld118.
 
-## FIXED 2026-12-15, `fix/caps-bytes-2026-12-15` (owner: "fix the stale embedded capability bytes"), committed `fa72db73` (owner: "commit"), not pushed: the embedded capability bytes were stale
+## FIXED 2026-12-15: the embedded capability bytes were stale (`fa72db73`, pushed)
+
+Owner: "fix the stale embedded capability bytes", "commit", "push"; branch `fix/caps-bytes-2026-12-15`.
 
 What drifted: sw119's i32 checks (`aa211ec0`, after the last embed). A fresh build also gave each
 library an exception tag (a library throws), which wazero refuses: asked, the owner chose "Trap,

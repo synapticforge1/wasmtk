@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
 Updated: 2026-12-15, the stale capability bytes fixed on `fix/caps-bytes-2026-12-15`, committed `fa72db73`
-(owner: "commit"), not pushed; cut from main `af720736`, which holds items 4 and 5
+(owner: "commit"), pushed (owner: "push"); cut from main `af720736`, which holds items 4 and 5
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
