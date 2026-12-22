@@ -60,6 +60,10 @@ call in `src/host.ts`, settings tagged with their platform ID there).
 - **Third-party code inside wasmtk:** fdlibm (Sun Microsystems) — `src/wasm/mathlib.wat`'s trig
   kernels, 2/π table and atan coefficients, shipped compiled; its notice is preserved in
   `NOTICE.md` (added 2026-11-20). Nothing else found (`src/` searched for ported code and notices).
+- **Third-party material committed but not shipped** (H49, 2026-12-22): `THIRD-PARTY-NOTICES.md` (test
+  modules built by TinyGo, Rust, Zig) and a provenance note beside each copied collection. Check that
+  every committed `.wasm`, and every `.wat` dump of one, is wasmtk's own or listed there; then
+  `bun scripts/check-headers.ts` (every own source file; its exemptions carry reasons).
 - **What the JSR package ships:** `main.ts`, `src/*.ts`, `src/wasm/*.ts` / `*.wasm` (wasmtk's own
   embedded libraries, built by `modc`), the README, the three licence files and `NOTICE.md`.
 - **What it pulls in at install:** `@std/cli`, `@std/path` (JSR), `@jrmarcum/binaryang` (pinned

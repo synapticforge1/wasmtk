@@ -297,6 +297,9 @@ deno test --no-check --allow-read --allow-write --allow-run --allow-env \
 #     `deno task install`, the installed CLI's self-check (the installed permissions, not `-A`)
 deno task check-host && bun scripts/check-host.ts --self-test && wasmtk --self-check
 
+# 2e. the headers (H49, 2026-12-22), AFTER bindgen_tests, which rewrites 21 committed fixtures
+bun scripts/check-headers.ts && bun scripts/check-headers.ts --self-test
+
 # 3. the Go suites — ONE AT A TIME (see traps)
 #    go_bindgen go_merge go_asyncify
 

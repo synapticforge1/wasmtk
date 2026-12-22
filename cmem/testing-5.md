@@ -42,9 +42,11 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
   against current-compiler output (a stale committed binary would be a false positive). The
   canonical math fixtures (`src/wasm/mathlib.wasm` + `.wat`, `caps_bytes.ts`) stay tracked under
   `src/` and are the primary CR-math validation targets.
-- **`@expect-fail: compile|run-ts|run-wasm`** in the first 10 lines → failure counts as PASS.
+- **Markers** (`// @…`) are read at the start of a line, anywhere in the file. Until 2026-12-22 only the
+  first 10 or 40 lines were read, and a marker below that was dropped in silence (18j passed empty).
+- **`@expect-fail: compile|run-ts|run-wasm`** → failure counts as PASS.
   ⚠️ It also switches OFF the run-ts vs run-wasm output comparison.
-- **`@expect-exit: N`** in the first 10 lines (added 2026-09-28) → both run steps must exit
+- **`@expect-exit: N`** (added 2026-09-28) → both run steps must exit
   **exactly N**, and the output comparison STILL runs. Use it for programs that die on purpose
   (an uncaught throw exits 1 since the exit-code parity fix). Today: `15_panic`,
   `15_Trap-On-Error`, `13_SecureMatrixManagerIntegration`.

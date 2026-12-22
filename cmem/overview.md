@@ -40,7 +40,7 @@ wasmtk/
     │   ├── wasm_wasi_dync/    #   dync full-file dynamic-compile fixtures
     │   └── wasm_wasi_bundle/  #   Multi-module merge pipelines (set/map/date/json/regex/dynrt bundles)
     ├── module/               # ── WASM MODULES (exports invoked from a wasm runtime) ──
-    │   ├── wasm_mod/          #   Prebuilt module fixtures (mod_tests reads them)
+    │   ├── wasm_mod/          #   Prebuilt module fixtures (mod_tests reads them); own hand-written WAT examples go here
     │   ├── bindgen_fixtures/  #   modc libraries + generated bindings (bindgen_tests)
     │   └── wasm_wast/         #   WAT samples + the official WASM spec `.wast` testsuite (`wasmtk wast`)
     ├── hybrid/               # ── HYBRID (wasm core initiated from a JS/TS program) ──

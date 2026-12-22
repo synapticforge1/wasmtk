@@ -308,7 +308,7 @@ this masked dozens of real codegen bugs (see compiler-bugs.md "Runner-hardening 
 a green suite no longer requires manual output-verification, but historically it did — don't trust
 an old "NNN/NNN PASS" claim to mean correct output.
 
-Opt-out marker `// @allow-output-diff[: reason]` (in the first 10 lines) skips the output comparison
+Opt-out marker `// @allow-output-diff[: reason]` (on its own line, anywhere) skips the output comparison
 for tests whose wasic semantics _legitimately_ differ from native TS — currently float-formatting
 precision (`45_random-numbers`, `7a_MathIntrinsics`, `7a_constants`) and zero-sentinel destructuring
 defaults (`48_ObjectDestructDefault`, `48_Phase48Combined`). `@test-pipeline` and `@modc-prereq`
