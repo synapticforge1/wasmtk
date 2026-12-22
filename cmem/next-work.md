@@ -22,10 +22,10 @@ Its open items and the record of each step: [next-work-number-model.md](next-wor
 
 Brave, Firefox, Firefox ESR, Safari (WebKit) and no others: platforms.md § Browsers.
 
-## Letter H49 (attribution): pushed on `fix/h49-attribution-2026-12-22`, not merged
+## Letter H49 (attribution): done, merged to main 2026-12-22 (`48c6c06c`)
 
 The rule: working-rules.md § "Everything committed says whose it is"; the counts: the letter's answer
-bullet; the gate: testing-2.md. Left: the owner's "merge to main".
+bullet; the gate: testing-2.md. Nothing is left; the workspace closes the letter.
 
 ## Open: the compiler-bug branch, and the bugs it found (2026-12-15)
 

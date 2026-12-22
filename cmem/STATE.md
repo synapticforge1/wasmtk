@@ -1,11 +1,11 @@
 # STATE: wasmtk
 
-Updated: 2026-12-22, letter H49 done on `fix/h49-attribution-2026-12-22`, pushed there, not
-merged (owner: "please answer H49", "push"; scope "All, src too"); main is `b3272705`
+Updated: 2026-12-22, letter H49 done and merged to main (`48c6c06c`; owner: "please answer
+H49", "merge to main"; scope "All, src too"); answered in the workspace, pushed
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Branch: `main`; steps B–F, BG1, N3, the compiler-bug fixes and the capability bytes merged; not released
+- Branch: `main`; steps B–F, BG1, N3, the compiler-bug fixes, the capability bytes, H49 merged; not released
   (4.0.0 waits on a "review"). `feat/number-model-f-2026-12-15` is in main, kept on GitHub (not asked to delete)
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
@@ -35,7 +35,7 @@ merged (owner: "please answer H49", "push"; scope "All, src too"); main is `b327
 - Run for: the next release ("review", five classes)
 - `Review complete: bc1e0c9e` (2026-12-10, every re-review empty, full gate GREEN, win-x64)
 - Since then, not yet re-reviewed: sw218 (`2508ad31`), steps B–F, BG1, N3 (arrays, option result),
-  the compiler-bug merges (`51c9d4b5`, `af720736`) and the capability bytes (`5e0bc798`, owner's trap rule)
+  the compiler-bug merges (`51c9d4b5`, `af720736`) the capability bytes (`5e0bc798`, owner's trap rule), H49 (`48c6c06c`)
 - Baseline before step B: corpus_matrix + pncheck + benchmarks on `bc1e0c9e`, raw in
   `cmem/local/baseline-2026-12-10/`; a re-measure needs a worktree at the commit (git needs
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
