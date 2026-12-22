@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
-Updated: 2026-12-15, the stale capability bytes (`fix/caps-bytes-2026-12-15`, `fa72db73`) merged to main
-(owner: "merge to main"); the branch deleted on GitHub and here
+Updated: 2026-12-22, letters C59 and H12 answered (owner: "please answer C59 and H12", "commit");
+the capability bytes (`5e0bc798`) on main since 2026-12-15
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -13,9 +13,10 @@ Updated: 2026-12-15, the stale capability bytes (`fix/caps-bytes-2026-12-15`, `f
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5, Node 24 through fnm
 
 ## Now
-- Stale capability bytes (owner: "fix the stale embedded capability bytes"), merged to main from
-  `fix/caps-bytes-2026-12-15`: re-embedded; the typed runtime traps, never throws (asked, chose
-  "Trap, no throw"; design-decisions-9.md), so wazero runs dync; `caps_bytes_tests.ts` guards it
+- Letters answered 2026-12-22 (workspace `letters/C59.md`, `H12.md`): C59 done on main (`ac03c832`);
+  H12: round 3's silent rows fixed, NOT converged (no round 4), Phase 1 still gated
+- Capability bytes re-embedded, on main: the typed runtime traps, never throws (asked, chose "Trap,
+  no throw"; design-decisions-9.md), so wazero runs dync; `caps_bytes_tests.ts` guards the bytes
 - Merged to main: items 4 and 5 (sw238-sw249; round 3's sw143-sw193, ld115-ld117; compiler-bugs.md)
   and before them sw219, sw221, sw226, sw231, sw234-sw237 (compiler-bugs-1b.md). Pitfall
   (workflow.md): never `deno fmt` src whole (format only the changed hunks)
@@ -33,7 +34,8 @@ Updated: 2026-12-15, the stale capability bytes (`fix/caps-bytes-2026-12-15`, `f
 ## Review
 - Run for: the next release ("review", five classes)
 - `Review complete: bc1e0c9e` (2026-12-10, every re-review empty, full gate GREEN, win-x64)
-- Since then, not yet re-reviewed: sw218 (`2508ad31`), steps B–F, BG1, N3 (arrays, option result)
+- Since then, not yet re-reviewed: sw218 (`2508ad31`), steps B–F, BG1, N3 (arrays, option result),
+  the compiler-bug merges (`51c9d4b5`, `af720736`) and the capability bytes (`5e0bc798`, owner's trap rule)
 - Baseline before step B: corpus_matrix + pncheck + benchmarks on `bc1e0c9e`, raw in
   `cmem/local/baseline-2026-12-10/`; a re-measure needs a worktree at the commit (git needs
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)

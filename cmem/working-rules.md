@@ -188,6 +188,11 @@ are in `../workspace/cmem/archive/`, searched by item ID. The workspace's standa
 there (`review-process.md`, `release-process.md`, `memory-guide.md`, `platforms.md`,
 `tooling-rules.md` — the Tooling rules, same numbers — `working-rules.md`, `best-practices.md`).
 
+Owner-directed exceptions (the workspace's `working-rules.md` § Git: logged in both repos):
+- 2026-12-22 (owner: "please answer C59 and H12", then "commit"): this session COMMITTED in the
+  workspace, one commit holding only the two answer bullets and the workspace's log line of it;
+  the other uncommitted workspace files were not touched or staged. Not pushed.
+
 ## Related files outside cmem
 
 - `README.md` — the public, user-facing doc (install, usage, capability surface, examples).
