@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-fail: compile
 // Phase 33 regression (2026-07-30) — an intersection is passed BY POINTER and the callee reads
 // fields at its own parameter type's offsets, so passing `Sprite` to a `Transform` parameter is

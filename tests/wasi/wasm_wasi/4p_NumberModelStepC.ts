@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Number model step C (2026-12-11): the hint-only refusals retired, each value converting as
 // JavaScript converts it. Plain TypeScript: every number is `number`.
 

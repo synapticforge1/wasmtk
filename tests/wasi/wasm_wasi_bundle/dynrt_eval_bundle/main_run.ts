@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Driver for the wasmtk own dynamic runtime — #14 increment 2d.1: statements + control flow.
 // `dynRun(src, env)` executes a sequence of JS statements (let/const/assignment, if/else, while,
 // blocks, return) against a mutable environment object, returning the `return` value or the last

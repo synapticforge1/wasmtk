@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression: method calls / `new` on BOTH sides of a binary operator must compile (the greedy
 // dotCallExprMatch / newMatch arg regexes used to consume across the operator, so tests had to hoist
 // `const av = a.unwrap()` temporaries — see cmem). Now the parenDepthNeverNegative guard makes the

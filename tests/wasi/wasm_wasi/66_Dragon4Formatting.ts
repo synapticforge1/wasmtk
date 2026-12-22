@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Dragon4 (Burger-Dybvig) f64 -> shortest decimal regression test.
 // Each value goes through a runtime identity fn so it hits the runtime $__f64_to_str
 // helper (not compile-time literal formatting). The test runner strict-compares the

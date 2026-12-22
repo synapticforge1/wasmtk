@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 47: super() constructor chaining across 3 levels
 import { i32, f64 } from "../../../src/wasmath.ts";
 

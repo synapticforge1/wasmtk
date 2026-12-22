@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * int_infer.ts — integer inference over wasic's WAT, before binaryen (number model step D,
  * work item 4; design in cmem/number-model-and-runtime-plan.md § "Step D's inference design").

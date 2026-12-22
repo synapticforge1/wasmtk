@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression: assigning a string-METHOD-call-on-an-array-element to a string variable
 // (`const u = words[0].toUpperCase()`). emitStringAssign previously fell to its complex-expression
 // stub (empty result); it now delegates a last resort to emitStringPtrLen, which resolves a string

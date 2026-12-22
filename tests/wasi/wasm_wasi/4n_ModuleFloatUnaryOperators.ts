@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Review B1 / B2 (2026-11-20): unary `-` and `!` on a MODULE-level f64. Both built an invalid module
 // (`i32.sub` / `i32.eqz` of an f64) while wasic reported success; a parameter worked.
 type f64 = number;

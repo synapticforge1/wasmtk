@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 function intSeq(): () => number {
     let i: number = 0;
     return function(): number {

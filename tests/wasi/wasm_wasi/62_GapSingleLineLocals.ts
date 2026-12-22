@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Compiler-gap regression (2026-06-30): Gap 3 — a `const` nested in a block on a SINGLE physical
 // line function body must be declared as a WAT local (else "local $x cannot be resolved").

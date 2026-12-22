@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 40: declare const with inline object type maps to WASM imports from "env".
 // External methods are used only in exported functions — top-level code avoids external calls.
 // deno-lint-ignore-file

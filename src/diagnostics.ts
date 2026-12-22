@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The compile-error report (owner decision D6, 2026-10-13): when `wasmtk wasic` or `wasmtk modc`
  * refuses a program, each error says WHAT and WHERE, in the style of `tsc` / `rustc`:

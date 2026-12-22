@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 58 / async-design.md sub-phase 13.1b — promise-holding-var inner-type tracking.
 // A local that holds a promise (`const p = asyncFn();`) is tracked so `await p` picks the right
 // $__promise_await_<T> (i32 vs f64) and `p.then(cb)` is recognized as a promise. Aliasing

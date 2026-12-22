@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 import { loadModule } from "./fnany_50.bindings.ts";
 const wasmBytes = await Deno.readFile(new URL("./fnany_50.wasm", import.meta.url));

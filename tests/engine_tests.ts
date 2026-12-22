@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * engine_tests.ts — telling the user when the ENGINE (V8), not the module, is the reason (2026-09-28)
  *

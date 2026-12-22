@@ -1,19 +1,21 @@
 # STATE: wasmtk
 
-Updated: 2026-12-22, letters C59 and H12 answered and pushed (owner: "please answer C59 and H12",
-"commit", "push"; main `fc3bf30c`); H49 found unanswered by wasmtk
+Updated: 2026-12-22, letter H49 done and merged to main (`48c6c06c`; owner: "please answer
+H49", "merge to main"; scope "All, src too"); answered in the workspace, pushed
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Branch: `main`; steps B–F, BG1, N3, the compiler-bug fixes and the capability bytes merged; not released
+- Branch: `main`; steps B–F, BG1, N3, the compiler-bug fixes, the capability bytes, H49 merged; not released
   (4.0.0 waits on a "review"). `feat/number-model-f-2026-12-15` is in main, kept on GitHub (not asked to delete)
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.5.0 (was 1.4.5 until 2026-12-22), Node 24 through fnm
 
 ## Now
-- Answered 2026-12-22, pushed: C59 (on main since `ac03c832`; binaryang done too; loader-js closes);
-  H12 (round 3's silent rows fixed, NOT converged: no round 4; Phase 1 still gated)
+- H49: a copyright + SPDX header on every own source file (`check-headers`, in the gate),
+  `THIRD-PARTY-NOTICES.md`, two `PROVENANCE.md`; AssemblyScript's 4 built files removed, replaced by
+  `vector2d_wat_mod`; the suites' marker readers read whole files. Every suite green (testing-2.md)
+- Answered 2026-12-22, pushed: C59 (loader-js closes); H12 (NOT converged; Phase 1 still gated)
 - Capability bytes re-embedded, on main: the typed runtime traps, never throws (asked, chose "Trap,
   no throw"; design-decisions-9.md), so wazero runs dync; `caps_bytes_tests.ts` guards the bytes
 - Merged to main: items 4 and 5 (sw238-sw249; round 3's sw143-sw193, ld115-ld117; compiler-bugs.md)
@@ -24,8 +26,7 @@ Updated: 2026-12-22, letters C59 and H12 answered and pushed (owner: "please ans
   switch, never a user option); typed_decl / tool_rows / 30_ / 5h_ moved to JavaScript's results;
   golden re-recorded (N6); wasMath `@deprecated` (N4); README 4.0.0 rows; sw232, sw233 fixed.
   Record: next-work-number-model.md § "Step F BUILT"; gate GREEN, counts: testing-2.md
-- New (owner: "a time log for each run"): `tests/run_times.json`, run-times.md; scripts/ formatted
-  and lint-clean (owner: "better to fix now than later")
+- Each run's usual time: `tests/run_times.json`, run-times.md
 - Letter C69 drafted in workspace (uncommitted there): the loaders re-stamp at 4.0.0
 - Owner's order (2026-12-10): finish the number model (B–F, 4.0.0), then the Deno exit's P1 → P4;
   P6 after the number build
@@ -34,15 +35,14 @@ Updated: 2026-12-22, letters C59 and H12 answered and pushed (owner: "please ans
 - Run for: the next release ("review", five classes)
 - `Review complete: bc1e0c9e` (2026-12-10, every re-review empty, full gate GREEN, win-x64)
 - Since then, not yet re-reviewed: sw218 (`2508ad31`), steps B–F, BG1, N3 (arrays, option result),
-  the compiler-bug merges (`51c9d4b5`, `af720736`) and the capability bytes (`5e0bc798`, owner's trap rule)
+  the compiler-bug merges (`51c9d4b5`, `af720736`) the capability bytes (`5e0bc798`, owner's trap rule), H49 (`48c6c06c`)
 - Baseline before step B: corpus_matrix + pncheck + benchmarks on `bc1e0c9e`, raw in
   `cmem/local/baseline-2026-12-10/`; a re-measure needs a worktree at the commit (git needs
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md);
-   letter H49 (2026-12-11, attribution for tests, fixtures, binaries): not answered by wasmtk
+2. ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    the H38 pass; `--self-check` on linux-x64 (WSL)
 

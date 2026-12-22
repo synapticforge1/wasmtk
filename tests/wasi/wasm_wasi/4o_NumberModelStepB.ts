@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // The number model, step B (2026-12-11): `number` is a double on every path. Plain TypeScript, no
 // hints: each line is a case the plain-number corpus check (scripts/migr/pncheck.ts) found wrong,
 // with the edge values the corpus program did not hold.

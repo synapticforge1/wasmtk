@@ -20,6 +20,11 @@ win-x64); this file is the rule.
   `wasmtk` and reinstalls only at its end; it ignores unknown flags (`--help` starts it). Never run
   it beside a gate; if one is stopped, check `~/.deno/bin/wasmtk.cmd` names this repo's `main.ts`,
   `deno task install`, delete its `wasmtk_prevtests_*` clone, and rerun the gate (2026-12-15).
+- **The gate is serial; most of it can run in lanes** (2026-12-22, 32 cores, 7 % busy when serial).
+  Suites that write only to temp folders run beside anything (`gate.ts --only`, one `--logs` folder
+  each). wasi in 8 shards by its regex argument: 7 min against 20.6; programs sharing a `@step` folder
+  stay in one shard. Golden by regex (the counts must add up to 604), the cross-check by `--filter`
+  (497 modules), both only after wasi. Never two Go suites at once.
 - **What slows a run legitimately:** another heavy run at the same time (CPU), a cold Deno cache
   after a lock change, a first `wasmtk` run after install. Say which, when a time is recorded high.
 

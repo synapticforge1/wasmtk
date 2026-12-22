@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw143 (H12 audit round 3; fixed 2026-12-15) and the string-method dispatch found with sw157.
 // An overridden getter or setter reached through a base-typed parameter or `this` in a base method
 // ran the BASE accessor (`20` -> `10`, `300` -> `3`); a string method (`toString`, `label()`)

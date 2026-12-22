@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw157 (H12 audit round 3; fixed 2026-12-15). A struct or class instance where a string is wanted
 // (`"q=" + q`, `${p}`, `String(p)`) printed its address (`q=260`): it is its class's own
 // `toString()`, or `[object Object]`. Against Deno.

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12 rows fixed 2026-10-15, 2D arrays declared from something other than a literal:
 //   ld11  `const d: i32[][] = m` (another 2D array's name) built an invalid module
 //   ld12  a 2D PARAMETER, `rows: i32[][]`, was no array at all, so `d[1][2]` was refused

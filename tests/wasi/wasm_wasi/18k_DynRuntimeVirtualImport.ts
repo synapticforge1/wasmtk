@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime via VIRTUAL import — #14, increment 1b (feature-level tree-shake,
 // stdlib-bundling brief §7-#4; design in cmem/dynrt-design.md).
 //

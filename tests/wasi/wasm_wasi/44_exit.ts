@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // In wasic TypeScript, the process exit code cannot be set from user code.
 // throw exits immediately without running deferred calls, mirroring os.Exit behavior.
 // In Go, go run reports "exit status 3"; here we print the equivalent concept.

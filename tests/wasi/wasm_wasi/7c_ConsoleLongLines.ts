@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw62 (2026-10-13): a console line longer than the 128-byte gather scratch overwrote the data
 // after it, so a LATER line printed fragments. Every case here is longer than 128 bytes and is
 // followed by a line whose literal text it used to corrupt.

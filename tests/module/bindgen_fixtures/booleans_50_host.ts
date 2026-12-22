@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 import { loadModule } from "./booleans_50.bindings.ts";
 const wasmBytes = await Deno.readFile(new URL("./booleans_50.wasm", import.meta.url));

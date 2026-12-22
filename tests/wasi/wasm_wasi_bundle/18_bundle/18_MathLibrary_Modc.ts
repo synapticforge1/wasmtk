@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 18 stress test — library module (compiled via modc)
 // Tests: global relocation (libraryMultiplier) + data segment relocation (version string)
 type i32 = number;

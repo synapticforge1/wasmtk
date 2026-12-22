@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Step F (4.0.0, the number model's N5): `type i32 = number` is what TypeScript says it is, a
 // `number`, so `+ - *` past 2^31, `++` and `+= 1` give JavaScript's results and nothing throws.
 // Was 30_I32OverflowThrows (sw119, the owner's rule 4 of 2026-10-19): a store into a slot declared

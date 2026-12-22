@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Benchmark (number model item 8): recursion — call overhead and integer arguments.
 type i32 = number;
 

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 34 — Type predicates over a discriminated union, with an INLINE object-type target
 // (`g is { type: "sphere"; r: f64 }`) rather than a named type.
 import { f64 } from "../../../src/wasmath.ts";

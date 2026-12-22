@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-22), loud rows that refused valid string, tuple and object forms:
 //   ld76  a tuple holding a string (`[string, f64]`, its element in a template too); destructuring
 //         from a CALL, a tuple (`const [lo, hi]: [i32, i32] = mm(8, 2)`) and an object

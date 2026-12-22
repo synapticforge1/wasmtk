@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 Route A increment 2e.3: function expressions + arrow functions in
 // eval source (third javyc-retirement language increment; design + log in cmem/dynrt-design.md).
 //

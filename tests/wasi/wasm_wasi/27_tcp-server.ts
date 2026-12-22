@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // TCP networking is not available in WASI.
 // Demonstrates the message-echo concept: uppercasing the received message.
 

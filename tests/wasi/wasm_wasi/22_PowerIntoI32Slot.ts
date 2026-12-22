@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Review B3 (2026-11-20): `a ** 2` with an i32 operand in an i32 slot (a return, a declaration)
 // built an invalid module while wasic reported success. It is JavaScript's result through the
 // checked store, as `+ - *` (sw119).

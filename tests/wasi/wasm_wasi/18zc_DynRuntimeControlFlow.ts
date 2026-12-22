@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 Route A increment 2e.1: control flow (the first javyc-retirement
 // language increment; design + log in cmem/dynrt-design.md "javyc retirement — scoped task breakdown").
 //

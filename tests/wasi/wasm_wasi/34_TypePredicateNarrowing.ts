@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 34 — Type predicates: narrowing with interface inheritance (Phase 30)
 // Passing a derived-type pointer to a function expecting the base type, then
 // narrowing inside that function allows access to derived-type-only fields.

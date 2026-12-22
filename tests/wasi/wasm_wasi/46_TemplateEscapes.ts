@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 46 — Escape sequences in template literals (backtick strings).
 // Tests \n \t \\ in template literal text segments.
 

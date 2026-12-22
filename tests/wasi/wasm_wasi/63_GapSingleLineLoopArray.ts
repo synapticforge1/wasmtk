@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Regression (2026-06-30): a `const NAME: T[] = []` nested in a SINGLE-PHYSICAL-line loop body must be
 // registered (was `'row' is not defined`). Emission already handles single-line bodies via splitStmts.

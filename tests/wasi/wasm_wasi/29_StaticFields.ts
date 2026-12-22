@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 29: Static Fields
 // Tests: static field init, increment in constructor, multiple classes,
 //        console.log of static field directly, read via static method,

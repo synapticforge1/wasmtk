@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 export function testBigIntLogging(): void {
   // Test Literals & Basic i64 Output
   const positive: bigint = 9223372036854775807n; // Max i64

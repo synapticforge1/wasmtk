@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasMath L3 (2026-10-09): the math library's edge cases, and wasMath's "CR, in both".
 //   sw57: Math.log / log2 / log10 of a negative number was -Infinity (JavaScript: NaN)
 //   sw58: Math.sin(-0) / Math.tan(-0) was +0

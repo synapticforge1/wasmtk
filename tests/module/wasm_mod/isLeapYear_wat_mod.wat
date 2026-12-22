@@ -1,3 +1,5 @@
+;; Copyright (c) 2024 Jon Marcum
+;; SPDX-License-Identifier: MIT OR Apache-2.0
 (module
   ;; function isLeapYear: returns 1 if its argument (e.g. 2004) is a leap year, 0 otherwise.
   ;; Returns year%4==0 and (year%100!=0 or year%400==0)

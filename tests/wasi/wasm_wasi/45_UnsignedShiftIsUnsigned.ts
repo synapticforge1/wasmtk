@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Review B5 (2026-11-20): `x >>> 0` is JavaScript's UNSIGNED 32-bit number. Printed, and used in
 // arithmetic, it was the signed i32 it is held in (`(-1) >>> 0` printed -1).
 type i32 = number;

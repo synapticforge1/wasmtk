@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @test-pipeline
 // @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // #14 Route A 2e.7a — dynrt PER-ITERATION `let` binding. Compiles the dynrt library (modc) + a

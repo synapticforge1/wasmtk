@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw238, sw243-sw247 (2026-12-15). console.log evaluates every argument before it prints, as
 // JavaScript does: `console.log(ys, ys.pop(), ys)` printed the first `ys` before the pop. A
 // string array's pop() / shift() as a value printed a pointer (`260`) or was refused; a discarded

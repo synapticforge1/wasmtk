@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 9 bug fix (2026-10-26, audit round 3): every `new` makes a FRESH object.
 //   sw141  each `new C(…)` site was ONE static block laid out at compile time, so objects made
 //          in a loop, a factory, or a method returning `new` were the same object

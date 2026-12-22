@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw120 (2026-10-19): a `string | null` FIELD holds null as the 0 pointer (the convention for
 // pointer-valued fields). `{ s: null }` stored the TEXT "null", so `r.s === null` was false and
 // `r.s ?? "none"` could not be tested (it was refused). With it, a string field assignment

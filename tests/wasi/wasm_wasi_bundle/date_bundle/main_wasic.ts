@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Driver for the Date (UTC integer calendar math) stdlib capability (brief §5/§7-#3).
 //
 // Imports the modc-compiled Date *leaf* library. Date allocates nothing, so the merge is a

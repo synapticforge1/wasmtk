@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld107, ld111 (found 2026-10-23, FIXED the same day). ld107: an arrow inside a template's
 // `${…}` was never lifted (templates were opaque to the arrow finder). ld111: a template nested in
 // a hole was "Unsupported expression", and a one-statement body returning one was cut at the

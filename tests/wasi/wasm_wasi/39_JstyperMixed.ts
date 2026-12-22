@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 39 — jstyper mixed-type output
 // Represents typed .ts with i32, f64, string, and bool function params/returns
 import { i32, f64 } from "../../../src/wasmath.ts";

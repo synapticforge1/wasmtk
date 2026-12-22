@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 function mulberry32(seed: number): () => number {
     let s: number = seed;
     return function(): number {

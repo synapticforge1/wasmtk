@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw69 (2026-10-13): array and struct literals laid out at compile time read each element with
 // `parseFloat(e) || 0` / `parseInt(e, 10) || 0`, so anything but a plain decimal became 0 or a
 // wrong number: NaN, -0, Math.PI, 0x10, a variable, an expression; `true` in a boolean[] was 0;

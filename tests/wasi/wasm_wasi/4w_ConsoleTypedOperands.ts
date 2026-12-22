@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld115 / ld116 (H12 audit round 3; fixed 2026-12-15): console.log forms that built an invalid
 // module or failed in the assembler: `!s` / `p.s < s` of strings, `Boolean(a)`, `s.length * 0.5`
 // in a function, `c.tag() + a` (a string method plus a number), `Number(a * 5n)`; and string

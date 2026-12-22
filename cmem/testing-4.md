@@ -91,6 +91,8 @@ this gate compare against a compiler that no longer exists.
   assuming drift. **The rule: never hand-edit anything under `testsuite-main/`** (the next sync
   silently reverts it) — **the only exception is an owner-directed patch carrying that header**,
   which is expected to be overwritten by the next sync and re-checked then.
+- **`PROVENANCE.md` there is wasmtk's own file** (2026-12-22): a re-sync updates its commit, date and
+  list of changed files.
 - **Re-sync:** download `https://codeload.github.com/WebAssembly/testsuite/tar.gz/refs/heads/main`,
   `cp -r` over the directory, then **measure per file** — a refresh legitimately adds AND retires
   assertions, so a bare total is not enough to tell a corpus change from a regression.

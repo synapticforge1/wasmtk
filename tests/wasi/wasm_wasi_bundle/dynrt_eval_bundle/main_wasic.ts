@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Driver for the wasmtk own dynamic runtime — #14 increment 2a: `eval` of a pure expression
 // language. Imports the modc-compiled dynamic-runtime library and exercises `dynEval(src)` over a
 // range of expressions (precedence, parens, unary, f64 literals, comparisons, logical, ternary,

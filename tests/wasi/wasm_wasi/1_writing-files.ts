@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // WASI file I/O is not available through the wasic TypeScript API.
 // Simulates writing to files and prints the byte counts that would be written.
 

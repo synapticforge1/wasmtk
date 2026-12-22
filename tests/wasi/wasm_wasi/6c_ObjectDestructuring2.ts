@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { f64 } from "../../../src/wasmath.ts";
 interface Vec2 {
   x: f64;

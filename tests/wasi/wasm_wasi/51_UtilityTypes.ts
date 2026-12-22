@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 51.4 — Utility types (compile-time type resolution).
 import { i32, f64 } from "../../../src/wasmath.ts";
 

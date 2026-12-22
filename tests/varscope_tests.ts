@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Unit tests for the #14 Route A 2e.7b var→let consumption gate (src/varscope.ts).
 // Run standalone:  deno run --allow-read tests/varscope_tests.ts
 // (Not part of the wasm_wasi suite; that suite has 18zk/18zl/18zm integration tests. This file is the

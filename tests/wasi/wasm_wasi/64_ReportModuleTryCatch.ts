@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Report issue 3 (MEDIUM): a module-scope try/catch with a bound catch var aborted
 // (`$e_ptr/$e_len cannot be resolved`) — _start's local decls were built from startLocals only, missing

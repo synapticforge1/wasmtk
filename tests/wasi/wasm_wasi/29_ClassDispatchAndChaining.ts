@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-22), class rows:
 //   ld74  an inherited getter; `return this` and a chained call on the result; a method returning a
 //         string; `super()` when the base has no constructor; a struct alias's field store; an

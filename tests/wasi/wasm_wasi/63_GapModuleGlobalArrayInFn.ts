@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Regression (2026-06-30): a module-GLOBAL array read/written INSIDE a function must resolve its base
 // to (global.get $arr), not the raw (i32.const -2) sentinel (was reading address -2 → 0).

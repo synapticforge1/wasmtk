@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /** @export */
 export function sq(x: bigint): bigint {
   // BG1: JavaScript's x * x out of the i64 range: a RangeError (sw119's library path: its message

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // #14 fallback refinement — one GOOD dynamic body (eval+any, compiles) and one BAD (undefined call).
 // Only `badDynamic` should fall back to the host; `goodDynamic` + `plus1` stay in the WASM core.
 export function goodDynamic(n: f64): f64 {

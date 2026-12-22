@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Dynamic stdlib: JSON, Map, Set, String methods, Math, try/catch — all interpreted.
 const obj = JSON.parse('{"name":"wasmtk","nums":[1,2,3]}');
 console.log("name:", obj.name);

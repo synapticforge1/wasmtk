@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * check_prev_tests.ts — Rule 3 of the compatibility gate (H6.5a, 2026-09-30; workspace
  * `layout-and-packaging.md`): "names are not behaviour". For a PATCH or MINOR bump, the PREVIOUS

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // #14.3.4 fallback — a dynamic-bodied function that wasic+dynrt CANNOT compile (calls an undefined
 // function) must fall back to the TS host instead of failing the whole build; the static `plus1`
 // still routes to WASM.

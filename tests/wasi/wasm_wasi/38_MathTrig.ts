@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 38 — Trig: sin, cos, tan, atan, atan2, asin, acos
 import { f64 } from "../../../src/wasmath.ts";
 

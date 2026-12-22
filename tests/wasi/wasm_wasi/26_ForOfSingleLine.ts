@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression: brace-less single-line `for...of` body must not be dropped (was silently skipped).
 import { i32 } from "../../../src/wasmath.ts";
 const nums: i32[] = [10, 20, 30];

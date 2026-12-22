@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * f64_fmod.ts — JavaScript's `%` on doubles, exactly (number model step E, sw145).
  *

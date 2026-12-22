@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 39 — jstyper basic output: i32 arithmetic
 // Represents typed .ts produced by: wasmtk jstyper basicmath.js
 // (basicmath.d.ts declares add/square as i32, multiply as f64)

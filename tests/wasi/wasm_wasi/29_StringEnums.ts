@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 29: String Enums
 // Tests: string enum declaration, direct log, assignment to string variable,
 //        comparisons, switch on string enum, mixed numeric+string enum file.

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Benchmark (number model item 8): bigint arithmetic — a linear congruential generator in i64
 // (bigint stays i64 under the number model: a control that should not move). Values stay below
 // 2^62, so 64-bit wasm and arbitrary-precision BigInt agree.

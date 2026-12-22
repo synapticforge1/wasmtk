@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression: `expandNamespaces` renamed a namespace's exported declarations to `Ns_name` but left
 // UNQUALIFIED references inside the namespace body pointing at the old bare name, so
 // `return mass * GRAVITY` aborted with "Unsupported expression: GRAVITY". Existing Phase 30 tests

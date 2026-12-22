@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * survey.ts — Deno-exit plan P0's runtime survey (2026-10-26): where the repo still depends on a
  * runtime's own API. Counts lines using `Deno.*` / `Bun.*`, `jsr:` / `npm:` specifiers in source,

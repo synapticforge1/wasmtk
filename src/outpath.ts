@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Output paths that can never be the input file (sw113, 2026-10-15 audit round 2).
  *

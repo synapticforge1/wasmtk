@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * @module console_log
  * @description Converts TypeScript console.log(...) calls into WASI fd_write WAT instructions.

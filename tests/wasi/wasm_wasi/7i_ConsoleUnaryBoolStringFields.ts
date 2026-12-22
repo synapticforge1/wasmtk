@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-19): console.log prints what JavaScript prints.
 //   sw96  `!` and `~` took the whole binary expression: `!a && b` was `!(a && b)`, `~n + 1` was
 //         `~(n + 1)`, also inside templates and concatenations;

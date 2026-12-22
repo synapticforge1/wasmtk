@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { i32 } from "../../../src/wasmath.ts";
 // A function that accepts a callback
 function applyLogic(val: i32, callback: (n: i32) => i32): i32 {

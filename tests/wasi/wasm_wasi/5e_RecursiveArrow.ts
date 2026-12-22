@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // RecursiveArrow.ts
 // Tests recursive logic defined inside a function.
 // Recursive arrow self-reference requires typed declaration support not yet

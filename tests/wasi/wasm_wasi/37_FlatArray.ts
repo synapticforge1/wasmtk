@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 37 — flat()
 // Tests: flat() on i32[][] flattens one level into i32[]
 import { i32 } from "../../../src/wasmath.ts";

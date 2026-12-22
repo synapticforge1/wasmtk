@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * scripts/check-licences.ts — the licence inventory gate (workspace review standard § 10; owner,
  * 2026-11-20: "We need to be compliant with licensing with dependencies").

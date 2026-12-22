@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * decltypes.ts — which variable declarations lack a type (owner rule, 2026-09-28)
  *

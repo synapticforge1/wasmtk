@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 32 — Discriminated union types: mixed i32/f64 fields
 import { i32, f64 } from "../../../src/wasmath.ts";
 

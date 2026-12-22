@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // A hybrid fixture exercising ASYNC @wasm functions routed into the wasic core (Phase 13.5).
 // async functions used to be skipped; now wasic compiles async/await, so they are routed via a
 // synchronous unwrapping wrapper in the core module. The host calls them through `lib` as normal.

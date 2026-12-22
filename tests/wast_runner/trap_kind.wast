@@ -1,3 +1,5 @@
+;; Copyright (c) 2024 Jon Marcum
+;; SPDX-License-Identifier: MIT OR Apache-2.0
 ;; Fixture for tests/wast_runner_tests.ts: the TRAP KIND check (2026-09-30).
 ;; Each assertion's outcome is known in advance; the test asserts the runner scores it so.
 

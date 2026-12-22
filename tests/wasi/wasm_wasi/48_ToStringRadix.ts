@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression: n.toString(radix) with a RUNTIME value (and a runtime radix). Previously only the
 // literal form (14).toString(2) was constant-folded; a runtime n.toString(2) stubbed to 0. Now a
 // $__i32_to_str_radix helper handles base 2..36 across assignment / console.log / template / arg.

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Driver for the wasmtk own dynamic runtime — #14 increment 2b: variables + environment + member
 // / index access. Builds an environment object (names → boxed values) with the value-model
 // constructors, then evaluates expressions that reference those variables and navigate them via

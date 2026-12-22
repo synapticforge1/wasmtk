@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // gate.ts — the full gate (cmem/workflow.md § "The full gate"), one run at a time, timed.
 // Run from the repository root, AFTER `deno task install`:
 //   bun scripts/gate.ts [--logs <dir>] [--only <regex>] [--update-times]
@@ -56,6 +58,13 @@ runs.push({
   args: ["scripts/check-host.ts", "--self-test"],
 });
 runs.push({ name: "wasmtk --self-check", cmd: "wasmtk", args: ["--self-check"] });
+// Every committed source file carries its attribution header (letter H49).
+runs.push({ name: "check-headers", cmd: "bun", args: ["scripts/check-headers.ts"] });
+runs.push({
+  name: "check-headers --self-test",
+  cmd: "bun",
+  args: ["scripts/check-headers.ts", "--self-test"],
+});
 
 const stamp = () => new Date().toTimeString().slice(0, 8);
 const fmt = (s: number) => (s >= 120 ? `${(s / 60).toFixed(1)} min` : `${s.toFixed(0)} s`);

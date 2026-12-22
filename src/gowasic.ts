@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * @module gowasic
  * @description Go → WASM producer for wasmtk (polyglot-producer track, ADR 2026-06-03).

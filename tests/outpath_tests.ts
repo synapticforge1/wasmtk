@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * outpath_tests.ts — no command may write over its own input (sw113, sw114; 2026-10-19).
  *

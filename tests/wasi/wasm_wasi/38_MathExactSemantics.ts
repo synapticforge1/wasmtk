@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasm-math-plan.md Phase 1 (2026-10-06): Math functions with JavaScript's exact results.
 //   sw38: Math.sign(NaN) was 1 and Math.sign(-0) was +0
 //   sw39: Math.hypot overflowed at 1e200 and read only two arguments (now V8's algorithm, n-ary)

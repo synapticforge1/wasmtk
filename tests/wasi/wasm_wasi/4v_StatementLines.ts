@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // sw239, sw240 (2026-12-15) and the multi-line console call: many statement paths read one line
 // as one statement. A statement after another on the same line was lost when it went on past the

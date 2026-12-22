@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Driver for #14.3.1 — the wasic `any` type + auto-merge foundation.
 //
 // This file uses the `any` type, so the compiler AUTO-MERGES the own dynamic runtime

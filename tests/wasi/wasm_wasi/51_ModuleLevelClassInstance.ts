@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 51 (gap #1 fix): module-level class instances are now constructed AND tracked — field
 // access, inherited fields, method dispatch, and instanceof all work at module scope (previously
 // class code had to live inside a function). Self-checking via the check()/guard trap pattern.

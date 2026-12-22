@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * witgen_tests.ts — `.wit` auto-emission for optimised / WAT→WASM artifacts (2026-09-28)
  *

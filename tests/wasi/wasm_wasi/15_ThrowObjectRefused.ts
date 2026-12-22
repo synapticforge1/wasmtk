@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-fail: compile
 // H12 sw01 (2026-09-29): wasic throws a string, so a thrown OBJECT has no model. It used to compile
 // to proc_exit(0) — exit 0, catch skipped, nothing printed. It is now refused at compile time with

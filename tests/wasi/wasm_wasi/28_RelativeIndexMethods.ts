@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-19): relative indices and the edge arguments of the array / string
 // helpers, as JavaScript. A negative index counts from the end, then clamps to [0, len]:
 //   sw80 array slice, sw81 string slice, sw82 array fill, sw83 typed-array fill (they clamped a

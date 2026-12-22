@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-20), loud rows that built INVALID modules (an operand of one type where
 // another was expected, rejected only when the module was instantiated):
 //   ld54  a struct field / 2-D element in mixed i32 / f64 arithmetic, comparison and Math.max;

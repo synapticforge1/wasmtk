@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // A fully-dynamic program: closures, objects, classes, stdlib, control flow — all interpreted.
 function makeCounter(start) {
   let n = start;

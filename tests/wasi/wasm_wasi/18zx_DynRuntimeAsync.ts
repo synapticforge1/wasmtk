@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @test-pipeline
 // @typed-runtime  (wasmtk's own runtime, typed dialect: step F, internal)
 // #14 Route A 2e.10 — dynrt async/await + Promise (SYNCHRONOUS model — the re-parse interpreter has no

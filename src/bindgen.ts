@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * @module bindgen
  * @description TypeScript host binding generator for wasic-compiled WASM modules.

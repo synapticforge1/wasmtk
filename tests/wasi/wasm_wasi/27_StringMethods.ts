@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 27: Extended string methods
 // Tests: trim, trimStart, trimEnd, charCodeAt, charAt, startsWith, endsWith,
 //        toUpperCase, toLowerCase, replace, replaceAll, padStart, padEnd, repeat, split

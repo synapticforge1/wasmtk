@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Spawning external processes via exec.Command is not available in WASI.
 // In Go, this would run date, grep, and ls -a -l -h as child processes.
 

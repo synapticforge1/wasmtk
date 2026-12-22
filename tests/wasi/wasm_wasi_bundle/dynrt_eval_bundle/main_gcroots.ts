@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // GC Part 4b — interpreter shadow-stack: dynRun pushes/pops its scope as a GC root, so a collection
 // during a (possibly nested) run sees all live scopes. Marking from roots reaches all live state.
 // Self-checks via trap.

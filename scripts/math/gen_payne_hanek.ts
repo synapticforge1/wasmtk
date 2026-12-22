@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Generates the Payne–Hanek trig argument reduction of src/wasm/mathlib.wat (wasMath L3,
  * 2026-10-09): the bits of 2/π computed EXACTLY with BigInt, and the WAT that multiplies a huge

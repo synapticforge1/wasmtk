@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 51.3 — Nested destructuring: const { a: { b } } = obj and nested in params.
 import { i32, f64 } from "../../../src/wasmath.ts";
 

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12, 2026-10-09 (sw51, option A by the owner): a `number | null` (or `boolean | null`) element
 // of a tuple, or field of an interface or class, carries a null FLAG word beside it, the model
 // nullable locals use (`$x__null`). Null was stored as 0, so a real 0 read as null:

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 31 — TypedArray sub-word access: Uint8Array/Int16Array element width,
 // .length vs .byteLength, and sign-extension on a negative Int16 element.
 import { i32 } from "../../../src/wasmath.ts";

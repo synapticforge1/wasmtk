@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * go_merge_tests.ts — Mergeable, alloc-free Go leaf (wasm-unknown) → wasmmerge → run
  *

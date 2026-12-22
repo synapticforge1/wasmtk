@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { SCALE, OFFSET } from "./constants.ts";
 
 type i32 = number;

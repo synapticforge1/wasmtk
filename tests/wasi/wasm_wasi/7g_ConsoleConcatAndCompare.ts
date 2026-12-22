@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12 loud rows fixed 2026-10-15, all console.log arguments:
 //   sw26  a parenthesised string ternary in a concat, `"x" + (a < b ? "lo" : "hi")`, was refused
 //   ld06  `"ok: " + (a > b)` built an invalid module (the parenthesised operand took the numeric path)

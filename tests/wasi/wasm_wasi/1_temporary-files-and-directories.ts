@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // WASI temporary file and directory creation is not available through the wasic TypeScript API.
 // Demonstrates the expected output format with example path names.
 

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Regression: single-physical-line function bodies containing if/else and
 // trailing statements were mangled — the trailing statement after a brace

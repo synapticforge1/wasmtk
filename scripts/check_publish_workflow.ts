@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * check_publish_workflow.ts — proves the CI steps in `scripts/publish-workflow.ts` (publish.yml,
  * the workspace release process U5–U8 in the owner's order: checks → tag → page → publish) do what

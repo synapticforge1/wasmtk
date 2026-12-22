@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Owner's rule 1 of 2026-10-19 (sw95): an out-of-range ARRAY read is `undefined`, as a string's
 // is. `a[5] === undefined` was false, `a[k] ?? 42` ignored the 42, and console.log printed
 // whatever memory followed the array. A float index keeps D3's conversion.

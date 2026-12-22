@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld96 (2026-10-22): an array-method callback that CAPTURES a variable was an invalid module (its
 // closure-factory call went into the table as a name), then refused. A `_cl` helper calls it
 // through its environment; a local the arrow mutates lives in a box (it updated a copy), and a

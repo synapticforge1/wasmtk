@@ -99,6 +99,24 @@ committed `.wasm` can carry debug paths; binaryang found five, 2026-10-26): scan
 `-I`, before committing a binary. A golden or test snapshot must not freeze an absolute path (the
 golden harness writes `<repo>`, 2026-10-26).
 
+### 🔒 Everything committed says whose it is (letter H49; owner, 2026-12-22: "All, src too")
+
+- **Every own source file opens with the two header lines** (copyright, SPDX), `src/`, tests and
+  scripts alike. `bun scripts/check-headers.ts` checks it (in the gate, with its `--self-test`);
+  `--fix` adds the lines. A generator writes the header into its output, and so does a suite that
+  rewrites committed fixtures (`bindgen_tests.ts` `writeFixture`); `wasmtk bindgen` itself never does:
+  a user's output is not wasmtk's to attribute. An exemption goes in its
+  `EXEMPT` list with the reason: copied collections, text dumps of third-party modules,
+  `scripts/phase0/` (bug repros), `scripts/check-cmem.ts` (the workspace's copy).
+- **Never put wasmtk's header on another project's file**, or on the text form of a module that holds
+  a toolchain's runtime (`--fix` did this to three `.wat` dumps once; look before trusting it).
+- **A committed module built by another toolchain** (TinyGo, Go, Rust, Zig, AssemblyScript) is listed
+  in `THIRD-PARTY-NOTICES.md`, licence text copied from the toolchain, never from memory. No script
+  rebuilds the listed ones; **rebuilding one by hand includes updating the notices.** Check the
+  `.wat` forms too: `vector.wat` (AssemblyScript's runtime; removed
+  2026-12-22 with its `.wasm`, owner: "yes") was missed at first because the audit listed binaries only.
+- **Copied test data has a provenance note beside it**: source, commit, licence, what was changed.
+
 ### Trigger — "update the project memory" (binding on every agent)
 
 When the owner says **"update the project memory"** (or a clear synonym), do BOTH:
@@ -192,6 +210,10 @@ Owner-directed exceptions (the workspace's `working-rules.md` § Git: logged in 
 - 2026-12-22 (owner: "please answer C59 and H12", then "commit"): this session COMMITTED in the
   workspace, one commit holding only the two answer bullets and the workspace's log line of it;
   the other uncommitted workspace files were not touched or staged. Then pushed (owner: "push").
+- 2026-12-22 (owner: "commit, and include the H49 answer in workspace"): one workspace commit holding
+  only wasmtk's bullet in `letters/H49.md` and the workspace's log line of it. The other projects'
+  uncommitted answers in the same file were left unstaged. Then pushed (owner: "push, and include the
+  workspace commit too").
 
 ## Related files outside cmem
 

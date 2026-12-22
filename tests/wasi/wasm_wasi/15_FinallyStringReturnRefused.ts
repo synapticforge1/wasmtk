@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-fail: compile
 // sw106 (2026-10-19): a string-returning function hands its result back through two globals, and
 // a `finally` that calls another string-returning function would overwrite them before the caller

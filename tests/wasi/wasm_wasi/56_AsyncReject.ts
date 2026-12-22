@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 56 / async-design.md sub-phase 13.3a — Promise.reject + rejection→exception.
 // A rejected await re-throws the reason string, caught by a surrounding try/catch (reuses the
 // Phase-15 exception machinery). An async function body that throws is likewise caught at the

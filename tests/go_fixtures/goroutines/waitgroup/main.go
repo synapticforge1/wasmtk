@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sync.WaitGroup + Mutex — concurrent counter with closure capture + defer.
 package main
 

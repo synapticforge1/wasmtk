@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 51.2 — Object spread { ...base, k: v }
 // Result is a new struct: fields copied from the base, then overrides applied.
 import { i32, f64 } from "../../../src/wasmath.ts";

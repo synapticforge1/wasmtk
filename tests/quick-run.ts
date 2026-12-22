@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // run-on-each-file.ts
 // Run the same command on every file in a folder (with optional extension filter)
 

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12, 2026-10-09 (sw48): a closure that mutates a captured PARAMETER keeps the change, as a
 // captured local does since sw32: `adder(100)` then `.add(1)`, `.add(2)` gives 101 103 (was
 // 101 102). The parameter is moved into a heap cell on entry; the factory's own reads of it, before

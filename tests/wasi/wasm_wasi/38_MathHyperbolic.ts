@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 38 — Hyperbolic: sinh, cosh, tanh, asinh, acosh, atanh
 import { f64 } from "../../../src/wasmath.ts";
 

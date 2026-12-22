@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 18 stress test — main application (compiled via wasic)
 // Uses Phase 18 WASM import syntax so wasmmerge.ts performs structural unification:
 //   1. Global & data segment relocation (dataOffset shift)

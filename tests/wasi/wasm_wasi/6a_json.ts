@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 function jsonBool(v: boolean): string { return v ? "true" : "false"; }
 function jsonNum(v: number): string {
     const s: string = `${v}`;

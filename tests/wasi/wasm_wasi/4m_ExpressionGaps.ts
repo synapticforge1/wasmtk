@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-22), loud rows that refused valid expressions:
 //   ld66  `1e-7 * 1.5`: the scanner split at the exponent's `-`;
 //   ld67  console `n ** 2` of an i32 n (`**` is a float);

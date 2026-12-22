@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 46 — Basic escape sequences in string literals.
 // Covers all single-char escapes: \n \r \t \b \f \v \0 \\
 

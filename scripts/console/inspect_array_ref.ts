@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Reference: Node / Deno util.inspect's array layout (groupArrayElements + reduceToSingleString),
 // for a TOP-LEVEL console.log argument, checked against Deno.inspect on many arrays
 // (check_inspect_array_ref.ts). `$__arr_inspect` in src/console_log.ts is its port (sw67); the

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // N3 (number model, owner 2026-12-14: option (a)), arrays: a `(number | undefined)[]` (or
 // `Array<number | undefined>`) holds `undefined` as the reserved NaN, so an element that is
 // undefined reads, compares, prints and `typeof`s as undefined, and arithmetic on it is NaN.

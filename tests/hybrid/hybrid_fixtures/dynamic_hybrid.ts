@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // #14.3.4 — hybrid --auto routes a function with a DYNAMIC body to the wasic+dynrt core.
 //
 // `evalScaled` has a fully-typed signature (f64 → f64) so it marshals to the host normally, but its

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * @module wasmbundle
  * @description Phase 19 — Bundle multiple .wasm files into a single .wasm library.

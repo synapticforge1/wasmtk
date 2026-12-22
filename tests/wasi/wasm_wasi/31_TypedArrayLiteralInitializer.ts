@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 31 — TypedArray literal initializer: `new Float64Array([...])` must allocate
 // the header and copy the float literal bytes; .length vs .byteLength (8 bytes/element).
 import { f64 } from "../../../src/wasmath.ts";

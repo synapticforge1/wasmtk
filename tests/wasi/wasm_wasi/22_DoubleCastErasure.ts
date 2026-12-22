@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 22 regression — `expr as unknown as T` double-cast idiom (brief §7a).
 // `as unknown` / `as any` are pure type erasure and must emit NO runtime conversion.
 // Previously the intermediate `as unknown` reached mapType("unknown") (→ f64) and

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Review B7 (2026-11-20): hex / octal / binary literals inside console.log. `a & 0xFF` was refused
 // ("cannot emit the expression '0xFF'") and a bare `0xFF` among several arguments became an
 // undefined local, though both worked outside console.log.

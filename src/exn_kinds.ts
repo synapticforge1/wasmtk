@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * What a wasic module threw (sw44): the value of its `$__exn_kind` global. 0 = a string, number or
  * boolean; 1–7 = an Error-family object. One list for the compiler (`wasic.ts`, which sets the

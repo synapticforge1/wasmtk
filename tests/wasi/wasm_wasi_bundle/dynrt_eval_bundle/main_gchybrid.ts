@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // GC hybrid allocator — stress + integrity. Exercises the path that broke coalesce-on-free
 // (makeNums + collect → proactive defrag mid-sweep) plus mixed-size build/drop/collect cycles
 // (Tier 2 + on-demand defrag), and after EVERY phase asserts dynGcCheckHeap()===0 (no cycle, sizes

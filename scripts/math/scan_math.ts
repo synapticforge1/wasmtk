@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Every JavaScript Math member, compiled by wasic and run, against Deno on a battery of inputs.
 // One program per member, so an unsupported member fails alone.
 // Usage: bun scripts/math/scan_math.ts <dir>

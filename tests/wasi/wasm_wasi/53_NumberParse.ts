@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 53 — Number.parseInt(s, radix) / Number.parseFloat(s) + bare parseInt / parseFloat.
 // String -> number (f64). parseInt stops at the first char invalid for the radix (default 10;
 // a 0x/0X prefix is honored when radix is 16 or omitted). parseFloat reads an optional sign,

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12 loud rows fixed 2026-10-15:
 //   ld07  `const r: string = s + n + 1` was refused: `+` groups from the left, and `s + n` is a
 //         string concatenation, which the split did not recognise (a literal-led chain worked)

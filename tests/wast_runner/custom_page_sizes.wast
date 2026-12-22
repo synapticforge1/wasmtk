@@ -1,3 +1,5 @@
+;; Copyright (c) 2024 Jon Marcum
+;; SPDX-License-Identifier: MIT OR Apache-2.0
 ;; Fixture for tests/wast_runner_tests.ts: custom-page-sizes lowering (2026-09-30).
 ;; V8 does not implement custom page sizes. With `lowerCustomPageSizes`, the runner lowers a module
 ;; V8 refuses for that reason and runs it; without it, the module is an engine skip.

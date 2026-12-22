@@ -38,6 +38,16 @@ Machine names and paths are in the gitignored `cmem/local/`, never here.
   `src/host.ts` has the Bun branches. The repo's scripts already run on Bun
 - V8 — runtime: Node — status: `pending` — measured: deno-exit-plan.md (M1: Node LTS); not run
 
+**Browsers** (owner, 2026-12-22: the gate runs only these four, "one for each engine version that
+matters"). wasmtk's gate has no browser run today. **Wanted later, not now** (owner, 2026-12-22: "Yes
+in the future. Not right now"): a run that loads the modules wasmtk compiles in these four; do not
+start it until the owner says so. binaryang's `scripts/check-browsers.ts` is the model:
+
+- Brave: V8 (Chrome, Edge, Opera and other Chromium browsers)
+- Firefox: the current Firefox
+- Firefox ESR: the older Firefox still in support
+- Safari (WebKit): Safari, and browsers on iPhone and iPad
+
 ## Platforms
 
 | platform | status | tested on |

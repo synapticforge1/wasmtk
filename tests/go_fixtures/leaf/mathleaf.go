@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Alloc-free, MERGEABLE Go leaf library (built via `modc --lang=go --go-target=wasm-unknown`).
 // Pure-compute exported functions — no Go runtime allocation — so the `wasm-unknown` output has
 // 0 imports and no memory.grow and can be wasmmerge'd into a wasic build.

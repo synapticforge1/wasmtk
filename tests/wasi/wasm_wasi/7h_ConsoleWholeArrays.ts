@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld37 (2026-10-15): a whole string, boolean or bigint array as a console.log argument was refused;
 // it now prints as Deno prints it. Strings are quoted as util.inspect quotes them (the first of
 // " ' ` the text does not hold, with \\ \n \t … escapes), and booleans and strings align LEFT when

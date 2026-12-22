@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 57 / async-design.md sub-phase 13.3b — .catch / .finally rejection reactions.
 // .catch(onR) recovers a rejected promise to a value (onR takes the string reason); on a
 // fulfilled promise it passes the value through (onR is NOT called). .finally(onFin) runs on

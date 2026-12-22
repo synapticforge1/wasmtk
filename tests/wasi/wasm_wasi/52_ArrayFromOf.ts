@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 52.8 — Array.from([…]) / Array.of(…) (array-literal sugar) + Array.isArray (closed-world).
 import { i32, f64 } from "../../../src/wasmath.ts";
 

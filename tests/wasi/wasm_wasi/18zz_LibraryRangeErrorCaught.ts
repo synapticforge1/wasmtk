@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw119 (2026-10-24): a merged library's checked i32 store throws a RangeError the program catches,
 // with its kind and message (wasmmerge maps the library's exception tag and kind onto the
 // program's), and a data-less library stays data-less (its message is built when thrown), so the

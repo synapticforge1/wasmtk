@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 33 — Intersection types: three-way chain (A & B & C) passed as a function
 // parameter, with an integer divide over two merged fields.
 import { i32 } from "../../../src/wasmath.ts";

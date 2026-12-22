@@ -19,6 +19,11 @@ fdlibm carries this notice, preserved here as it requires:
 > software is freely granted, provided that this notice
 > is preserved.
 
+## Third-party material in the repository (not in the package)
+
+Test modules built by other compilers and copied test collections are committed to the repository
+only. What each contains, and its licence, is in THIRD-PARTY-NOTICES.md at the repository's root.
+
 ## Dependencies (not included in the package)
 
 wasmtk's dependencies are resolved from their registries when wasmtk is installed and carry their

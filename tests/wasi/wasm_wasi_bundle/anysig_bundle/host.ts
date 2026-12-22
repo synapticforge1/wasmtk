@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { loadModule } from "./anysig_lib.bindings.ts";
 const lib = await loadModule(new URL("./anysig_lib.wasm", import.meta.url));
 console.log("identity(42) =", lib.identity(42));

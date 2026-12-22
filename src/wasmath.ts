@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * wasMath: WebAssembly's number types and operations, written in TypeScript so that a program
  * means the same thing under Deno as it does compiled to wasm.

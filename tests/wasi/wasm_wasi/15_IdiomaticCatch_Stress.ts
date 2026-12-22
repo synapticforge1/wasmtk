@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 export function testIdiomaticCatch(): void {
   try {
     throw new Error("Structural Error Message"); // Standard exception object throw[cite: 25]

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 function simulateWork(ms: number, result: string, timeoutMs: number): string {
     if (ms > timeoutMs) {
         return `timeout ${timeoutMs / 100}`;

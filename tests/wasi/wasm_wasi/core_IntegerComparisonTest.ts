@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Equality
 import { i32 } from "../../../src/wasmath.ts";
 export function testEqI32(a: i32, b: i32): boolean {

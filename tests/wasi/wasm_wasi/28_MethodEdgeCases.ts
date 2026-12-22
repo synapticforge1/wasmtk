@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-19): the edge cases of the array / string methods, as JavaScript.
 //   sw86 `charCodeAt` out of range is NaN (it was -1);
 //   sw88 `split("")` splits into characters (it was the whole string as one part);

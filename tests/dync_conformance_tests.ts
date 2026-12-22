@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * dync_conformance_tests.ts — the #14 Route A 2h "Javy-parity" conformance gate.
  *

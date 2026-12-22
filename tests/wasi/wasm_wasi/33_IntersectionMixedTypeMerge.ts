@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 33 — Intersection types: flat merge of an f64-first and an i32-second interface,
 // initialised and read back through an exported function.
 import { i32, f64 } from "../../../src/wasmath.ts";

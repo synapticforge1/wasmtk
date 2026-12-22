@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-20), loud rows that trapped or built invalid modules in array / string
 // methods:
 //   ld48  pop() / shift() of an empty array trapped (JavaScript: undefined; a dropped one does

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Shared-heap driver for the JSON (parse + navigate) stdlib capability (brief §5/§7-#3).
 //
 // Imports the modc-compiled JSON library. After the Phase 18 merge + Stage 0.6 allocator

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * check_try_table_oz.ts — the regression guard for binaryen `-Oz` on `try_table` modules. The skip it
  * once decided was REMOVED 2026-08-27 (binaryang 1.5.2; history in `src/wasic.ts`

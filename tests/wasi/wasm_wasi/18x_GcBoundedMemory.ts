@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 GC track, Part 5b: bounded memory (cmem/dynrt-design.md).
 //
 // Completes the mark-sweep GC: P5b reclaims PAYLOADS too (the constructors' Float64Array / Uint8Array

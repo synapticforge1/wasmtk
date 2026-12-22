@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12 sw02 (2026-09-29): a string ternary inside console.log. Before the fix:
 //   `flag ? "none" : \`n=${n}\``            printed `n=` (only the template's first piece was kept)
 //   `n > 3 ? "big:" + n : "small:" + n`     printed `big:` (the same, for a concat)

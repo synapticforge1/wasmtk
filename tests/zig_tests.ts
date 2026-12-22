@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * zig_tests.ts — Zig producer (`src/zigwasic.ts`) end to end
  *

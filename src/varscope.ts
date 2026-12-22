@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // src/varscope.ts — #14 Route A 2e.7b: the `var` → `let` consumption gate.
 //
 // Policy (cmem/dynrt-design.md "Language consumption profile"): ES6 (`let`/`const`) is the BASE preferred

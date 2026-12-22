@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Goroutine worker-pool fixture for the in-house asyncify path (no external
 // binaryen). Exercises `go`, buffered channels, and channel range/close — all
 // of which require TinyGo's asyncify transform. wasmtk resolves the resulting

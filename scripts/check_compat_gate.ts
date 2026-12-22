@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * check_compat_gate.ts — proves the compatibility gate (H6.3: `scripts/api-surface.ts` +
  * `scripts/bump.ts`) FAILS on purpose, as `../workspace/cmem/layout-and-packaging.md` requires ("invert it

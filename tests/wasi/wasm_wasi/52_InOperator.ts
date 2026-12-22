@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 52.7 — `"field" in obj`: closed-world compile-time membership test (struct/class fields).
 import { i32 } from "../../../src/wasmath.ts";
 

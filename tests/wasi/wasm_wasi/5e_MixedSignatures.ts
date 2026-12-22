@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // MixedSignatures.ts
 // Tests arrows with different parameter signatures assigned inside if/else branches.
 // Type aliases for function types are not resolved by the compiler — use explicit

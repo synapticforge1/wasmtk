@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Tier-1 stdlib capabilities via VIRTUAL imports — feature-level tree-shake
 // (stdlib-bundling brief §7 work-item #4).
 //

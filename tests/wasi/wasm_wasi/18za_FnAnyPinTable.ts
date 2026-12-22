@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 final item: functions-as-`any`, the host PIN TABLE.
 //
 // Unlike numbers/strings/objects (bindgen deep-copies them into JS values), a function is code and

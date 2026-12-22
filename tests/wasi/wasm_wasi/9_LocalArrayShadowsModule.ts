@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw70 (2026-10-13): a function's local array with the same name as a module-level array was
 // initialized with `global.set` (isModuleGlobalArr saw only the name), so the MODULE array was
 // replaced by the local's and the local itself read address 0. Before the fix this printed

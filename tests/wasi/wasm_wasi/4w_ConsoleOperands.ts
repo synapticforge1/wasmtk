@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw161, sw164, sw165, sw166, sw168, sw169 (H12 audit round 3; fixed 2026-12-15). console.log:
 // `p.s + 1` of a string field added 1 to its pointer (`277`); a method result plus a float was
 // truncated (`99.5` -> `99`); `ss[1].length + 1` concatenated (`21`); `e || s` of strings printed

@@ -125,7 +125,7 @@ batch, where all three tests passed first try and a full run was started needles
 - `varscope_tests` — Exercises: `src/varscope.ts` — Its own trigger: `src/varscope.ts`
 - `wasmmerge_guard_tests` — Exercises: `src/wasmmerge.ts` — Its own trigger: `src/wasmmerge.ts` —
   **and wasic merge-path changes**, which call into it
-- `mod_tests` — Exercises: loads 36 **committed** `.wasm` fixtures under `tests/module/wasm_mod/`;
+- `mod_tests` — Exercises: loads 13 **committed** `.wasm` fixtures (65 cases) under `tests/module/wasm_mod/`;
   no compile step — Its own trigger: the loader, `src/utils.ts`
 - `go_bindgen_tests`, `go_asyncify_tests` — Exercises: `--lang=go` → `gowasic` (+ `bindgen.ts`) —
   Its own trigger: `src/gowasic.ts`, `src/bindgen.ts`

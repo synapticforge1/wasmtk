@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-fail: compile
 // Audit round 2, ld72 (2026-10-22): a compound assignment to an element is written out as
 // `xs[i++] = xs[i++] + 5`, which would evaluate the index twice. An index with a side effect (a

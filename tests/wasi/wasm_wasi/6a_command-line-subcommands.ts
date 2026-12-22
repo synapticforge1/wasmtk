@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // WASI process argument access is not available through the wasic TypeScript API.
 // Demonstrates the expected output for the foo subcommand with -enable -name=joe a1 a2.
 

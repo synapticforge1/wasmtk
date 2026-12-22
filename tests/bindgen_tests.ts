@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * bindgen_tests.ts — Phase 50 Test Suite
  *
@@ -70,6 +72,16 @@ async function runNode(
     } catch { /* not installed: the next way */ }
   }
   return { success: false, stdout: "", stderr: NO_NODE };
+}
+
+/**
+ * Write a COMMITTED fixture, opening with the repo's attribution header (letter H49;
+ * scripts/check-headers.ts). The header is added here, never by `wasmtk bindgen`: a user's
+ * generated binding is not wasmtk's to attribute.
+ */
+async function writeFixture(path: string, body: string): Promise<void> {
+  const header = "// Copyright (c) 2024 Jon Marcum\n// SPDX-License-Identifier: MIT OR Apache-2.0\n";
+  await Deno.writeTextFile(path, header + body);
 }
 
 /**
@@ -353,7 +365,7 @@ async function testIntegrationMath() {
 
   // Step 3: generate bindings directly from WIT
   const ts = generateBindings(witSrc);
-  await Deno.writeTextFile(fixtureBinding, ts);
+  await writeFixture(fixtureBinding, ts);
   ok("binding written", true);
 
   // Step 4: write and run host test script
@@ -369,7 +381,7 @@ console.log(m.add(3, 4));
 console.log(m.multiply(2.5, 4.0));
 console.log(m.square(5));
 `;
-  await Deno.writeTextFile(hostRunner, hostSrc);
+  await writeFixture(hostRunner, hostSrc);
   const hostResult = await run("deno", ["run", "--allow-read", hostRunner]);
   ok("host runner succeeded", hostResult.success);
   if (!hostResult.success) {
@@ -410,7 +422,7 @@ async function testIntegrationKebab() {
   ok(".wit has export to-html", witSrc.includes("export to-html:"));
 
   const ts = generateBindings(witSrc);
-  await Deno.writeTextFile(fixtureBinding, ts);
+  await writeFixture(fixtureBinding, ts);
   // The loader must resolve capital-heavy names via _ex(...), not a bare exp[...].
   ok("loader uses _ex resolver", ts.includes("const _ex = (n: string)"));
 
@@ -425,7 +437,7 @@ const m = await loadModule(wasmBytes);
 console.log(m.readId(41));
 console.log(m.toHtml(21));
 `;
-  await Deno.writeTextFile(hostRunner, hostSrc);
+  await writeFixture(hostRunner, hostSrc);
   const hostResult = await run("deno", ["run", "--allow-read", hostRunner]);
   ok("host runner succeeded", hostResult.success);
   if (!hostResult.success) {
@@ -463,7 +475,7 @@ async function testIntegrationBool() {
   ok(".wit has bool return", witSrc.includes("-> bool"));
 
   const ts = generateBindings(witSrc);
-  await Deno.writeTextFile(fixtureBinding, ts);
+  await writeFixture(fixtureBinding, ts);
 
   const bindingUrl2 = rel(fixtureBinding);
   const wasmUrl2 = rel(fixtureWasm);
@@ -478,7 +490,7 @@ console.log(m.inRange(0.0, 1.0, 10.0));
 console.log(m.isEven(4));
 console.log(m.isEven(3));
 `;
-  await Deno.writeTextFile(hostRunner, hostSrc);
+  await writeFixture(hostRunner, hostSrc);
   const hostResult = await run("deno", ["run", "--allow-read", hostRunner]);
   ok("host runner succeeded", hostResult.success);
   if (!hostResult.success) {
@@ -518,8 +530,8 @@ async function testIntegrationOptionalNumber() {
   for (const runtime of ["deno", "bun", "node"] as const) {
     const binding = join(FIXTURES, `optnum_50.${runtime}.bindings.ts`);
     const host = join(FIXTURES, `optnum_50_${runtime}_host.ts`);
-    await Deno.writeTextFile(binding, generateBindings(witSrc, { runtime }));
-    await Deno.writeTextFile(
+    await writeFixture(binding, generateBindings(witSrc, { runtime }));
+    await writeFixture(
       host,
       `import { readFileSync } from "node:fs";
 import { loadModule } from "${rel(binding)}";
@@ -588,7 +600,7 @@ async function testIntegrationStrings() {
   ok(".wit has string return", witSrc.includes("-> string"));
 
   const ts = generateBindings(witSrc);
-  await Deno.writeTextFile(fixtureBinding, ts);
+  await writeFixture(fixtureBinding, ts);
   contains("binding has _writeStr", ts, "_writeStr");
   contains("binding has cabi_realloc", ts, "_cabi_realloc");
 
@@ -602,7 +614,7 @@ console.log(m.greet("World"));
 console.log(m.shout("hi"));
 console.log(m.strLen("hello"));
 `;
-  await Deno.writeTextFile(hostRunner, hostSrc);
+  await writeFixture(hostRunner, hostSrc);
   const hostResult = await run("deno", ["run", "--allow-read", hostRunner]);
   ok("host runner succeeded", hostResult.success);
   if (!hostResult.success) {
@@ -640,7 +652,7 @@ async function testIntegrationImports() {
   ok(".wit has import section", witSrc.includes("import "));
 
   const ts = generateBindings(witSrc);
-  await Deno.writeTextFile(fixtureBinding, ts);
+  await writeFixture(fixtureBinding, ts);
   contains("binding has ModuleImports", ts, "ModuleImports");
   contains("envMul in interface", ts, "envMul?:");
 
@@ -658,7 +670,7 @@ const m = await loadModule(wasmBytes, {
 console.log(m.scale(3.0, 4.0));
 console.log(m.combine(10, 7));
 `;
-  await Deno.writeTextFile(hostRunner, hostSrc);
+  await writeFixture(hostRunner, hostSrc);
   const hostResult = await run("deno", ["run", "--allow-read", hostRunner]);
   ok("host runner succeeded", hostResult.success);
   if (!hostResult.success) {
@@ -698,7 +710,7 @@ async function testIntegrationFnAny() {
 
   // 3. generate bindings
   const ts = generateBindings(witSrc);
-  await Deno.writeTextFile(fixtureBinding, ts);
+  await writeFixture(fixtureBinding, ts);
   ok("binding written", true);
 
   // 4. host calls getDoubler() → JS proxy → invoke it → unbox the result
@@ -712,7 +724,7 @@ const dbl = m.getDoubler() as ((x: number) => number) & { release(): void };
 console.log(dbl(21));
 dbl.release();
 `;
-  await Deno.writeTextFile(hostRunner, hostSrc);
+  await writeFixture(hostRunner, hostSrc);
   const hostResult = await run("deno", ["run", "--allow-read", hostRunner]);
   ok("host runner succeeded", hostResult.success);
   if (!hostResult.success) {
@@ -750,7 +762,7 @@ async function testIntegrationHostFn() {
 
   // 3. generated binding boxes a passed JS function + wires the host-call import
   const ts = generateBindings(witSrc);
-  await Deno.writeTextFile(fixtureBinding, ts);
+  await writeFixture(fixtureBinding, ts);
   ok("binding wires env.__host_call", ts.includes(`env["__host_call"]`));
   ok("binding has a host-fn table", ts.includes("_hostFns"));
   ok("binding boxes function args", ts.includes("_dynMakeHostFn(_hi)"));
@@ -766,7 +778,7 @@ const m = await loadModule(wasmBytes);
 console.log(m.applyTwice((n: number) => n + 1, 10));
 console.log(m.combine((a: number, b: number) => a * b, 6, 7));
 `;
-  await Deno.writeTextFile(hostRunner, hostSrc);
+  await writeFixture(hostRunner, hostSrc);
   const hostResult = await run("deno", ["run", "--allow-read", hostRunner]);
   ok("host runner succeeded", hostResult.success);
   if (!hostResult.success) {
@@ -810,6 +822,7 @@ async function testCli() {
   ok("binding file written", content.length > 0);
   contains("CLI binding has loadModule", content, "loadModule");
   contains("CLI binding has ModuleExports", content, "ModuleExports");
+  if (content) await writeFixture(cliBinding, content);
 }
 
 // ── sw170 / sw176 / sw177 (audit round 3, 2026-12-15): `%` names, unsigned results, a string

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 59 / async-design.md sub-phase 13.1b — capturing-closure callbacks for .then / .finally.
 // A capturing arrow (`v => base + v`) lifts to a closure struct; the reaction record stores the
 // closure ptr (env) and the trampoline dispatches via call_indirect through it. Covers a capturing

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Checks if content is identical
 export function testStringEq(a: string, b: string): boolean {
   return a == b;

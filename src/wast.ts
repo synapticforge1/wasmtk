@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * @module wast
  * @description A runner for the WebAssembly `.wast` *script* format (a superset of `.wat`).

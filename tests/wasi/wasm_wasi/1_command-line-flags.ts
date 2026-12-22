@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // WASI command-line flag parsing is not available through the wasic TypeScript API.
 // Demonstrates the expected output for flags -word=opt -numb=7 -fork -svar=flag.
 

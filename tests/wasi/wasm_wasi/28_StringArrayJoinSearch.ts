@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-19): a string array joins and searches by its TEXT.
 //   sw76 `string[].join(sep)` in console.log and in a template printed each slot's pointer and
 //        length (`a-b` → `260-1`); a join into a declaration was refused (ld80's join part).

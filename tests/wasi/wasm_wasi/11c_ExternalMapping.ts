@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // External source defines an interface 'logger' with a 'log' function
 //@ts-ignore: valid
 // deno-lint-ignore-file

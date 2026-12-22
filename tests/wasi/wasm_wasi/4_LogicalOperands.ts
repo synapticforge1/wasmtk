@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12, 2026-10-09 (sw49): `a && b` / `a || b` give one of the OPERANDS, as in JavaScript.
 //   Two numbers give a number: `x || 7` is 7 for x = 0 (it was `true`, or an invalid module).
 //   A boolean mixed with a number prints what JavaScript prints: `!a && b` is 0, not `true`.

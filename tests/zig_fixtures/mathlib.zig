@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // mathlib.zig — zig_tests.ts library fixture: `export fn`s become wasm exports under
 // `wasmtk modc --lang=zig` (wasm32-freestanding, no _start).
 

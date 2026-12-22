@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 33 — Intersection types: an intersection value passed to a function whose
 // parameter is one of its CONSTITUENT interfaces (base-pointer/prefix-layout compatibility).
 import { f64 } from "../../../src/wasmath.ts";

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression: array-element arithmetic inside console.log (`console.log("x:", arr[i] + arr[j])`).
 // The greedy `arr[idx]` regex in parseSingleArg/exprToWat used to capture `0] + arr[1` as the index
 // and emit a single mangled access, dropping the rest of the sum. Now the index is bracket-balance

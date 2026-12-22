@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // GC Part 5a — mark-sweep collect: dynGcCollect() reclaims unmarked CELLS into dynrt's recycling free
 // list; live values survive; reclaimed blocks are reused by later allocations. Self-checks via trap.
 type i32 = number;

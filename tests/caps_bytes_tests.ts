@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * caps_bytes_tests.ts — the embedded capability libraries match a fresh build.
  *

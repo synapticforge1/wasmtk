@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 GC track, Part 2: free-list allocator (design in cmem/dynrt-design.md).
 //
 // Part 1 (auto-grow) only lifted the FIXED page cap — it never reclaimed memory. Part 2 makes the

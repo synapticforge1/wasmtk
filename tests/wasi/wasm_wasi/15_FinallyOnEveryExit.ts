@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2, sw106 (2026-10-19): `finally` runs on EVERY way out of try / catch, as JavaScript.
 // It ran only on fall-through and on an uncaught throw from the try body; a `return`, `break` or
 // `continue` jumped past it, and so did a throw from the catch body. A return's value is evaluated

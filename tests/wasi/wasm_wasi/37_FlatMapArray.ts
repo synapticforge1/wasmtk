@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 37 — flatMap()
 // Tests: flatMap(fn) maps each element to an array and flattens one level
 import { i32 } from "../../../src/wasmath.ts";

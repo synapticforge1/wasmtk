@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression — else / else-if chains that follow a SINGLE-LINE `if` must not be dropped.
 // Both the brace-less form (`if (c) s; else if (c2) s2; else sN;`) and the single-line-braced form
 // (`if (c) { … } else if (c2) { … }`, each branch on its own line) previously silently dropped

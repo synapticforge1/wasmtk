@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 51 follow-up: chained `s.at(i).charCodeAt(j)` previously fell to the catch-all expr stub
 // and silently returned 0; now it computes the char code at the normalized index. Self-checking
 // via the check()/guard trap pattern.

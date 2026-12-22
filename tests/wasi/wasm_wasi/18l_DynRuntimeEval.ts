@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14, increment 2a: `eval` of a pure expression language
 // (design + log in cmem/dynrt-design.md).
 //

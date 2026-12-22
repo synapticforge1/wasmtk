@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 18.5 stress test — library B (compiled via modc)
 //
 // Mirror image of lib_a_modc.ts with a different tag pattern. Together with

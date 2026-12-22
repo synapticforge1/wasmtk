@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 51: instanceof — runtime class-tag check across an inheritance hierarchy.
 //
 // Self-checking: each expectation calls check(); on the first wrong result check() reads far

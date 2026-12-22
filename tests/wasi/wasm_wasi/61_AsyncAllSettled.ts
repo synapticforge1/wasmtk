@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 61 / async-design.md sub-phase 13.4b — Promise.allSettled over an array literal of promises.
 // NEVER rejects: each result is a record { status, value | reason }. v1: array-LITERAL argument,
 // value types i32 / f64; the result is a synthesized struct array (status: string, value: T,

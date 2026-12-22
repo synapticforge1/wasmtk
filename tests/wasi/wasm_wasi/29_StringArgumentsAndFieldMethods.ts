@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld106, ld108 (found 2026-10-23, FIXED the same day). ld106: a template or a concatenation as a
 // method's, a constructor's or `super`'s string argument was "Unsupported string expression".
 // ld108: an array FIELD's other methods (join, indexOf, includes, reduce, sort, splice, …) were

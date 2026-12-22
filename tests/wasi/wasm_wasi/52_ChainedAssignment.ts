@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 52.6 — chained assignment `a = b = c = 0`: the rightmost value propagates leftward.
 import { i32, f64 } from "../../../src/wasmath.ts";
 

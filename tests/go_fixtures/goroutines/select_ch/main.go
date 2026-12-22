@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // select over two unbuffered channels fed by goroutines — exercises `select`
 // + unbuffered-channel blocking (both require TinyGo's asyncify transform).
 package main

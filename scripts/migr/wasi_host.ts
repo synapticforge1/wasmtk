@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * wasi_host.ts — ONE WASI preview-1 host on `node:` builtins, so a compiled module runs the same
  * way under Deno, Bun and Node (Deno-exit plan P0, 2026-10-26). It is the harness's host, not the

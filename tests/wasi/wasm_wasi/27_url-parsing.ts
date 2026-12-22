@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 const rawURL: string = "postgres://user:pass@host.com:5432/path?k=v#f";
 
 function getScheme(u: string): string {

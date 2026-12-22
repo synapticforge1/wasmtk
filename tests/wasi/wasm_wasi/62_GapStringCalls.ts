@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Compiler-gap regression (2026-06-30): Gap 5.1 — `+` concat of two string-returning CALLS.
 import { i32 } from "../../../src/wasmath.ts";

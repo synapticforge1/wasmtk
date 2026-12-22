@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw155/sw156 (f170, f172): an alias of a primitive array, and a union of string literals,
 // with no other alias or Array<T> form in the file (the fast path checks for them).
 type Dir = "up" | 'down';

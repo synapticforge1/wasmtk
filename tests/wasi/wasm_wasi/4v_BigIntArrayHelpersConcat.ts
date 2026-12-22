@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw234 and sw237 (2026-12-15):
 // - sw234: a `bigint[]` the program pushes to was an INVALID module: the dynamic-array helpers
 //   took the element as an i32 (`param $val i32`) and stepped 4 bytes, not 8. Push, unshift, pop,

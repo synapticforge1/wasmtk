@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 function slicesIndexStr(s: string[], v: string): number {
     for (let i: number = 0; i < s.length; i++) {
         if (s[i] === v) return i;

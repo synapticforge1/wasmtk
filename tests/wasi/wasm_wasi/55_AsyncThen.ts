@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 55 / async-design.md sub-phase 13.2 — Promise.then + the microtask queue.
 // .then(cb) registers a reaction (per-T trampoline via call_indirect) that runs as a MICROTASK,
 // so callbacks fire after the current synchronous run, in FIFO order. Covers: fire-and-forget

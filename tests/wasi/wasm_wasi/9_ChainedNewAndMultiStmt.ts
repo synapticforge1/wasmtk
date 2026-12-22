@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression for two audit fixes:
 //   #3 chained `new ClassName(...).method(...)` — construct a fresh instance and call a method on it
 //      (in assignments, returns, binary ops, AND directly inside console.log).

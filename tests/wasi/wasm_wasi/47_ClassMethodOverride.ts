@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 47: method override across a 3-class hierarchy
 import { i32 } from "../../../src/wasmath.ts";
 

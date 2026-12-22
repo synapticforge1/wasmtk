@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 48: object destructuring with defaults
 // A default applies only when the field is undefined, as in JavaScript: a field that is always
 // there and holds 0 keeps 0 (N3, 2026-12-14; a zero sentinel applied the default to 0 before).

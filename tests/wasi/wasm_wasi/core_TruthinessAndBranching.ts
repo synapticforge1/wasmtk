@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Truthiness of a string (usually checks if length > 0 or pointer is non-null)
 export function isTruthyString(a: string): boolean {
   if (a) {

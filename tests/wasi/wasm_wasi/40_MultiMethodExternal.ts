@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 40: external interface with multiple methods of different signatures.
 // deno-lint-ignore-file
 import { i32, f64 } from "../../../src/wasmath.ts";

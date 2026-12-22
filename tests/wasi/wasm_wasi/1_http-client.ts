@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // HTTP networking is not available in WASI.
 // Demonstrates the expected output for an HTTP GET request.
 

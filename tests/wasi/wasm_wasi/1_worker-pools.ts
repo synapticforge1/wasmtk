@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 function worker(id: number, j: number): void {
     console.log(`worker ${id} started  job ${j}`);
     console.log(`worker ${id} finished job ${j}`);

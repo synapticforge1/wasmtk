@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 Route A increment 2e.4: member / index assignment in eval source
 // (fourth javyc-retirement language increment; design + log in cmem/dynrt-design.md).
 //

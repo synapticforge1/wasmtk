@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * typed_decl_tests.ts — the typed-declaration rule (owner ruling 2026-09-28)
  *

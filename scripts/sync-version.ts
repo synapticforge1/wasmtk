@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Reads `version` and `name` from deno.json and writes them into:
  *   - package.json  (version + name fields)

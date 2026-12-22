@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12 (2026-09-30): an expression inside console.log that console_log.ts's own emitter has no
 // handler for is delegated to wasic's emitExpr instead of becoming a silent `0`.
 //   sw04: Math.abs(s.charCodeAt(0) - 100) printed 100 (the charCodeAt operand became 0)

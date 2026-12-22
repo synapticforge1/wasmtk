@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 const strs: string[] = ["peach", "apple", "pear", "plum"];
 
 function indexOf(arr: string[], v: string): number {

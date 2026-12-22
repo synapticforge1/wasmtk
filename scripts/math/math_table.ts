@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Every Math member of Deno, on chosen test inputs: Deno's result vs wasic's, one
 // program per (member, input) so a crash costs only its own row. Prints a markdown table.
 // Usage: bun scripts/math/math_table.ts <scratch dir>

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 GC track, Part 1: auto-grow heap (design in cmem/dynrt-design.md).
 //
 // The bump allocator never frees, so before this part the FIXED initial page count (~2 pages) capped

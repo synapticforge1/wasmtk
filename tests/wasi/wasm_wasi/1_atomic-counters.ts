@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 let ops: number = 0;
 
 for (let i: number = 0; i < 50; i++) {

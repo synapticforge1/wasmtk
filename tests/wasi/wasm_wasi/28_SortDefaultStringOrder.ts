@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Owner's rule 2 of 2026-10-19 (sw87): a JavaScript method does what JavaScript intends, so a
 // bare `sort()` of numbers compares them as STRINGS ([10, 9, 1, 100] → 1,10,100,9). It sorted
 // numerically. A comparator still decides the order.

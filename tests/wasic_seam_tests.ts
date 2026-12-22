@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * wasic_seam_tests.ts — the `ts2wasm` seam gate (H12, 2026-09-28)
  *

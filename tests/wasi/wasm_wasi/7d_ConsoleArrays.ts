@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw66 (2026-10-13): console.log of an array VARIABLE printed its address; only a call's returned
 // array was printed. sw67: every array printed on one line; Deno and Node use util.inspect's
 // layout (one line within 80 columns, else aligned columns past 6 items, else one per line, at

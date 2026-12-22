@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Shared-heap driver for the wasmtk own dynamic runtime — #14 increment 1 (value + object model).
 //
 // Imports the modc-compiled dynamic-runtime library. After the Phase 18 merge + Stage 0.6

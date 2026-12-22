@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 16 helper library — own exports + named re-export from lib.ts
 export function double(x: i32): i32 {
   return x * 2;

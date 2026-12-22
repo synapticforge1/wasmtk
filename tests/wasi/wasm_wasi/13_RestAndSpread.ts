@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 13 — Rest Parameters & Spread
 // Tests: rest params, spread array literal, spread call
 

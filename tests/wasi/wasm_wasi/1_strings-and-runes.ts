@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // "สวัสดี" encoded in UTF-8 is 18 bytes, 6 runes.
 // wasic has no codePointAt or Buffer; byte values and code points are inlined.
 const s: string = "สวัสดี";

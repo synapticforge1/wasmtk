@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 function findLastChar(s: string, code: number): number {
     let last: number = -1;
     for (let i: number = 0; i < s.length; i++) {

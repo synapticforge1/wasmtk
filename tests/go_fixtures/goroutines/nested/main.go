@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Nested goroutines — each outer goroutine spawns a batch of inner goroutines.
 package main
 

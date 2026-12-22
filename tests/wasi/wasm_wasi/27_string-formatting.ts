@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // A string index is an integer (owner, 2026-10-15): `h[v % 16]` indexed with a float (v is a
 // number), now a compile error; the conversion is said with wasMath's f64.toI32.
 import { f64 } from "../../../src/wasmath.ts";

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Driver for the wasmtk own dynamic runtime — #14 increment 2d.2: user-defined functions +
 // `new Function`. Exercises (a) in-source `function name(params){body}` declarations with recursion
 // and closures over the defining scope, and (b) `dynMakeFunc(paramsArr, bodyStr, env)` — the

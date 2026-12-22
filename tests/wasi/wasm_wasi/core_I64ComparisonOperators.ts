@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { i32 } from "../../../src/wasmath.ts";
 export function testBigIntComparisons(val: bigint): void {
   const limit: bigint = 5000000000n; // Larger than i32 max

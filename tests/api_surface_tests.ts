@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * api_surface_tests.ts — the compatibility gate's own rules (H6), on SYNTHETIC surfaces (2026-10-23).
  *

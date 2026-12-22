@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 const TIMESTAMP: string = "2009/11/10 23:00:00";
 
 function stdLog(msg: string): void {

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 54 / async-design.md sub-phase 13.1a — async functions + await + Promise.resolve.
 // Approach A (microtask-drain): async bodies run eagerly; await takes the settled value.
 // Covers: async fn returning i32/f64, sequential awaits, await on an async call with a param,

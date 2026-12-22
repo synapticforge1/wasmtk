@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-exit: 1  (wasMath: where wasm TRAPS, the TypeScript THROWS, so both stop at the same line)
 // Deno throws RangeError("integer divide by zero"); wasm traps on i32.div_s. The wasi suite
 // requires the same exit code from both and the same output before the stop.

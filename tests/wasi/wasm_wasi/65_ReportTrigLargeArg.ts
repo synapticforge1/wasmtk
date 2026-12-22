@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Report issue 5 (5a — Cody-Waite range reduction): Math.sin/cos/tan of a LARGE argument lost ~7 sig
 // figs to a single-constant mod-2π subtract. Now a 3-term Cody-Waite split keeps ~13 sig figs.

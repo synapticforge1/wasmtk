@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Go producer fixture for `wasmtk wasic --lang=go` (polyglot-producer track).
 //
 // NOT run by the standard test suite (tests/wasi_tests.ts) — building it needs the TinyGo (or Go)

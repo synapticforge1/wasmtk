@@ -1,3 +1,5 @@
+;; Copyright (c) 2024 Jon Marcum
+;; SPDX-License-Identifier: MIT OR Apache-2.0
 (module
   (type (;0;) (func (param f64) (result f64)))
   (func (;0;) (type 0) (param f64) (result f64)

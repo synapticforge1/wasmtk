@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // 2026-10-06, the items found during wasm-math Phase 1:
 //   sw41: console.log(-0) printed 0. console.log formats -0 as "-0"; string conversion
 //         (`${-0}`, String(-0), "x" + -0) gives "0", and still does.

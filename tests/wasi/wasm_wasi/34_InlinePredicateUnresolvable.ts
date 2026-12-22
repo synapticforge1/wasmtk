@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-fail: compile
 // Phase 34 regression (2026-07-30) — the guard on inline object-type predicate targets. This
 // inline shape matches no declared type, and the fields it names are absent from the variable's

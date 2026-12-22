@@ -1,3 +1,5 @@
+;; Copyright (c) 2024 Jon Marcum
+;; SPDX-License-Identifier: MIT OR Apache-2.0
 ;; eh_try_table_fixture.wat — the EH migration's acceptance test.
 ;;
 ;; This is the exact shape wasic must emit once the legacy `try` migration lands. It is NESTED and

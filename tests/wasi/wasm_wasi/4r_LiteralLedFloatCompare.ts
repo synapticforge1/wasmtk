@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw225 (found 2026-12-11, step E): a comparison whose left side is led by a literal, `1 / w > 3`,
 // took the CONTEXT's type for that side (i32 in a condition) and compared the truncated value:
 // `2 / n > 0` with n = 7 was `0 > 0`, false; `1 / w` with w = 0 trapped ("float unrepresentable").

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Benchmark (number model item 8): an integer loop — the loop index and an accumulator that
 // integer inference should keep in i32. Kept in range by `%`, so no i32 range check fires.
 type i32 = number;

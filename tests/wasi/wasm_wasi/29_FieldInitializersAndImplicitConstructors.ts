@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw131, sw132 (silent, found 2026-10-23 with ld104; the same on main). sw131: a class's
 // instance-field initialisers (`n: i32 = 7`) were dropped — every field started at 0 / "" / false,
 // with or without a constructor. sw132: a DERIVED class without a constructor never ran its base's

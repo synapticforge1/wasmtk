@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Number model step D (2026-12-11): an integral number below 2^53 prints through an integer digit
 // loop, not the shortest-digits search. Each boundary against Deno: 2^31, 2^32, 2^53 - 1, 2^53,
 // 2^53 + 1, 1e21 (exponent form), fractions, a subnormal and -0, printed and concatenated.

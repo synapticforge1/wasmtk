@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 37 — flat() + flatMap() combined
 import { i32 } from "../../../src/wasmath.ts";
 

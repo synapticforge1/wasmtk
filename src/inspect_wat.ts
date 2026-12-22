@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The layout half of console.log's object writer (ld45, 2026-10-24): the WAT helpers that turn
  * already-rendered entries into Deno's text for an object or an array, as `util.inspect` lays it

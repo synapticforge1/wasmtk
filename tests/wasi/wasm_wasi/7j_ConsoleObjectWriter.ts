@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld45 (2026-10-24): a whole struct, class instance or struct array as a console.log argument
 // prints as Deno prints it (util.inspect's layout: one line within 80 columns, else one entry
 // per line; arrays grouped into columns past 6 entries; depth 4, then [Object]).
