@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The logic of publish.yml's steps, so the workflow's `run:` steps only launch commands
  * (workspace `working-rules.md` § Tooling rule 1: a CI `run:` block launches; its logic is

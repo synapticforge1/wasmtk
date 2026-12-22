@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 GC track, Part 5a: mark-sweep collect (cmem/dynrt-design.md).
 //
 // The capstone: `dynGcCollect()` ties the track together — mark from all roots (P4a/P4b), then sweep

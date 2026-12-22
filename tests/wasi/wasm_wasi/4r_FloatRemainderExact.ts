@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Number model step E (2026-12-11, sw145): `%` on doubles is JavaScript's exactly (C's fmod). The
 // old formula `a - trunc(a / b) * b` gave NaN for `5 % Infinity` (JavaScript: 5), 0 for `1e17 % 7`
 // (JavaScript: 2), and lost the last digits when the quotient rounded (`248.143 % 5.38`). Every

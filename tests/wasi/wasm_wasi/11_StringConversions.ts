@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12, 2026-10-09: values converted to strings, and two value-typing slips.
 //   sw06: `len=${s.length}` + "!" dropped the template part (built "!")
 //   sw07: s.includes("b") printed 1         sw08: s.indexOf(String(n)) searched for ""

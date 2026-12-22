@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Compiler-gap regressions (2026-06-30): numeric context-coercion (the emitExpr call-arg / binary-op paths).
 // Gap 2  — an f64-returning call truncated by `| 0` in an i32 context.

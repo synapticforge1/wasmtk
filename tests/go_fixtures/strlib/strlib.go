@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // strlib — a TinyGo reactor library exporting string functions over the
 // wasmtk Canonical ABI, consumable by `wasmtk bindgen`.
 //

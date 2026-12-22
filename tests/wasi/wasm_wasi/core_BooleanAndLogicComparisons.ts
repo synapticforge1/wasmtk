@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Boolean equality
 export function compareBool(a: boolean, b: boolean): boolean {
   return a == b;

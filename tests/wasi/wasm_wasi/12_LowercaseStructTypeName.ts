@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression: struct/interface type names are recognized by the structDefs registry, NOT by a
 // PascalCase spelling proxy. `tsbundler` prefixes every imported type with the (lower-case)
 // module filename — `Vec2` in `vec.ts` becomes `vec_Vec2` — so the old `[A-Z]\w*` gate rejected

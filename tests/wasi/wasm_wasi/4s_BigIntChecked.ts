@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // BG1 (owner, 2026-12-10; number model step E): a bigint is an i64, and an operation whose
 // JavaScript result leaves the i64 range throws a RangeError; it used to wrap silently
 // (`max + 1n` printed min, an LCG `x * 6364136223846793005n` printed garbage) or trap

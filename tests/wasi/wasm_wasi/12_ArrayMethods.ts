@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 12 — Array Methods
 // Tests: indexOf, includes, slice, forEach, map, filter, find, reduce
 import { i32, f64 } from "../../../src/wasmath.ts";

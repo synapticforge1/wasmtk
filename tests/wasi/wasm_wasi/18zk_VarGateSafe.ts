@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // #14 Route A 2e.7b — the `var`→`let` consumption gate auto-repairs provably-safe `var` to `let`.
 // All three `var`s below are safe (no block-escape / use-before-declaration / redeclaration / loop-closure
 // capture), so the gate rewrites them to `let` and the program compiles + runs identically. Exercises the

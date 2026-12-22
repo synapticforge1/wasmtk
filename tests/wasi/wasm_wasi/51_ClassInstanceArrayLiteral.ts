@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 51 (gap #2 fix): an array literal of `new` class instances is now constructed correctly.
 // `const a: C[] = [new C(...), ...]` is desugared into `const a: C[] = []; a.push(new C(...));…`,
 // so each element gets its constructor call + class tag (previously elements were zero-filled with

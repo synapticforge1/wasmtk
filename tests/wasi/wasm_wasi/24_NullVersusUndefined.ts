@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw123 (2026-10-22): a nullable number's one flag held null and undefined alike, so an undefined
 // value printed `null` and `n === null` of an undefined `n` was true. The flag is now a kind (0 a
 // value, 1 null, 2 undefined): printing, `===` and `!==` tell them apart, `==`, `??` and truth

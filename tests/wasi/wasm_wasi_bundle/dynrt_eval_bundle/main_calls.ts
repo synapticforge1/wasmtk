@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Driver for the wasmtk own dynamic runtime — #14 increment 2c: function values + calls + REAL
 // short-circuit. Uses `dynStdEnv()` (built-ins abs/sqrt/floor/ceil/round/min/max/len + the
 // side-effecting `inc`) as the environment, evaluates call expressions, and proves short-circuit by

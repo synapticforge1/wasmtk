@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression: console_log.ts's findTopLevelOp counted ()/[] for depth but did NOT skip string
 // literals, so a closing `]` or `)` INSIDE a literal drove depth above 0 and hid the top-level
 // `+`. The whole concat then fell through to the numeric path and printed `0`.

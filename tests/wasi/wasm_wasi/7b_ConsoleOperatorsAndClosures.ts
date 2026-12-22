@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12, 2026-10-06:
 //   sw20: console `%` used rem_u: -7 % 4 printed 1 (JavaScript: -3)
 //   ld02: console `%` of an f64 emitted `f64.rem`, which does not exist (an invalid module)

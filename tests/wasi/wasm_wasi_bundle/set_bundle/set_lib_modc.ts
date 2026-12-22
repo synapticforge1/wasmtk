@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Tier-1 stdlib capability — Set<i32> (open-addressing hash table) as a modc library.
 //
 // Part of the on-demand stdlib bundling track (wasmtk-stdlib-bundling-brief §5/§7-#3).

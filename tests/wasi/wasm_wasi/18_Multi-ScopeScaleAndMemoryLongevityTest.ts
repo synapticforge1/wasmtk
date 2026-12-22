@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-fail: compile
 // sw222 (2026-12-11; owner, option (c)): `18_symbol_table.wasm` keeps its OWN heap (its global
 // bump-allocates 12-byte entries upward), so it cannot be MERGED: in the one shared memory wasic's

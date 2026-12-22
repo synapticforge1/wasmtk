@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-19), the last ungrouped silent rows:
 //   sw97  a parenthesised float operand took the CONTEXT's type: `(z / 2) === (z / 2.5)` compared
 //         truncated i32s in a boolean declaration (true);

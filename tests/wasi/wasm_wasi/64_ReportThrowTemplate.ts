@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Report issue 1 (HIGH, was SILENT): `throw new Error(`template`)` escaped an enclosing try/catch —
 // the throw emitted `proc_exit(0)` (clean exit) instead of `(throw $__exn_tag …)`, so the catch never

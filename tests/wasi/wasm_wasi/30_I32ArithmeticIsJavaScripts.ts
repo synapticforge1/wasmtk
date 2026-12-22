@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw119 (the owner's rule 4 of 2026-10-19; on by default 2026-10-24): `+ - *` of i32s give
 // JavaScript's result. Printed, compared or kept in a number, that is the exact value (it wrapped:
 // `65536 * 65536` printed 0); ToInt32 (`| 0`, `>>> 0`) wraps it as JavaScript does; only a STORE

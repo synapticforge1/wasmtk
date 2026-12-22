@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 18.5 — Shared-heap allocator unification across two modc libraries
 //
 // Exercises the wasmmerge allocator-unification pass added 2026-05-30:

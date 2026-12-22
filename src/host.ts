@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * src/host.ts — every call wasmtk makes to the system, in one module (workspace letter H39, owner
  * 2026-11-19: "one module named the same per project … all of the OS/platform specifics lives in

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * tests/host_tests.ts — src/host.ts directly (the review of 2026-11-20: hardening H2, H5, H15,
  * security S2). Each case names the finding it pins; every file it makes is in a temp folder that is

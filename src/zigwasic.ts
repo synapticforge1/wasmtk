@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * @module zigwasic
  * @description Zig → WASM producer for wasmtk (polyglot-producer track, 2026-06-07).

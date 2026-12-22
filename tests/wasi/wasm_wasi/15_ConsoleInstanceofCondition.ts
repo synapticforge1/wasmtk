@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12 sw34 (2026-09-29): `x instanceof Y` inside a console expression (a ternary condition) was
 // stubbed to 0, so `e instanceof Error ? "is error" : "not error"` printed `not error` for a caught
 // Error. The console path now asks wasic for every `instanceof`, the Error family included.

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12 sw18 / sw22 / sw23 (2026-09-30): console.log split an expression at the wrong character and
 // handed one side an EMPTY operand (a compile error since the fallback stopped printing 0):
 //   sw18: n << 2   split at the second `<` of `<<` (a comparison of `n <` and `2`)

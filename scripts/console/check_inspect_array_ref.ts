@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // The reference against Deno.inspect on many generated arrays (sw67, 2026-10-13: 444 arrays, 0
 // differ). Run: deno run scripts/console/check_inspect_array_ref.ts
 // It stays on DENO (2026-10-21): Deno.inspect IS what it checks against, and there is no portable

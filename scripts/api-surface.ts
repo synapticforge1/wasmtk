@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The COMPATIBILITY GATE's surface snapshot for the published package (workspace letter H6, Rules
  * 1, 2 and 5 of `../workspace/cmem/layout-and-packaging.md` § "The compatibility gate"; 2026-09-30).

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Tier-1 stdlib capability — Date (UTC integer calendar math) as a modc *leaf* library.
 //
 // Part of the on-demand stdlib bundling track (wasmtk-stdlib-bundling-brief §5/§7-#3).

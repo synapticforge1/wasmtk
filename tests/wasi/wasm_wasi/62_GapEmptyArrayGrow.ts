@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Compiler-gap regression (2026-06-30): Gap 5.3 — an empty `[]` reconstructed each loop iteration and
 // pushed must grow from capacity 0 (grow uses max(cap*2, 8)); the rows must not alias.

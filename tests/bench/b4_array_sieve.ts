@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Benchmark (number model item 8): an array kernel — a sieve of Eratosthenes over a typed array,
 // repeated; integer indexing into memory, the case integer inference must keep cheap.
 type i32 = number;

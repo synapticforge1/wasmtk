@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // functions-as-`any` — host pin table: a pinned handle survives collection while the host holds it.
 // Creates a function via the interpreter, pins it, makes it GC-unreachable except via the pin, runs a
 // collection under garbage, then calls it — a correct result proves the pin kept it alive (else its

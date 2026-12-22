@@ -1,4 +1,6 @@
-﻿// @expected-output:
+﻿// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// @expected-output:
 // 2
 // -1
 // true

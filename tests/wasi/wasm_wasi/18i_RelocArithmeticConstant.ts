@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression (wasmmerge relocateDataPtrs): an arithmetic constant that coincidentally lands inside a
 // merged library's static-data range must NOT be relocated. modByInRange does `x % 271`; 271 is inside
 // the library's data range [260, ~301). Old heuristic relocated all in-range constants -> corrupted the

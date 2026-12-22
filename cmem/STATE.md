@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
-Updated: 2026-12-22, letters C59 and H12 answered and pushed (owner: "please answer C59 and H12",
-"commit", "push"; main `fc3bf30c`); H49 found unanswered by wasmtk
+Updated: 2026-12-22, letter H49 done on `fix/h49-attribution-2026-12-22`, committed there, not
+pushed (owner: "please answer H49", "commit"; scope "All, src too"); main is `b3272705`
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -12,8 +12,10 @@ Updated: 2026-12-22, letters C59 and H12 answered and pushed (owner: "please ans
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.5.0 (was 1.4.5 until 2026-12-22), Node 24 through fnm
 
 ## Now
-- Answered 2026-12-22, pushed: C59 (on main since `ac03c832`; binaryang done too; loader-js closes);
-  H12 (round 3's silent rows fixed, NOT converged: no round 4; Phase 1 still gated)
+- H49: a copyright + SPDX header on every own source file (`check-headers`, in the gate),
+  `THIRD-PARTY-NOTICES.md`, two `PROVENANCE.md`; AssemblyScript's 4 built files removed, replaced by
+  `vector2d_wat_mod`; the suites' marker readers read whole files. Every suite green (testing-2.md)
+- Answered 2026-12-22, pushed: C59 (loader-js closes); H12 (NOT converged; Phase 1 still gated)
 - Capability bytes re-embedded, on main: the typed runtime traps, never throws (asked, chose "Trap,
   no throw"; design-decisions-9.md), so wazero runs dync; `caps_bytes_tests.ts` guards the bytes
 - Merged to main: items 4 and 5 (sw238-sw249; round 3's sw143-sw193, ld115-ld117; compiler-bugs.md)
@@ -24,8 +26,7 @@ Updated: 2026-12-22, letters C59 and H12 answered and pushed (owner: "please ans
   switch, never a user option); typed_decl / tool_rows / 30_ / 5h_ moved to JavaScript's results;
   golden re-recorded (N6); wasMath `@deprecated` (N4); README 4.0.0 rows; sw232, sw233 fixed.
   Record: next-work-number-model.md § "Step F BUILT"; gate GREEN, counts: testing-2.md
-- New (owner: "a time log for each run"): `tests/run_times.json`, run-times.md; scripts/ formatted
-  and lint-clean (owner: "better to fix now than later")
+- Each run's usual time: `tests/run_times.json`, run-times.md
 - Letter C69 drafted in workspace (uncommitted there): the loaders re-stamp at 4.0.0
 - Owner's order (2026-12-10): finish the number model (B–F, 4.0.0), then the Deno exit's P1 → P4;
   P6 after the number build
@@ -41,8 +42,7 @@ Updated: 2026-12-22, letters C59 and H12 answered and pushed (owner: "please ans
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md);
-   letter H49 (2026-12-11, attribution for tests, fixtures, binaries): not answered by wasmtk
+2. ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    the H38 pass; `--self-check` on linux-x64 (WSL)
 

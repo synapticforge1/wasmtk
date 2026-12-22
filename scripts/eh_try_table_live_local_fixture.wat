@@ -1,3 +1,5 @@
+;; Copyright (c) 2024 Jon Marcum
+;; SPDX-License-Identifier: MIT OR Apache-2.0
 ;; eh_try_table_live_local_fixture.wat — the gate for LIFTING the binaryen `-Oz` skip.
 ;;
 ;; WHY THIS EXISTS, AND WHY THE OTHER FIXTURE IS NOT ENOUGH.

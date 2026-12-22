@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Tier-1 stdlib capability — RegExp (backtracking matcher) as a leaf modc library
 // (wasmtk-stdlib-bundling-brief §5 / §7 work-item #3, fifth and final Tier-1 deliverable).
 //

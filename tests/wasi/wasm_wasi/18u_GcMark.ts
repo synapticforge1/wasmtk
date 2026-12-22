@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 GC track, Part 4a: mark phase (design in cmem/dynrt-design.md).
 //
 // Part 3 made every cell enumerable (the registry). Part 4a adds the MARK half of mark-sweep: from a

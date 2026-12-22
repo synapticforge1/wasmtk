@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12 sw05 (2026-09-30): a string argument to a call inside console.log that is not a plain
 // variable or literal was passed as the empty string, silently: count(names[1]) printed 0.
 // It is now built by wasic's string emitter; what nothing can build is a compile error.

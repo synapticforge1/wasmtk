@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ClosureToClosure.ts
 import { i32 } from "../../../src/wasmath.ts"; // For clarity in this example
 type Scaler = (val: i32) => i32;

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { i32 } from "../../../src/wasmath.ts";
 export function testLoops(n: i32): i32 {
   let total: i32 = 0;

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // N3 (number model, owner 2026-12-14: option (a)): `undefined` in a `number`. An optional number
 // parameter took 0 for an omitted argument, so `b === undefined` was true for `f(1, 0)`, `x ?? 9`
 // of a passed 0 gave 9, and `undefined + 1` was 1, not NaN. The caller now passes a reserved NaN;

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 export function fib(num:number): number {
   let a: number = 0;
   let b: number = 1;

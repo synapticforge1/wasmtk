@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 function contains(s: string, sub: string): boolean {
     return s.indexOf(sub) >= 0;
 }

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * scripts/migr/pncheck.ts — the number model's step B check (2026-11-20): every corpus program
  * rewritten to plain numbers (`plain_numbers.ts`, corpus_matrix.ts's rewrite), compiled by THIS

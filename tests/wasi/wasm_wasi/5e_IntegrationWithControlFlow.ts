@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { i32 } from "../../../src/wasmath.ts";
 export function testArrowInLoop(limit: i32): i32 {
   const checker = (n: i32): boolean => n % 2 === 0;

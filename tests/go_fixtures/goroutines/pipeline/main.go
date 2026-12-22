@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Larger program — a 3-stage fan-out pipeline: generate -> square (3 workers) -> sum,
 // with a WaitGroup-driven close of the intermediate channel.
 package main

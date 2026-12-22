@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 46 — Combined escape sequence test.
 // All escape categories: \n \t \\ \r \b \f \v \0 and \xHH hex.
 

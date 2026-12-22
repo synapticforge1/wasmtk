@@ -1,3 +1,5 @@
+;; Copyright (c) 2024 Jon Marcum
+;; SPDX-License-Identifier: MIT OR Apache-2.0
 (module
   (memory (export "memory") 1)
   (global $free_ptr (mut i32) (i32.const 0))

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // N3: exported functions taking `number | undefined` (WIT option<f64>), for the bindgen test.
 // deno-lint-ignore-file
 

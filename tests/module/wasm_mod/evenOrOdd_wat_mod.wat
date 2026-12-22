@@ -1,3 +1,5 @@
+;; Copyright (c) 2024 Jon Marcum
+;; SPDX-License-Identifier: MIT OR Apache-2.0
 (module
   ;; function isOdd: returns 1 if its argument is odd, 0 if it is even.
   (func $isOdd (export "isOdd") (param $n i32) (result i32)

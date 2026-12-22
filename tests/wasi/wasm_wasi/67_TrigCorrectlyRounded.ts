@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Correctly-rounded sin/cos/tan regression test.
 // mathlib's sin/cos/tan are implemented in double-double arithmetic and produce the
 // IEEE-754 correctly-rounded result (validated bit-for-bit vs a BigInt fixed-point

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Phase 25: Optional chaining ?., nullish coalescing ??, logical assignment ??= ||= &&=
  *

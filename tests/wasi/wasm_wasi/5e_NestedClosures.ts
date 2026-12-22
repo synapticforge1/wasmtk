@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // NestedClosures.ts
 import { i32 } from "../../../src/wasmath.ts";
 export function testNestedClosure(multiplier: i32): i32 {

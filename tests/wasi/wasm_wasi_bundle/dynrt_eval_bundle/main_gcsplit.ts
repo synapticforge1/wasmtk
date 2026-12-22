@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // GC polish — free-list splitting: dynAlloc carves the remainder off an oversized reused block so the
 // leftover bytes are recycled, not lost. This driver forces the split path: it builds + drops large
 // arrays (large element-list blocks) interleaved with many small number cells, collecting between, so

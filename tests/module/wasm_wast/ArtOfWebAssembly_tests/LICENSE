@@ -1,6 +1,15 @@
 The files in this folder are copied from https://github.com/battlelinegames/ArtOfWasm (the code
 for the book "The Art of WebAssembly" by Rick Battagline), used as wasmtk test inputs. Origin
-recorded 2026-11-20 (wasmtk review, licensing finding L3). Their licence:
+recorded 2026-11-20 (wasmtk review, licensing finding L3).
+
+Four files of Chapter11 were removed on 2026-12-22: as_concat.wasm, vector.wasm,
+vector_loader.wasm, and vector.wat (the text form of vector.wasm). AssemblyScript had built them, so
+they held its runtime (Apache-2.0, with a NOTICE of its own), which the licence below does not
+cover; no wasmtk test used them. Their sources and loaders are kept, and AssemblyScript rebuilds the
+modules from the .ts files. wasmtk's own tests/module/wasm_mod/vector2d_wat_mod.wat takes the place of
+vector.wat: written from scratch, and vector.js runs on it when it is assembled as vector.wasm.
+
+The licence of the files here:
 
 MIT License
 

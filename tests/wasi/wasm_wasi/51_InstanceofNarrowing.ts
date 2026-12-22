@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 51: instanceof narrowing — inside `if (x instanceof Sub)` the variable narrows to Sub,
 // so subclass-only methods/fields resolve. Exercises a base-typed function parameter (the case
 // where the concrete type is NOT known statically and the runtime tag must drive both the

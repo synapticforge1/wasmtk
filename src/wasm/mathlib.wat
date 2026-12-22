@@ -1,3 +1,5 @@
+;; Copyright (c) 2024 Jon Marcum
+;; SPDX-License-Identifier: (MIT OR Apache-2.0) AND SunPro
 ;; mathlib.wat — Phase 38 extended Math library for wasic
 ;; Exports: sin, cos, tan, asin, acos, atan, atan2,
 ;;          exp, log, log2, log10, cbrt,

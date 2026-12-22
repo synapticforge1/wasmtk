@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld103, ld104, ld105 (found 2026-10-22 with ld100, FIXED 2026-10-23). ld103: an ARRAY field's
 // push / length / index through `this` and a class instance (an interface struct's push too) was
 // refused: a class field `items: T[]` was a plain i32. ld104: a field of a method call's result,

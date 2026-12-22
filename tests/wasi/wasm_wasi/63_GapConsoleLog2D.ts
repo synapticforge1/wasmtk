@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Regression (2026-06-30): a 2D dynamic-array element `grid[i][j]` directly in console.log (and as an
 // operand) was emitting a comment-stub → 0. Now loads the row pointer then the element.

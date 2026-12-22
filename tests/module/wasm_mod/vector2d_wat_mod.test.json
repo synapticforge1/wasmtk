@@ -1,0 +1,22 @@
+{
+  "Vector2D#constructor": [
+    { "args": [0, 3, 4],  "expected": 8,  "desc": "this = 0: a new instance, the first at 8" },
+    { "args": [0, 5, 8],  "expected": 16, "desc": "the second instance, 8 bytes on" },
+    { "args": [16, 9, 12], "expected": 16, "desc": "this given: set in place" }
+  ],
+  "Vector2D#Magnitude": [
+    { "args": [8],  "expected": 5,  "desc": "|(3, 4)|" },
+    { "args": [16], "expected": 15, "desc": "|(9, 12)|" }
+  ],
+  "Vector2D#add": [
+    { "args": [8, 16], "expected": 8, "desc": "(3, 4) + (9, 12), returns this" }
+  ],
+  "Vector2D#get:x": [
+    { "args": [8],  "expected": 12, "desc": "3 + 9" },
+    { "args": [16], "expected": 9,  "desc": "the other operand is unchanged" }
+  ],
+  "Vector2D#get:y": [
+    { "args": [8],  "expected": 16, "desc": "4 + 12" },
+    { "args": [16], "expected": 12, "desc": "the other operand is unchanged" }
+  ]
+}

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression: `string`-typed namespace members used to be broken. `export const NAME: string`
 // printed `0` (silently wrong) and a string-RETURNING namespace function failed to instantiate,
 // because each qualified use site was resolved ad hoc (a numeric-constant branch, a dot-call

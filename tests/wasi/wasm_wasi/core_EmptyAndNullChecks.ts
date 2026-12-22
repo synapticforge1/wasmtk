@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Checking against an empty literal
 export function isStringEmpty(a: string): boolean {
   return a == "";

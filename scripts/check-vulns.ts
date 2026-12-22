@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * scripts/check-vulns.ts — the dependency vulnerability gate (workspace review standard § 10:
  * "the vulnerability check ... run[s] as [a script]"; review-process.md listed it as missing,

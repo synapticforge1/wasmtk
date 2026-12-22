@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * release.ts — the local half of a release: the workspace's release-process.md § 5 **U4** (all
  * projects; owner's order D1, 2026-11-10). Run after the owner's level was applied with

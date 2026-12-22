@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw221 and sw226 (2026-12-15): a function value is a plain function's table index (a named
 // function, an arrow that captures nothing) or a closure (an arrow that captures), and a
 // function-typed parameter receives both. The callee chose one convention by the parameter's

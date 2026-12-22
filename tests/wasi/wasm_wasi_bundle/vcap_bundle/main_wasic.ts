@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Virtual capability imports — feature-level tree-shake (stdlib-bundling brief §7-#4).
 //
 // Instead of importing a capability from a fixture `.wasm` path, this driver imports each

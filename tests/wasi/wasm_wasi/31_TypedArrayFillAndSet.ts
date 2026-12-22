@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 31 — TypedArray .fill(value, start, end) with an exclusive end bound, and
 // .set(src, offset) copying one TypedArray into another at an offset.
 import { i32 } from "../../../src/wasmath.ts";

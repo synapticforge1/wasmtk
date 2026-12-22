@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12, 2026-10-09 (sw52): an arrow in a returned object literal with no return annotation was
 // typed i32 whatever it returned, so a boolean printed 1 / 0 and an f64 was truncated. Its result
 // is now typed from what it returns, in the factory's scope.

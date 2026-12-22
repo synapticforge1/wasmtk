@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * corpus_matrix.ts — Deno-exit plan P0's measurement harness (2026-10-26), also the owner's
  * number-type measurement (design-decisions.md, direction of 2026-10-26).

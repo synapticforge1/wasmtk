@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Is "apple" < "banana"? (True)
 export function testStringLt(a: string, b: string): boolean {
   return a < b;

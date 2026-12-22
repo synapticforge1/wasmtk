@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld100 (2026-10-22): generic classes, `class Box<T>` / `new Box<i32>(7)`, were "Unsupported
 // statement". Each `Name<args>` use is a monomorphized copy, `Name_args`. Found with it, both the
 // same on main: ld101, a class with a STRING field took no string constructor argument (refused)

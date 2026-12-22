@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-19): `let` / `const` are scoped to their block, as JavaScript.
 //   sw104 at the top level, a declaration inside a block (a loop or if body) became a module global
 //         and its line was dropped: not re-initialised on each pass, and an inner `const x`

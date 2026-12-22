@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-22), loud rows that refused valid statements and expressions:
 //   ld71  `++x` / `x--` as a VALUE (console.log(++n), `while (m-- > 0)`, `const a = x++`): a number
 //         local or module global, f64 and bigint included;

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * default_params.ts — an omitted argument's default, bound to the call's earlier arguments (ld78,
  * 2026-10-22). Internal: used by wasic's call emitters and console_log's; not a package export.

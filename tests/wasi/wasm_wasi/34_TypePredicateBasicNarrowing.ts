@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 34 — Type predicates: a `s is Circle` guard used both as a boolean value and as an
 // if-condition, narrowing a base-typed reference so a derived-only field is readable.
 import { i32, f64 } from "../../../src/wasmath.ts";

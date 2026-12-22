@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 51: single-PHYSICAL-line class and constructor bodies now parse fully — fields that share
 // a line with the constructor/methods are registered, and multi-statement single-line bodies
 // (e.g. `super(k); this.v = v;`) are split into statements instead of being mangled into one.

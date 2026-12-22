@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-fail: compile
 // #14 Route A 2e.7b — the `var`→`let` gate HARD-ERRORS on an unsafe `var` (it never silently rewrites).
 // Here `x` is declared inside the `if` block but read AFTER it closes — a `var` function-scope leak.

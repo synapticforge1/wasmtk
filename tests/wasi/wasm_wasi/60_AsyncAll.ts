@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 60 / async-design.md sub-phase 13.4 — Promise.all over an array literal of promises.
 // Builds a T[] of the settled values once all elements settle (drain first); the FIRST rejection
 // rejects the combined promise (re-thrown by await, caught by try/catch). v1: array-LITERAL argument,

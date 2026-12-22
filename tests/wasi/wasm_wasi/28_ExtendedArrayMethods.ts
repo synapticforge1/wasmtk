@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 28 — Extended Array Methods
 // Tests: every, some, findIndex, at, reverse, fill, join, sort
 import { i32 } from "../../../src/wasmath.ts";

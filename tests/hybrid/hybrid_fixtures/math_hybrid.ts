@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // A mixed TypeScript + WASM example.
 // Functions annotated with // @wasm are compiled to WASM; the rest stays TypeScript.
 

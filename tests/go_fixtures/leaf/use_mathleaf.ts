@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasic program that imports + merges the alloc-free Go leaf `mathleaf.wasm`
 // (built via `modc --lang=go --go-target=wasm-unknown`). Driven by go_merge_tests.ts.
 import { addi, clampi, muli } from "./mathleaf.wasm";

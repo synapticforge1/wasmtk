@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * bench.ts — the number model's benchmark set (work item 8; owner, 2026-12-10: measured on the typed
  * layout BEFORE step B). For every program in `tests/bench/`:

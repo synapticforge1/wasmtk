@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 GC track, Part 4b: interpreter shadow-stack (cmem/dynrt-design.md).
 //
 // P4a marked from an EXPLICIT root. P4b supplies the REAL roots: a precise collector must know every

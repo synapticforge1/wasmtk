@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * wasMath L2: how `wasmtk wasic` lowers calls to the `wasMath` library (`src/wasmath.ts`).
  *

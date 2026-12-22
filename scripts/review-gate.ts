@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * review-gate.ts — the release's FIRST step (workspace review standard § 9, letter H37 (d),
  * 2026-11-20): "the release tooling runs the review set as its first step". The review itself is

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 34 regression (2026-07-30) — an INLINE object-type predicate target over an interface
 // HIERARCHY. Two bugs met here: the function header regex only accepted `p is NamedType`, so the
 // predicate was never parsed at all; and once it parsed, an inline target matched no registered

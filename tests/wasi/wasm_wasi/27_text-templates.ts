@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 function renderDot(tmpl: string, val: string): string {
     return tmpl.replace("{{.}}", val);
 }

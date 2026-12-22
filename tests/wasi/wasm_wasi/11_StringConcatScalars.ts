@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression (2026-09-28): a NUMBER or BOOLEAN operand in a string VALUE built with `+` was
 // silently dropped — `"code " + 7` built "code " — and a boolean in a template printed 1/0 instead
 // of true/false. console.log(...) was never affected (its own path); the guards below pin that too.

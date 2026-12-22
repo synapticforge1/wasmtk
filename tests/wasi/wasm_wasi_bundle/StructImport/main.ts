@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { Vec2, dot, lengthSq } from "./vec.ts";
 
 type f64 = number;

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression — string/numeric comparisons inside console.log, especially when an operand is a
 // non-trivial string form (function call, struct field, slice, method) and/or the RHS ends in `)`.
 // Three bugs were fixed here:

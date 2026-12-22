@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw193: a Uint32Array element reads back unsigned (a number); and a float index expression in
 // console.log, `xs[k - 2]` (an invalid module).
 function top(v: Uint32Array): number { return v[0] + v[1]; }

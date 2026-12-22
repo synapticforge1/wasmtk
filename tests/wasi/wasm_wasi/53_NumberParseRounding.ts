@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw122 (2026-10-21): parseFloat, Number(string) and parseInt(radix 10) are CORRECTLY ROUNDED,
 // as JavaScript's are. `$__parse_float` added digit / 10ⁿ in f64, so `parseFloat("0.123")` was
 // 0.12300000000000001 and the largest double read as 1.7976931348623145e+308. Now `$__dec_to_f64`:

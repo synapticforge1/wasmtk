@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // bindgen fixture — #14 Phase 2: host→core callbacks. The core receives JS functions as `any` and
 // calls them (the reverse direction of functions-as-`any`). bindgen boxes a passed JS function into a
 // host table; the core calls back via the `env.__host_call` import.

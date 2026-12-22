@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 31 — Int32Array basic tests
 import { i32 } from "../../../src/wasmath.ts";
 

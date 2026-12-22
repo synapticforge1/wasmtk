@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld94 (2026-10-22): a 2D STRING array, `string[][]`, was refused everywhere ("Unsupported
 // expression: \"a\""): the 2D builder had no string element. Each element is a (ptr, len) pair as
 // in a 1D string array: read, written, measured (a row's length, an element's length), printed,

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // GC Part 5b — bounded memory: a long interpreter loop allocates a fresh temp + rebinds `s` each
 // iteration (~3 garbage cells/iter). Across 10000 iterations that is ~30000 cells; WITHOUT collection
 // the registry would grow unbounded, but the auto-collect trigger (at statement boundaries, with

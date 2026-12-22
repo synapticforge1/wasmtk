@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw46 (2026-10-06): a function named `main` made `_start` a bare `call $main`, so EVERY other
 // top-level statement was dropped (and a top-level `main()` call was stripped by the parser):
 // `console.log("before"); main(); console.log("after")` printed only main's own output, and a

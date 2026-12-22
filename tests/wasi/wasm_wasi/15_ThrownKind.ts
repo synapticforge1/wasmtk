@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw44 (2026-10-06): a caught value knows WHAT was thrown. wasic used to keep only the message, so
 // `String(e)` always prefixed "Error: " in a declaration (wrong for a thrown string) and never in a
 // console argument (wrong for a thrown Error), and `e instanceof Error` was true at compile time.

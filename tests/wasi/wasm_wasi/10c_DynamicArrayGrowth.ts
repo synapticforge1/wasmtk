@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 10c — Dynamic Array Growth (realloc via bump allocator)
 // Initial capacity = max(initLen*2, 8) = 8 for a 3-element array.
 // Push 6 more elements (total 9) to force a grow from cap=8 to cap=16.

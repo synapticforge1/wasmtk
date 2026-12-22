@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 function strArrStr(arr: string[]): string {
     let s: string = "[";
     for (let i: number = 0; i < arr.length; i++) {

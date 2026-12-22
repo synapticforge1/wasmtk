@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 GC polish: free-list splitting (cmem/dynrt-design.md).
 //
 // `dynAlloc` reused an oversized free block without splitting, so when (say) a 64B block served a 24B

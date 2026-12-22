@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * check_release.ts — proves `scripts/release.ts`'s guards do what they promise (no network; git is
  * a fake). The push half of release.ts is rehearsed against a scratch bare origin instead

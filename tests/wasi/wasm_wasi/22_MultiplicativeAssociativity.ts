@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression: `*`, `/` and `%` share one precedence level and are LEFT-associative, but the
 // binary-op loop split at the FIRST operator in table order, and `*` is listed before `/` and `%`.
 // So `a * b / c` was parsed as `a * (b / c)` — right-associative. With integer division that is

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // 2026-10-06: f32 values in arrays and structs, and for-of over an array parameter.
 //   sw43: an f32[] literal was written as 8-byte f64s into 4-byte slots, overrunning the next data
 //         segment (a following "true" became NUL bytes); an element read back as its bit pattern.

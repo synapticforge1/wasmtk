@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw224 (2026-12-11): a float `%` evaluates each side ONCE. It was emitted as
 // `a - trunc(a / b) * b` with `a` written out twice, so a dividend with a side effect ran twice:
 // `f() % 2` called `f` twice, `j++ % 2` incremented twice (and gave -0.5). Silent wrong, on 3.0.0

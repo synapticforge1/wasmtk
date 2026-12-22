@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // GC Part 1 — auto-grow heap: deep interpreter recursion that previously overflowed the fixed ~2-page
 // heap (fib(10) ≈ 177 calls overflowed) now runs because $__malloc grows memory on demand. Still
 // passes with the GC Part 3 cell registry active (every cell tracked) thanks to the merge mutable-

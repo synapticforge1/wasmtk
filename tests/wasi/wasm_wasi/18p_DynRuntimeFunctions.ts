@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14, increment 2d.2: user-defined functions + `new Function`
 // (design + log in cmem/dynrt-design.md). This completes the interpreter track (#14 increment 2).
 //

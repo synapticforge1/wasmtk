@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Number model step D (2026-12-11): integer inference (src/int_infer.ts). A `number` local is held as
 // an i32 only where every value it can take is PROVEN an integer in the i32 range, never -0 or NaN.
 // Each case below sits at or past a boundary of a rule; the output must be Deno's, so a wrong proof

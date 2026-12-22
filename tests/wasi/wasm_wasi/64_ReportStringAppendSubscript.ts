@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Report issue 2 (HIGH): `str += someString[index]` aborted (`$__str_op_ptr cannot be resolved`) — the
 // `+=` char-subscript RHS needed the $__str_op temp pair, which the pre-scan trigger missed.

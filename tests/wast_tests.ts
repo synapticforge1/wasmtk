@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * wast_tests.ts — regression gate for the `.wast` spec-script runner (`src/wast.ts`).
  *

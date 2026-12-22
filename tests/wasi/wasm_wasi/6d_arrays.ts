@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 const a: number[] = [0, 0, 0, 0, 0];
 
 function numArrStr(arr: number[]): string {

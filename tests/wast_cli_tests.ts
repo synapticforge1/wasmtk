@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * wast_cli_tests.ts — `wasmtk wast`'s exit code (the owner's rule 3 of 2026-10-19, ld88).
  *

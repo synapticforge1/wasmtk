@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @test-pipeline
 // #14 Route A 2h — the full-dynamic-compile entry `wasmtk dync` (the `javyc` replacement). Compiles an
 // ENTIRE dynamic TS/JS program to a self-contained WASI module by routing its whole source through

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { i32 } from "../../../src/wasmath.ts"; // Alias for 32-bit integer
 export function testSwitch(value: i32): i32 {
   let result: i32 = 0;

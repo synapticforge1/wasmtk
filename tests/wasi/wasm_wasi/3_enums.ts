@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 enum ServerState {
     StateIdle = 0,
     StateConnected = 1,

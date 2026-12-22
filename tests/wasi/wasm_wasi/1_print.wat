@@ -1,3 +1,5 @@
+;; Copyright (c) 2024 Jon Marcum
+;; SPDX-License-Identifier: MIT OR Apache-2.0
 (module
   (type (;0;) (func (param i32 i32)))
   (type (;1;) (func (param i32)))

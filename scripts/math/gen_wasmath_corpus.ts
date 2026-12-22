@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Generates tests/wasi/wasm_wasi/39_WasMathAllFunctions.ts: every wasMath function called with up
  * to three representative inputs, in one program the ordinary wasi suite compiles, runs and

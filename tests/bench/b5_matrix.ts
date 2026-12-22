@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Benchmark (number model item 8): matrix multiply — f64 values in a Float64Array, i32 index
 // arithmetic (`i * n + k`) in the inner loop.
 type i32 = number;

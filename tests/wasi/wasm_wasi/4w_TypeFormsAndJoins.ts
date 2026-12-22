@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw154, sw155, sw156, sw158, sw159 (H12 audit round 3; fixed 2026-12-15). An escaped `\${` in a
 // template was substituted; a `readonly f64[]` / `Array<f64>` / `ReadonlyArray<f64>` parameter was
 // read as an i32 array; a value of `type Flag = boolean` printed `1`; a string enum's value in a

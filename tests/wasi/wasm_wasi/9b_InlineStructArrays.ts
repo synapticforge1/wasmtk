@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld10 / ld14 (2026-10-15): at TOP level, an array with an inline element type,
 // `Array<{ a: i32; b: f64 }>`, was taken for a function-pointer array, so `recs.push({ … })` was
 // refused; and `const t = recs[i]` (or a union element, `const n: TreeItem = xs[i]`) was not a

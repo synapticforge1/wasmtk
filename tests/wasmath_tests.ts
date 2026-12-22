@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * wasMath L1 battery: every function's TypeScript body against the REAL wasm instruction.
  *

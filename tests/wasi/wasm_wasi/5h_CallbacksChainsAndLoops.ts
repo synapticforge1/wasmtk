@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-22), loud rows that refused valid callback and loop forms:
 //   ld78  a chain ending in reduce, `xs.filter(…).map(…).reduce(…, 0)` (top level, and on an f64[]
 //         parameter); a function array through a local of an alias type (`const f: Fn = fns[i]`);

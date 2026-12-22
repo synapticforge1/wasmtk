@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Regression (audit item 3, 2026-06-24): the `eval(`→`dynrt_dynEval(` and
 // `Function(`→`dynrt_dynMakeFn(` source pre-passes must rewrite ONLY real code — never inside string
 // literals or comments. Before the fix they rewrote the raw source, so these printed strings came out

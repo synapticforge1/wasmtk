@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 if (7 % 2 === 0) {
     console.log("7 is even");
 } else {

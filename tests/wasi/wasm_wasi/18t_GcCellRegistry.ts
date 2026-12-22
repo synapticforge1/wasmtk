@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 GC track, Part 3: cell registry (design in cmem/dynrt-design.md).
 //
 // For a mark-sweep to reclaim memory it must first ENUMERATE every allocation. Part 3 routes every

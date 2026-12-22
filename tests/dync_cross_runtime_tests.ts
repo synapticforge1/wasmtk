@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * dync_cross_runtime_tests.ts — proves `wasmtk dync` output is PORTABLE: a pure-WASI module that
  * runs on any standalone WASI runtime, not just wasmtk's own runner.

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 15: Exception handling — try/catch/finally + throw
 //
 // Expected output (one value per line):

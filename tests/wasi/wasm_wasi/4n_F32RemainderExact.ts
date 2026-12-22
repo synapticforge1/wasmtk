@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Review round 7, re-review 5 (RB7, 2026-12-10): an f32 `%` was computed in f32 as
 // `a - trunc(a / b) * b`, and the f32 quotient lost the low bits: `8589934080 % 1000` (exact in an
 // f32) gave 0, JavaScript's is 80. It now runs in f64 and rounds once to f32. Every value below

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-22), loud rows that refused valid module-level variables in a function:
 //   ld41  a top-level 2D array (`f64[][]`, `i32[][]`, `Array.from({ length: N }, () => [])`) read,
 //         written, measured, pushed into and printed inside a function; a function's own 2D array

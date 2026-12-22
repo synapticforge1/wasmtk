@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * wast_runner_tests.ts — checks on the wast RUNNER itself, with fixtures whose outcome is known.
  *

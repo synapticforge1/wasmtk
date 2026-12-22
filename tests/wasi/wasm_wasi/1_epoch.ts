@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Static reference values (WebAssembly has no Date API).
 const now: string = "2009-11-10T23:00:00.000Z";
 const epochSec: number = 1257894000;

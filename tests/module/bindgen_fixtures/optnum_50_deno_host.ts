@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { readFileSync } from "node:fs";
 import { loadModule } from "./optnum_50.deno.bindings.ts";
 const m = await loadModule(readFileSync(new URL("./optnum_50.wasm", import.meta.url)));

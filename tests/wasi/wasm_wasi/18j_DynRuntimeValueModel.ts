@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 (roadmap §7-#7 / cmem/dynrt-design.md), increment 1:
 // the boxed-value + dynamic-object model.
 //

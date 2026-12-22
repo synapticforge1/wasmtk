@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // LoggerProvider.ts (The "Missing" Module)
 type i32 = number;
 

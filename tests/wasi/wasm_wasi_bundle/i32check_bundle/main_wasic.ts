@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Self-checking driver for a merged library's RangeError (sw119, 2026-10-24): the library's checked
 // operation throws wasic's exception, which wasmmerge maps onto THIS program's tag and kind, so the
 // program catches it as a RangeError, with its message. Before the mapping the merged module

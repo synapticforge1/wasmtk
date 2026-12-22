@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 29: Combined — static fields + getters/setters + string enums together
 // Tests interaction of all three Phase 29 features in a single class hierarchy.
 import { i32, f64 } from "../../../src/wasmath.ts";

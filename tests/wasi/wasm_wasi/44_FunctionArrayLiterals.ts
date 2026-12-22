@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld95 (2026-10-22): a LITERAL array of functions, `const ops: Op[] = [add, mul]` (an alias
 // array, or `Array<(…) => T>`), was no function array: `const f: Op = ops[i]` was "Unsupported
 // function-typed initialiser" and `console.log(ops[0](1, 2))` a console refusal. It is the empty

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * @module tsbundler
  * @description Import bundler pre-pass for the wasmtk TypeScript-to-WASM compiler.

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 16 helper library — named exports + default export
 export function square(x: i32): i32 {
   return x * x;

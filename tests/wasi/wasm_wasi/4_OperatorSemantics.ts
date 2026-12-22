@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12, 2026-10-06: precedence, grouping and typing of wasic's own operators.
 //   sw10: -x + 5 was -(x + 5)            sw11: !a && b was !(a && b)
 //   sw12: c1 ? A : c2 ? B : C grouped from the right end

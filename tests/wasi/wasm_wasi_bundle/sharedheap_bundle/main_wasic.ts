@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 18.5 stress test — main app for shared-heap allocator unification
 //
 // Calls both library A and library B. Each library compiles its own bump-

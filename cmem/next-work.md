@@ -18,12 +18,14 @@ branch audit and superseded plan):** `git show 56f96070efb:cmem/next-work.md`.
 Its open items and the record of each step: [next-work-number-model.md](next-work-number-model.md)
 (moved there 2026-12-14). N3 done; step F built and merged to main 2026-12-15; left: the 4.0.0 release (the owner's).
 
-## Open: letter H49 is not answered by wasmtk (found 2026-12-22)
+## Later, on the owner's word: a browser run in the gate (noted 2026-12-22, not ready yet)
 
-`../workspace/cmem/letters/H49.md` (2026-12-11, workspace → every project): tests, fixtures and
-committed binaries carry attribution too, and toolchain code gets its notices. wasmtk has no answer
-bullet there and no record of it here. To do: read it, measure wasmtk's tree against it, answer.
-Letters C59 and H12 were answered and pushed 2026-12-22 (STATE.md).
+Brave, Firefox, Firefox ESR, Safari (WebKit) and no others: platforms.md § Browsers.
+
+## Letter H49 (attribution): committed on `fix/h49-attribution-2026-12-22`, not pushed
+
+The rule: working-rules.md § "Everything committed says whose it is"; the counts: the letter's answer
+bullet; the gate: testing-2.md. Left: the owner's "push" / "merge to main" (the workspace too).
 
 ## Open: the compiler-bug branch, and the bugs it found (2026-12-15)
 

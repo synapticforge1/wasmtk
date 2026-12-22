@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * src/number_model.ts — the number model's N5 (owner, 2026-11-20): the wasMath aliases `i32`,
  * `u32`, `f32` and `f64` are read as what they are in TypeScript, `number`.

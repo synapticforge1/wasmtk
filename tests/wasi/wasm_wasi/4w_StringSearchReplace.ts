@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw147, sw148, sw153 (H12 audit round 3; fixed 2026-12-15). `replace` / `replaceAll` copied the
 // replacement's `$$`, `$&`, `` $` `` and `$'` literally; `trim*` kept `\v` and `\f`; a search
 // position was taken as the needle or ignored (`startsWith("a", 3)`, `includes("a", 4)`,

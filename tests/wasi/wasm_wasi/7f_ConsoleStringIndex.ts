@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld34 (2026-10-15): a string indexed inside console.log, `s[i]`, was refused ("cannot emit the
 // expression 's[i]' as f64") for every index type, while `const ch: string = s[i]` compiled. The
 // console now builds the character with wasic's string resolver, as the declaration does.

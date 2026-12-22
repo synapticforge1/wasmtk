@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 38 — Exp/Log: exp, log, log2, log10, cbrt, expm1, log1p
 import { f64 } from "../../../src/wasmath.ts";
 

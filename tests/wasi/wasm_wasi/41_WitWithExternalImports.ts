@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 41: WIT generation includes Phase 40 external imports alongside exports.
 // deno-lint-ignore-file
 import { i32, f64 } from "../../../src/wasmath.ts";

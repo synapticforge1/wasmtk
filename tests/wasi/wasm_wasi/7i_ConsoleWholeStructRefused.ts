@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-fail: compile
 // sw127 (2026-10-22, found with ld45): a whole struct as a console argument printed its ADDRESS,
 // `260` for native TS's `{ x: 1, y: 2.5 }`. ld45 (2026-10-24) prints it as Deno does

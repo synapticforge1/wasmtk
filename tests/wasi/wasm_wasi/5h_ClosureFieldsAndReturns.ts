@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12 rows fixed 2026-10-15, closures:
 //   ld22  a closure held in a returned object's field, `return { g: g }`, called as `rd.g()`
 //   ld39  a local declared WITH its function type, `const g: () => i32 = () => r * 2`, inside a

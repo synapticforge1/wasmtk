@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // GC Part 4a — mark phase: mark reaches everything live from a root, and nothing else. Self-checks
 // via trap. (Mark bit = tag bit 8; cleared between marks; the program never sees it.)
 type i32 = number;

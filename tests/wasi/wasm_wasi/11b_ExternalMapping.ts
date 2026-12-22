@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // External runtime binding: 'logger' is declared via declare const and maps to WASM imports.
 // Phase 40 upgrades this from @expect-fail: compile to a fully passing test.
 // deno-lint-ignore-file

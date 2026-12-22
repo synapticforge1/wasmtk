@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 40: combined — multiple declare interface + declare const bindings.
 // deno-lint-ignore-file
 import { i32, f64 } from "../../../src/wasmath.ts";

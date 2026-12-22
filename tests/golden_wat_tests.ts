@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * golden_wat_tests.ts — the golden-WAT harness (H12 Phase 0a, 2026-09-28)
  *
@@ -177,9 +179,7 @@ async function main(): Promise<void> {
       const tsPath = join(CORPUS, file);
       // `// @typed-runtime` (step F): wasmtk's own runtime libraries build in the typed dialect,
       // so freeze what wasi_tests.ts builds for them, with the number model off.
-      const typed = /\/\/\s*@typed-runtime\b/.test(
-        Deno.readTextFileSync(tsPath).split("\n").slice(0, 40).join("\n"),
-      );
+      const typed = /^\s*\/\/\s*@typed-runtime\b/m.test(Deno.readTextFileSync(tsPath));
       if (typed) Deno.env.set("WASMTK_NUMBER_MODEL", "0");
       else if (envNM === undefined) Deno.env.delete("WASMTK_NUMBER_MODEL");
       else Deno.env.set("WASMTK_NUMBER_MODEL", envNM);

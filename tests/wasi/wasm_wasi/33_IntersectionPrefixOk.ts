@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 33 regression guards (2026-07-30) — the shapes the base-prefix check must NOT reject.
 // Companion to 33_IntersectionBasePrefixGuard (which pins the rejected shape). If a future
 // "simplification" widens the guard, these four calls start failing to compile.

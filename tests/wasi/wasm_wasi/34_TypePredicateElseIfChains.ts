@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 34 — Type predicates: two sibling guards in an if/else-if chain inside a helper, each
 // narrowing the same base-typed parameter to a different derived interface.
 import { i32 } from "../../../src/wasmath.ts";

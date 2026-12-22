@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Raises the `version` field in deno.json by one SemVer 2.0.0 release step, then propagates it to
  * package.json + src/utils.ts (by importing sync-version.ts, which runs after deno.json is written).

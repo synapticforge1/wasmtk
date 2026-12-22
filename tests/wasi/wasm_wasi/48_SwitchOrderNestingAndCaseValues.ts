@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 48 bug fix (2026-10-26, audit round 3): switch keeps SOURCE order, nests, and compares
 // a case's VALUE.
 //   sw149  a `default` that is not last was moved last, changing what falls into what

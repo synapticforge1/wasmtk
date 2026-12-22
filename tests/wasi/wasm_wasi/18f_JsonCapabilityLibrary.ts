@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Tier-1 stdlib capability — JSON (parse + navigate) as a shared-heap modc library
 // (wasmtk-stdlib-bundling-brief §5 / §7 work-item #3, fourth deliverable).
 //

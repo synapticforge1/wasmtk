@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Fixture for the bindgen kebab↔camel round-trip regression.
 // These export names do NOT survive kebabToCamel(toKebabCase(name)):
 //   readID  -> read-id  -> readId   (!= readID)

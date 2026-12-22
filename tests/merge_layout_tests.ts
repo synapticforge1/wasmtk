@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * merge_layout_tests.ts — merged and bundled modules keep their own data (2026-10-19).
  *

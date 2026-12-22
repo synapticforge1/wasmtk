@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file — the .wasm-import below MUST stay on one line (the import detector is
 // line-based); deno fmt would otherwise wrap it and break compilation.
 //

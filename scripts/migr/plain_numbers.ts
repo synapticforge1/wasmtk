@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // The plain-number rewrite, the one copy (corpus_matrix.ts re-exports it; pncheck and bench use it).
 export const TYPE_NAMES: Record<string, string> = {
   i32: "number",

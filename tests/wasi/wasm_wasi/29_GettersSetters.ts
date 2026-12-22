@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 29: Getters and Setters
 // Tests: f64 getter/setter pair, i32 getter/setter pair, computed getter,
 //        setter with validation logic, this.prop inside methods, chained read-after-write.

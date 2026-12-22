@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * @module wast_known_unbuilt
  * @description The vendored spec corpus's files whose modules do not build TODAY, with how many

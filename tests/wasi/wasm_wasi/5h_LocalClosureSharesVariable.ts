@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw218: a closure held in a LOCAL shares the variable with the function around it.
 // The outer function's write is seen by the closure, and the closure's write by the function.
 type i32 = number;

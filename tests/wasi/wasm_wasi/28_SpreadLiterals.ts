@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Audit round 2 (2026-10-19): an array spread literal builds a NEW array from every part, in order.
 //   sw77 a plain element was dropped (`[...a, ...b, 5]`, `[0, ...a, 7]`);
 //   sw78 `[...a]` WAS `a`, so a push or a store through the copy changed `a`;

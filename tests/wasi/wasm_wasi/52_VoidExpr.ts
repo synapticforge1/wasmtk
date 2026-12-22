@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 52.5 — `void expr` evaluates the expression for its side effects and discards the result.
 import { i32 } from "../../../src/wasmath.ts";
 

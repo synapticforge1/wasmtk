@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-fail: compile, run-ts
 // Regression (2026-09-28, H12): calling a method on an undeclared receiver must fail the compile
 // through a DIAGNOSTIC, not by the transpiler calling rt.exit(1) from inside itself (which killed

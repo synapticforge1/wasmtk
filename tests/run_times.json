@@ -38,6 +38,8 @@
     "check-host": 1,
     "check-host --self-test": 1,
     "wasmtk --self-check": 1,
+    "check-headers": 1,
+    "check-headers --self-test": 1,
     "pncheck (plain, by hand)": 355,
     "pncheck --n5 (by hand)": 344,
     "golden_wat_tests.ts --record (by hand)": 127,

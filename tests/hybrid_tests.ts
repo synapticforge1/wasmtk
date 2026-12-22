@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Unit tests for the `wasmtk hybrid` parser/runner — focused on the context-aware
  * scanners: findCloseBrace (string/comment-aware body extraction) and

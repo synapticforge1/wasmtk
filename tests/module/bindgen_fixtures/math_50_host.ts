@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 // auto-generated host runner for math_50 bindgen test
 import { loadModule } from "./math_50.bindings.ts";

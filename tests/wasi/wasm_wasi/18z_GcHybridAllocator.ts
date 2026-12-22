@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14 GC: HYBRID allocator (segregated buckets + batch coalescing).
 //
 // Replaces the LIFO+splitting free list with a three-tier hybrid (cmem/dynrt-design.md):

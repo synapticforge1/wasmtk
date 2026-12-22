@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-exit: 3  (Deno.exit(N) → WASI proc_exit(N) must exit N, silently — parity with wasmtime)
 // Regression for 2026-09-28: `wasmtk run` recognised only proc_exit(0); any other code exited 1
 // with a spurious "❌ Run error: RuntimeError: exit:N". Output before the exit is still compared.

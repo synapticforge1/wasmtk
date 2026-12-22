@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * scripts/check-host.ts — the `host` gate (workspace letter H39, owner 2026-11-19).
  *

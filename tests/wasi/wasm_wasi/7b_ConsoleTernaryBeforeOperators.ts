@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12 sw03 (2026-09-29): a top-level ternary in a console argument is decided BEFORE any operator
 // split. The conditional binds looser than `+`, `===`, `&&`, but the `+` concat split ran first and
 // cut `ok ? "pass" : "fail: " + msg` at the `+` inside the else branch: `pass` printed `passboom`.

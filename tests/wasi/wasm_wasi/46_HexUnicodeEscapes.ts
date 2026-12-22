@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 46 — Hex escape sequences in string literals.
 // Tests \xHH escape processing. (\uHHHH is covered via allocation path.)
 

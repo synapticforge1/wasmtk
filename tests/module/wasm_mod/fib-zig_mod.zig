@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 export fn fib(n: u32) u32 {
     var num: u32 = n;
     var a: u32 = 0;

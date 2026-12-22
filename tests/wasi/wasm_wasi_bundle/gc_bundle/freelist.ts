@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // GC Part 2 — free-list allocator: __free returns a block to the free list, __malloc first-fits it
 // before bumping. Verifies a freed block is reused (and the bump cursor doesn't advance).
 type i32 = number;

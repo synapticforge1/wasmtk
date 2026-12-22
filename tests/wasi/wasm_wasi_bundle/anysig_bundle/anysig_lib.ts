@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // #14 follow-up — a modc library with `any`-signature functions, marshalled host↔core by bindgen.
 type i32 = number;
 type f64 = number;

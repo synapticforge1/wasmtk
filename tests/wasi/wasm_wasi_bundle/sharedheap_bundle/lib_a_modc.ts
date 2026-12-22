@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 18.5 stress test — library A (compiled via modc)
 //
 // Allocates a dynamic i32[] at runtime via push() and returns its length.

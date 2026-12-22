@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw129, sw130 (silent, found 2026-10-23; the same on main). sw129: a class method named `push`,
 // called as a statement on an instance, was compiled as an ARRAY push onto the object's memory
 // (`s.push(7)` printed `0 0` for `9 2`). sw130: `unshift` on a string array APPENDED (`a,b,c` was

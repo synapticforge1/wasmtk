@@ -6,7 +6,14 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-15, latest: the stale capability bytes re-embedded, the typed runtime traps (owner,
+> **2026-12-22, latest: letter H49 (headers on every own source, notices), on
+> `fix/h49-attribution-2026-12-22`: every run passed, in lanes (run-times.md).** wasi **545/545** ·
+> golden **604** / 0 (2 re-recorded: refusals naming a line, moved by 2) · cross-check 497 modules on
+> baseline · mod **65** (new: `vector2d_wat_mod`) · check-headers new, 840 files. **Found: the marker
+> readers looked at a file's first 10 or 40 lines**, so the header cut steps off 18j and 18f, and 18j
+> passed on an empty program (on main its last two steps never ran either). They read the whole file now.
+
+> **2026-12-15: the stale capability bytes re-embedded, the typed runtime traps (owner,
 > "Trap, no throw"), on `fix/caps-bytes-2026-12-15`, full gate (g10), then wasi and golden again
 > (g11): every run passed.** New suite `caps_bytes_tests.ts` **19** (3 / 3 mutants killed) · wasi
 > **545/545** (g10 failed 1: `18zz_LibraryRangeErrorCaught` was `@typed-runtime`, so it trapped;

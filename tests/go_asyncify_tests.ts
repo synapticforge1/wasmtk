@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * go_asyncify_tests.ts — Goroutine Go with NO external binaryen
  *

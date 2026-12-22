@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 52.9 — String.fromCodePoint(n): UTF-8 encode code point(s) into a string.
 // NOTE: multi-byte code points are compared by printed bytes only — wasic .length is the UTF-8
 // byte count while TS .length is UTF-16 code units, so .length is only checked on ASCII results.

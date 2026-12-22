@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // HTTP servers are not available in WASI.
 // Demonstrates the handler functions used to serve /hello and /headers routes.
 

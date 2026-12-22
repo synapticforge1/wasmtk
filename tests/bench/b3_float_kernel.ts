@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Benchmark (number model item 8): a float kernel — Mandelbrot escape counts over a grid; f64
 // arithmetic with i32 loop indices. The same under both layouts if inference keeps the indices.
 type i32 = number;

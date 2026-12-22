@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 39 — combined: realistic jstyper-converted utility functions
 // Covers i32, f64, bool, recursive functions, loops — all converted from JS-style bodies
 import { i32, f64 } from "../../../src/wasmath.ts";

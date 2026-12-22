@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw231 (2026-12-15): a method, or `.length`, on an array LITERAL is the same call on a variable
 // holding it. Declared as `const r: number[] = [1, 2].map(f)`, the literal was kept and the call
 // dropped: `map`, `filter` and `sort` gave the literal back unchanged, and `reduce`, `some`,

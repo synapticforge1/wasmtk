@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 const nums: number[] = [2, 3, 4];
 let sum: number = 0;
 for (let idx: number = 0; idx < nums.length; idx++) {

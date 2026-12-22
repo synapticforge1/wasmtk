@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Gaps listed with sw238-sw242 (2026-12-15): a for…of over a method's result or a literal was
 // refused ("Unsupported statement: const v of xs.slice(1)"), and so was a member of a call's
 // result, `mk().map(f)` / `mk().length`. The value is bound to a temporary first, evaluated once

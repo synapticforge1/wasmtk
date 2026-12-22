@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Self-checking driver for the relocateDataPtrs arithmetic-constant fix. modByInRange does `x % 271`,
 // and 271 lands INSIDE the library's static-data range [260, ~301) (the banner string). The old
 // merge heuristic relocated EVERY in-range i32.const, corrupting the modulo divisor (271 -> 531) and

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // VariableShadowing.ts
 // Tests that a closure captures its outer variable even when other locals
 // with different names hold different values in the same scope.

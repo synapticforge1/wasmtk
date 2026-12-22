@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw219, sw235 and sw236 (2026-12-15): console.log of an array a program holds but has not named.
 // - sw219: an array FIELD of a class instance or an interface value, `b.items`, printed the heap
 //   address (`268`); `console.log(b)` was right. Every element kind, alone and among others.

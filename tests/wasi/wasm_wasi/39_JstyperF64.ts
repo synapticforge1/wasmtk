@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 39 — jstyper number→f64 mapping output
 // Represents typed .ts produced by: wasmtk jstyper numbertypes.js
 // (numbertypes.d.ts uses `number` type which jstyper maps to f64)

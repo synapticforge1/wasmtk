@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * wasMath L2 battery: every wasMath function called from a real PROGRAM, compiled by
  * `wasmtk wasic` and run, against the same program run by Deno.

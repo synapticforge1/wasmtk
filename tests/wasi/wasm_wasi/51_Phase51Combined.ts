@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 51 combined: instanceof in an inheritance hierarchy — runtime tag check, narrowing in
 // an if/else-if chain, instanceof in a boolean variable, instanceof inside a logical expression,
 // and instanceof of a base-typed array element.

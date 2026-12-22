@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 31 — Combined test: Int32Array, Float64Array, Uint8Array together
 import { i32, f64 } from "../../../src/wasmath.ts";
 

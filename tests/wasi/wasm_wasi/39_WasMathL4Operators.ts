@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasMath L4 (2026-10-13): the operator bugs, each the same in Deno and in wasm.
 //   ld29: `x | 0` (and every bitwise operator) applies ToInt32 to a float: it TRAPPED out of range
 //   ld31: bigint `&` `|` `^` `<<` `>>` built an invalid module (i32 ops handed an i64); shifts follow

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * rust_tests.ts — Rust producer (`src/rustwasic.ts`) end to end
  *

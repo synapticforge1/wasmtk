@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Recursion, generators, destructuring, spread, template literals — all interpreted.
 function fact(n) {
   return n <= 1 ? 1 : n * fact(n - 1);

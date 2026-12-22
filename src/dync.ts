@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * @module dync
  * @description Full-dynamic-compile entry — the `javyc` replacement (#14 Route A, 2h).

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-fail: compile
 // #14 Route A 2e.7b — the `var`→`let` gate HARD-ERRORS on a loop variable captured by a closure.
 // `for (var i …)` shares ONE binding across iterations (all closures see the final value); rewriting to

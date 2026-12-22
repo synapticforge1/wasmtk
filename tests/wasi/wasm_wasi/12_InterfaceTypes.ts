@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase_12_InterfaceTypes.ts
 import { i32 } from "../../../src/wasmath.ts";
 

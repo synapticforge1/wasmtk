@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // wasmtk own dynamic runtime — #14.3.1: the wasic `any` type + auto-merge foundation
 // (design + log in cmem/dynrt-design.md "Increment 3").
 //

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * tool_rows_tests.ts — the silent TOOL rows of audit round 2 (2026-10-19).
  *

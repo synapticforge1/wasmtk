@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * scripts/check_privacy_gate.ts — self-test of `scripts/check-privacy.ts` (letter H37 (b),
  * 2026-11-20). Each case is a line the gate must refuse or must pass; the synthetic secrets below

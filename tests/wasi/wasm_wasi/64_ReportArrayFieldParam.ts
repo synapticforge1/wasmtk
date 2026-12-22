@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // deno-fmt-ignore-file
 // Report issue 4 (HIGH): an array-typed interface field accessed via a function PARAMETER —
 // `p.origin.length` / `p.origin[i]` — was "Unsupported expression". Root cause also included struct

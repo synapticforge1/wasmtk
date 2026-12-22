@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12 rows fixed 2026-10-15:
 //   sw30  an array literal as a call's argument inside console.log, `t([1, 2, 3])`, was refused
 //         (the declaration from the parameter, `const d: i32[] = xs`, was already right)

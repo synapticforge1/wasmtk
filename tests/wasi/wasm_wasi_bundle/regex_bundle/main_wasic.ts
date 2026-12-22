@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Shared-heap driver for the RegExp stdlib capability (brief §5/§7-#3, fifth/final Tier-1).
 //
 // Imports the modc-compiled regex matcher. RegExp is a *leaf*: the pattern and text are

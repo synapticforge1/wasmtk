@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // ld116 / ld117 (H12 audit round 3; fixed 2026-12-15): forms that built an invalid module or
 // trapped: an omitted optional string parameter (`string.const`), a rest parameter's arguments in
 // an expression (passed one by one), a reduce callback that takes the index (a signature-mismatch

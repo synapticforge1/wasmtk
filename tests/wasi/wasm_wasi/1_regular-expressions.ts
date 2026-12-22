@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // A string index is an integer (owner, 2026-10-15): the counters were `number`, so `s[i]` indexed
 // with a float, now a compile error.
 import { i32 } from "../../../src/wasmath.ts";

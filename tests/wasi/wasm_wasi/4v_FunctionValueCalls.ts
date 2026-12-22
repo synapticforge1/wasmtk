@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw241, sw242 and the gaps listed with them (2026-12-15). A string function value in a
 // concatenation or a template, `f(s) + "!"`, was an invalid module; a callback capturing a loop
 // counter or a for…of binding was "Unsupported expression: i"; a call of what a call returns,

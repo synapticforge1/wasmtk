@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * upstream-link.ts — generate `deno.upstream.json`, a throwaway config that points EVERY binaryang
  * specifier at the LOCAL `upstream/binaryang` checkout instead of the pinned JSR release.

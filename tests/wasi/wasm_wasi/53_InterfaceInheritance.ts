@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 53 — Multi-level interface inheritance (>2 deep), declaration-order independent.
 // parseStructs now collects all interface / object-type declarations and builds them in
 // dependency order, so a derived interface declared BEFORE its base still inherits every field

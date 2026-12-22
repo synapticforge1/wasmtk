@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // SHA256 hash is not computable at runtime in wasic TypeScript (no crypto API).
 // The hash of "sha256 this string" is pre-computed and hard-coded below.
 

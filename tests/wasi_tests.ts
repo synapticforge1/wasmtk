@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * wasi_tests.ts
  *
@@ -140,30 +142,30 @@ function normalizeOutput(s: string): string {
 }
 
 /**
- * Reads the first 10 lines of a .ts file for a `// @allow-output-diff[: reason]` marker. Tests
+ * Reads a .ts file for a `// @allow-output-diff[: reason]` marker. Tests
  * whose wasic semantics legitimately diverge from native-TS execution (e.g. zero-sentinel
  * destructuring defaults, float-formatting precision) opt out of run-ts vs run-wasm comparison.
  */
 async function readAllowOutputDiff(tsPath: string): Promise<boolean> {
   try {
     const text = await Deno.readTextFile(tsPath);
-    for (const line of text.split("\n").slice(0, 10)) {
-      if (/\/\/\s*@allow-output-diff\b/.test(line)) return true;
+    for (const line of text.split("\n")) {
+      if (/^\s*\/\/\s*@allow-output-diff\b/.test(line)) return true;
     }
   } catch { /* ignore */ }
   return false;
 }
 
 /**
- * Reads the first 10 lines of a .ts file and returns any steps listed in a
+ * Reads a .ts file and returns any steps listed in a
  * "// @expect-fail: compile, run-ts, run-wasm" comment as a Set.
  */
 async function readExpectedFailures(tsPath: string): Promise<Set<string>> {
   const expected = new Set<string>();
   try {
     const text = await Deno.readTextFile(tsPath);
-    for (const line of text.split("\n").slice(0, 10)) {
-      const m = line.match(/\/\/\s*@expect-fail\s*:\s*(.+)/);
+    for (const line of text.split("\n")) {
+      const m = line.match(/^\s*\/\/\s*@expect-fail\s*:\s*(.+)/);
       if (m) {
         for (const step of m[1].split(",")) expected.add(step.trim());
         break;
@@ -174,15 +176,15 @@ async function readExpectedFailures(tsPath: string): Promise<Set<string>> {
 }
 
 /**
- * Reads the first 10 lines of a .ts file and returns N from a "// @expect-exit: N" comment (the
+ * Reads a .ts file and returns N from a "// @expect-exit: N" comment (the
  * exit code both run steps must produce), or 0 if absent. For programs that die on purpose, e.g.
  * an uncaught throw, which exits 1 at parity with wasmtime.
  */
 async function readExpectExit(tsPath: string): Promise<number> {
   try {
     const text = await Deno.readTextFile(tsPath);
-    for (const line of text.split("\n").slice(0, 10)) {
-      const m = line.match(/\/\/\s*@expect-exit\s*:\s*(\d+)/);
+    for (const line of text.split("\n")) {
+      const m = line.match(/^\s*\/\/\s*@expect-exit\s*:\s*(\d+)/);
       if (m) return Number(m[1]);
     }
   } catch { /* ignore unreadable files */ }
@@ -190,7 +192,7 @@ async function readExpectExit(tsPath: string): Promise<number> {
 }
 
 /**
- * Reads the first 10 lines of a .ts file and returns the path from a
+ * Reads a .ts file and returns the path from a
  * "// @modc-prereq: path/to/library.ts" comment, or null if absent.
  *
  * Phase 18 WASM-import tests must pre-compile their library with `modc` before
@@ -199,8 +201,8 @@ async function readExpectExit(tsPath: string): Promise<number> {
 async function readModcPrereq(tsPath: string): Promise<string | null> {
   try {
     const text = await Deno.readTextFile(tsPath);
-    for (const line of text.split("\n").slice(0, 10)) {
-      const m = line.match(/\/\/\s*@modc-prereq\s*:\s*(.+)/);
+    for (const line of text.split("\n")) {
+      const m = line.match(/^\s*\/\/\s*@modc-prereq\s*:\s*(.+)/);
       if (m) return m[1].trim();
     }
   } catch { /* ignore unreadable files */ }
@@ -217,7 +219,8 @@ interface PipelineStep {
 }
 
 /**
- * Reads the first 40 lines of a .ts file looking for:
+ * Reads a .ts file looking for (every marker reader here takes the WHOLE file: a line limit
+ * dropped steps in silence, and the program then passed without them, 2026-12-22):
  *   // @test-pipeline          ← activates custom pipeline mode
  *   // @step <cmd> <args...>   ← one step in the pipeline
  *
@@ -228,12 +231,12 @@ interface PipelineStep {
 async function readTestPipeline(tsPath: string): Promise<PipelineStep[] | null> {
   try {
     const text = await Deno.readTextFile(tsPath);
-    const lines = text.split("\n").slice(0, 40);
-    if (!lines.some((l) => /\/\/\s*@test-pipeline\b/.test(l))) return null;
+    const lines = text.split("\n");
+    if (!lines.some((l) => /^\s*\/\/\s*@test-pipeline\b/.test(l))) return null;
 
     const steps: PipelineStep[] = [];
     for (const line of lines) {
-      const m = line.match(/\/\/\s*@step\s+(\S+)\s*(.*)/);
+      const m = line.match(/^\s*\/\/\s*@step\s+(\S+)\s*(.*)/);
       if (!m) continue;
       const subCmd = m[1];
       const rest = m[2]?.trim() ?? "";
@@ -323,8 +326,8 @@ async function startTestSuite() {
       // step F (owner, 2026-12-15: "Internal typed build"): a pipeline that builds or drives
       // wasmtk's OWN runtime libraries, written in the typed dialect (i32 pointers), runs with
       // the number model's aliases kept; not a user option
-      const typedEnv = (await Deno.readTextFile(tsPath)).split("\n").slice(0, 40)
-          .some((l) => /\/\/\s*@typed-runtime\b/.test(l))
+      const typedEnv = (await Deno.readTextFile(tsPath)).split("\n")
+          .some((l) => /^\s*\/\/\s*@typed-runtime\b/.test(l))
         ? { WASMTK_NUMBER_MODEL: "0" }
         : undefined;
       if (typedEnv) console.log(dim("  (typed runtime: WASMTK_NUMBER_MODEL=0)"));

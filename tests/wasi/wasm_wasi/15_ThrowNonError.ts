@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // H12 sw01 + sw33 (2026-09-29): every built-in Error constructor, a number, a numeric variable and a
 // boolean are all catchable, and the catch variable prints what native TS prints. Before the fix,
 // `throw new TypeError(..)` and `throw 42` compiled to proc_exit(0): no catch ran, nothing printed,

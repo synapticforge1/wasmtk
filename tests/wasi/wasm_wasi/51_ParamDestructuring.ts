@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Phase 51.3 — Destructuring in function parameters
 // f({ x, y }: Vec2) desugars to a struct-pointer param + `const { x, y } = __pd` binding.
 import { i32, f64 } from "../../../src/wasmath.ts";

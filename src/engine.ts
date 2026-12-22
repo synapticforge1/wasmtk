@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * engine.ts — say in plain words when the JavaScript engine, not the module, is the reason a
  * WebAssembly module was refused.

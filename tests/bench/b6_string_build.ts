@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Benchmark (number model item 8): string building — number-to-string and concatenation. Heap
 // bytes are never freed in typed code today (memory-model-design.md), so the size is moderate.
 type i32 = number;

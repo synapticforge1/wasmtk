@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // sw68 (2026-10-13): a console.log whose ARGUMENT calls a function that itself prints. The nested
 // line wrote the same cursor, buffer and iov area the outer line was being built in, so the outer
 // line lost what it had: `console.log("outer:", scale(4), "end")` printed `inner 40.25 end`.

@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // @expect-fail: compile
 // Audit round 2, sw77 (2026-10-19): a spread literal spreads array VARIABLES. Spreading another
 // expression (a call here) is refused at compile time with a message that names it ("a spread of

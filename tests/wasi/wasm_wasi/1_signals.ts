@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // OS signal handling is not available in WASI.
 // Demonstrates the expected output for a program that receives SIGINT (Ctrl-C).
 

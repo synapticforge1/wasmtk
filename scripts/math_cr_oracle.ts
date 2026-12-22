@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Reusable correctly-rounded (CR) oracle + double-double (dd) harness for the mathlib CR sweep.
 // See cmem/math-cr-sweep.md. Import these to validate a mathlib function's wasm output against the
 // IEEE-754 correctly-rounded reference. Add new-function oracles following the templates below.

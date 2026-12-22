@@ -1,3 +1,5 @@
+// Copyright (c) 2024 Jon Marcum
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // GC Part 3 — cell registry: every boxed value cell is recorded in a registry list so a future
 // mark-sweep (P4/P5) can enumerate all allocations. Verifies dynGcCellCount() tracks each allocation
 // and scales (20000 cells) without corruption — the regression that surfaced the merge mutable-global
