@@ -1,20 +1,19 @@
 # STATE: wasmtk
 
-Updated: 2026-12-22, letters C59 and H12 answered (owner: "please answer C59 and H12", "commit");
-the capability bytes (`5e0bc798`) on main since 2026-12-15
+Updated: 2026-12-22, letters C59 and H12 answered and pushed (owner: "please answer C59 and H12",
+"commit", "push"; main `fc3bf30c`); H49 found unanswered by wasmtk
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Branch: `main`; steps B–F, BG1, N3 and the compiler-bug fixes (items 4 and 5 too) and the re-embedded capability bytes merged; not released (4.0.0
-  waits on a "review"). `feat/number-model-f-2026-12-15` is contained in main, kept on GitHub
-  (not asked to delete)
+- Branch: `main`; steps B–F, BG1, N3, the compiler-bug fixes and the capability bytes merged; not released
+  (4.0.0 waits on a "review"). `feat/number-model-f-2026-12-15` is in main, kept on GitHub (not asked to delete)
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
-- Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.4.5, Node 24 through fnm
+- Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.5.0 (was 1.4.5 until 2026-12-22), Node 24 through fnm
 
 ## Now
-- Letters answered 2026-12-22 (workspace `letters/C59.md`, `H12.md`): C59 done on main (`ac03c832`);
-  H12: round 3's silent rows fixed, NOT converged (no round 4), Phase 1 still gated
+- Answered 2026-12-22, pushed: C59 (on main since `ac03c832`; binaryang done too; loader-js closes);
+  H12 (round 3's silent rows fixed, NOT converged: no round 4; Phase 1 still gated)
 - Capability bytes re-embedded, on main: the typed runtime traps, never throws (asked, chose "Trap,
   no throw"; design-decisions-9.md), so wazero runs dync; `caps_bytes_tests.ts` guards the bytes
 - Merged to main: items 4 and 5 (sw238-sw249; round 3's sw143-sw193, ld115-ld117; compiler-bugs.md)
@@ -42,7 +41,8 @@ the capability bytes (`5e0bc798`) on main since 2026-12-15
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md)
+2. ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md);
+   letter H49 (2026-12-11, attribution for tests, fixtures, binaries): not answered by wasmtk
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    the H38 pass; `--self-check` on linux-x64 (WSL)
 
