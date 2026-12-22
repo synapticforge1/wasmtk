@@ -191,7 +191,7 @@ there (`review-process.md`, `release-process.md`, `memory-guide.md`, `platforms.
 Owner-directed exceptions (the workspace's `working-rules.md` § Git: logged in both repos):
 - 2026-12-22 (owner: "please answer C59 and H12", then "commit"): this session COMMITTED in the
   workspace, one commit holding only the two answer bullets and the workspace's log line of it;
-  the other uncommitted workspace files were not touched or staged. Not pushed.
+  the other uncommitted workspace files were not touched or staged. Then pushed (owner: "push").
 
 ## Related files outside cmem
 
