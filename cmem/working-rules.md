@@ -212,7 +212,8 @@ Owner-directed exceptions (the workspace's `working-rules.md` § Git: logged in 
   the other uncommitted workspace files were not touched or staged. Then pushed (owner: "push").
 - 2026-12-22 (owner: "commit, and include the H49 answer in workspace"): one workspace commit holding
   only wasmtk's bullet in `letters/H49.md` and the workspace's log line of it. The other projects'
-  uncommitted answers in the same file were left unstaged.
+  uncommitted answers in the same file were left unstaged. Then pushed (owner: "push, and include the
+  workspace commit too").
 
 ## Related files outside cmem
 

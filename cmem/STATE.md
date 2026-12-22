@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
-Updated: 2026-12-22, letter H49 done on `fix/h49-attribution-2026-12-22`, committed there, not
-pushed (owner: "please answer H49", "commit"; scope "All, src too"); main is `b3272705`
+Updated: 2026-12-22, letter H49 done on `fix/h49-attribution-2026-12-22`, pushed there, not
+merged (owner: "please answer H49", "push"; scope "All, src too"); main is `b3272705`
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
