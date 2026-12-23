@@ -1844,6 +1844,11 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "9_Rows2DMethods": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "9_SharedArrayFields": {
     "wasmtime": "match",
     "wasmer": "match",
@@ -1855,6 +1860,21 @@
     "wazero": "match"
   },
   "9_SharedArrayRows": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_SiblingBlockLiterals": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_StringArrayElements": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_StringEnumArrays": {
     "wasmtime": "match",
     "wasmer": "match",
     "wazero": "match"

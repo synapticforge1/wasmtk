@@ -1460,7 +1460,8 @@ function parseSingleArg(
   // ── Phase 29: an identifier holding a STRING-ENUM value prints its member TEXT, not the
   // synthetic i32 tag it is stored as. Must precede the simple-identifier handler below, which
   // would emit it as a plain i32 (that is what printed `0` / `2` instead of `INFO` / `ERROR`).
-  if (_enumStrVarResolver && /^\w+$/.test(token)) {
+  // (`es[0]`, `o.e` and `es.join()` as well, sw268)
+  if (_enumStrVarResolver) {
     const es = _enumStrVarResolver(token);
     if (es) return [{ kind: "strexpr" as const, ptrWat: es.ptrWat, lenWat: es.lenWat }];
   }
@@ -3133,10 +3134,9 @@ function exprToWat(
   if (expr.startsWith("[") && expr.endsWith("]") && _strArrAlloc) {
     const inner = expr.slice(1, -1).trim();
     const elems = inner ? splitTopLevelArgs(inner) : [];
-    const allStrLits = elems.length > 0 && elems.every((e) => {
-      const t = e.trim();
-      return (t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"));
-    });
+    // (one literal each: `"a" + s + "b"` starts and ends with a quote too, sw267)
+    const allStrLits = elems.length > 0 &&
+      elems.every((e) => /^(["'])(?:\\[\s\S]|(?!\1)[^\\])*\1$/.test(e.trim()));
     if (allStrLits) {
       return `(i32.const ${_strArrAlloc(elems)})`;
     }
@@ -4073,7 +4073,11 @@ function exprToWat(
     // nullable local holding 0 printed `true` for `v === null` (2026-10-09, with sw51).
     if (
       (op === "===" || op === "!==" || op === "==" || op === "!=") &&
-      [lhs, rhs].some((s) => s === "null" || s === "undefined") && _exprFallbackResolver
+      [lhs, rhs].some((s) =>
+        s === "null" || s === "undefined" ||
+        // a 2D array's row, `r === m[0]`: two addresses, not a number (sw266)
+        (/^\w+\[[^\]]+\]$/.test(s) && arrayLookup?.(s.slice(0, s.indexOf("[")))?.is2D)
+      ) && _exprFallbackResolver
     ) {
       const r = _exprFallbackResolver(expr, locals);
       const widened = r ? widenNumeric(r.wat, r.type, expectedType) : null;
