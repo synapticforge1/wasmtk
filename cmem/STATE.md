@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
-Updated: 2026-12-23, sw251-sw256 fixed on `fix/compiler-bugs-sw251-2026-12-23` (owner: "I agree");
-every suite green, not merged; two patterns respelled for lint after the gate (rerun: golden, 38 wasi programs). sw250 is on main
+Updated: 2026-12-23, sw251-sw261 fixed on `fix/compiler-bugs-sw251-2026-12-23` (owner: "I agree", "fix
+sw257"); every suite green; not merged. sw250 and the compatibility self-test are on main
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -14,8 +14,8 @@ every suite green, not merged; two patterns respelled for lint after the gate (r
 ## Now
 - sw250: a function's own names hide the module's (compiler-bugs.md). `api-surface.json` was stale, so
   any `bump` would have refused: re-baselined, and `api-surface --check` is in the gate
-- sw251-sw256, all silent on main: an array grown through a parameter or a callback, module-level
-  nullables, and four found with them (compiler-bugs.md). OPEN, silent: sw257 (an array held by a field)
+- sw251-sw261, all silent on main: arrays shared through parameters, callbacks, fields and rows;
+  module-level nullables; tuples and literals (compiler-bugs.md). OPEN, silent, layout only: sw262
 - H49: a copyright + SPDX header on every own source file (`check-headers`, in the gate),
   `THIRD-PARTY-NOTICES.md`, two `PROVENANCE.md`; AssemblyScript's 4 built files removed, replaced by
   `vector2d_wat_mod`. H12 answered: NOT converged, Phase 1 still gated
@@ -43,7 +43,7 @@ every suite green, not merged; two patterns respelled for lint after the gate (r
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. sw257 (silent), then ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md)
+2. ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md), sw262
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    the H38 pass; `--self-check` on linux-x64 (WSL)
 

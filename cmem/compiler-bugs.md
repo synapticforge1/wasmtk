@@ -174,11 +174,37 @@ Owner: "I agree" (to fixing sw251 and sw252 before the 4.0.0 review). All silent
 - Tests: `9_SharedArrays`, `9_ReturnedSharedArray`, `9_SharedArrayFieldRefused`, `24_ModuleNullables`,
   `5e_KeywordLikeNames`. Mutants: 22, all killed.
 
-## OPEN, SILENT: sw257 (found 2026-12-23, on main too)
+## FIXED sw257-sw261 (2026-12-23, same branch)
 
-An array held by a FIELD and by a variable: `const o: Box = { items: x }`, then `x.push(…)` past its
-capacity: `o.items.length` is 8, Deno 22. Fields hold a bare pointer and are not in `planSharedArrays`;
-fix direction: read an array field through `$__arr_fwd` when its array can move elsewhere.
+Owner: "fix sw257". All silent, all on main.
+- **sw257, wider than first noted:** an array held by a SLOT (a field, a tuple's element, a row of a
+  2D array) and by a variable or another slot: once it outgrew its block, the other holder kept the old
+  one. `planSharedArrays` now has slot nodes: one per field NAME (whatever the object), one for all
+  rows. A load from a slot whose array can move goes through `$__arr_at` (`fieldLoadOp`;
+  `followRows` for rows). `nodesOf` reads an expression's holders (names, fields, rows, calls,
+  `c ? a : b`), which also fixed plain variables sw251 missed: `c ? x : y`, `return c ? a : b`,
+  `if (c) { y = x; }`, a parameter the callee returns.
+- Not shared: a local put in a slot as its last use (`const row = []; …; m.push(row)`, `lastUse`),
+  so building rows stays as fast as before.
+- **Pitfall:** the grouping is by name, the FOLLOWING must be by type: a number's local or field of the
+  same name must never go through `$__arr_fwd` (it reads memory at that number). `defOf` finds it.
+- An array field passed to a function that adds to it now works; sw251 refused it. A class's STATIC
+  array still is refused (`9_SharedArrayFieldRefused`).
+- sw258: `const m: i32[][] = [x, y]` had no rows, and `m[1] = x` was not stored as a row.
+- sw259: `t[0].length` of a tuple's array printed 132; a number[] taken out by `const [xs, n] = t` or
+  `const { v } = o`, or built by `return { v: [1, 2] }`, had 4-byte slots; a `string[]` element read
+  through a struct built at run time read address -3.
+- sw260: a tuple literal as an argument, `pr([4, 6])`, was built as an array.
+- sw261: a literal inside a literal's element, `sum([sum([1, 2]), 5])`, lost the outer pointer
+  (`keepArrTmps`).
+- Tests: `9_SharedArrayFields`, `9_SharedArrayRows`, `9_SharedArrayPaths` (one field name per way of
+  sharing: with one name for all, a missed link is hidden by another), `9_TupleArraysAndLiteralArgs`.
+  Mutants: 30, 29 killed; the last is the null check in `$__arr_fwd`, kept as a guard.
+
+## OPEN, SILENT: sw262 (found 2026-12-23, on main too)
+
+`console.log(m)` of a 2D number array prints one line, `[ [ 1, … ], [ 2 ] ]`; Deno breaks a row of more
+than 6 numbers, and a wide array, over lines. The values are right, the layout is not.
 
 ## OPEN, loud (found 2026-12-22 / 23, on main too)
 
@@ -189,6 +215,9 @@ fix direction: read an array field through `$__arr_fwd` when its array can move 
 - `a.sort(…)` on an array parameter ("Unknown function 'a.sort'"); a NAMED arrow capturing an array
   (`const add = (v) => { out.push(v); }`); `} else f();` after a block; `[...x].length` and
   `f(f(x)).length` in console.log.
+- `m.forEach((row: i32[]) => …)` on a 2D array traps ("function signature mismatch"); `m.pop()!` into
+  a row is an invalid module; `const [r0, r1] = m`; `bs[1].items.push(v)`; `o.items[0] = v`;
+  `o.items.length` in a function when `o` is a top-level object; `for (const v of o.items)`.
 
 ## OPEN (found 2026-12-15, with audit round 3)
 

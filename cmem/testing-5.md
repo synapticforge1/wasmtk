@@ -4,6 +4,7 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 - Conventions
 - Single-test quick loop
+- Older pass counts (moved from testing-2.md)
 
 ## Conventions
 
@@ -69,4 +70,16 @@ wasmtk wasic tests/wasi/wasm_wasi/MyTest.ts && wasmtk run tests/wasi/wasm_wasi/M
 # For a capability: wasmtk modc <lib> ; wasmtk wasic <driver> ; wasmtk run <driver>.wasm
 ```
 
+## Older pass counts (moved from testing-2.md)
 
+> **2026-12-15: step F (N5 the default; the typed runtime internal), full gate GREEN on
+> `feat/number-model-f-2026-12-15` (`04d6a50e`), through `bun scripts/gate.ts` (26 min, every run under its
+> usual time).** wasi **528/528** (30_ ×2 and 5h_ renamed and rewritten; 44 `@typed-runtime`
+> pipelines built typed) · golden **587** / 0 (321 re-recorded: no entry flipped success; the
+> change is N6, an `i32` export is `f64`; the typed pipelines unchanged; 3 renamed) · wast 64,506 /
+> 0 / 22 ALL CLEAN · cross-check **1431** (re-baselined for the renames only) · typed_decl **48**
+> (21 retired refusals now ACCEPTED, each = Deno) · tool_rows 61 (2 rows to JS results) · bindgen
+> 151 · wasmath_lower 199 exact under N5 (was 28 invalid modules) · host gate green · pncheck plain
+> **450 / 462**, `--n5` **466 / 479** (the misses are deliberate refusals and sw222) · 4 / 5
+> mutants killed; M2 (a promote of a wasMath f32 result) was equivalent, so the promote was
+> removed. The typed runtime's build is byte-identical to main's compiler (a HEAD worktree).

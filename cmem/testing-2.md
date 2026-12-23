@@ -2,11 +2,17 @@
 
 Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Sections:
 
+- (step F's counts of 2026-12-15 are in testing-5.md)
 - Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-23, latest: sw251-sw256 (arrays shared through parameters and callbacks; module-level
+> **2026-12-23, latest: sw257-sw261 (arrays held by fields, rows and tuples), same branch: every run
+> passed, in lanes.** wasi **556/556** (+4) · golden **615** / 0 (5 re-recorded, read; 4 new) · cross-check **506** modules, 1509 (+12) · 29 / 30
+> mutants killed (the last, a null guard, kept). Twelve wasi shards beside the other suites overloaded
+> the machine (596 s against 7 min for 8): keep to 8.
+
+> **2026-12-23: sw251-sw256 (arrays shared through parameters and callbacks; module-level
 > nullables), on `fix/compiler-bugs-sw251-2026-12-23`: every run passed, in lanes.** wasi **552/552**
 > (+5) · golden **611** / 0 (2 re-recorded, read whole; the harness now strips its temp folder, which
 > an assembly error names) · cross-check **502** modules, 1497 (+12) · 22 / 22 mutants killed. Once,
@@ -55,18 +61,6 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 > console twin's typed-`if` reader, a top-level-arrow scan), the third (a parameter of the name is
 > no use) kept: golden kills it (`main_env`'s `env`). A first wasi run
 > failed 8 (the sw226 promotion took class instances and a bare assignment): fixed, then green.
-
-> **2026-12-15: step F (N5 the default; the typed runtime internal), full gate GREEN on
-> `feat/number-model-f-2026-12-15` (`04d6a50e`), through `bun scripts/gate.ts` (26 min, every run under its
-> usual time).** wasi **528/528** (30_ ×2 and 5h_ renamed and rewritten; 44 `@typed-runtime`
-> pipelines built typed) · golden **587** / 0 (321 re-recorded: no entry flipped success; the
-> change is N6, an `i32` export is `f64`; the typed pipelines unchanged; 3 renamed) · wast 64,506 /
-> 0 / 22 ALL CLEAN · cross-check **1431** (re-baselined for the renames only) · typed_decl **48**
-> (21 retired refusals now ACCEPTED, each = Deno) · tool_rows 61 (2 rows to JS results) · bindgen
-> 151 · wasmath_lower 199 exact under N5 (was 28 invalid modules) · host gate green · pncheck plain
-> **450 / 462**, `--n5` **466 / 479** (the misses are deliberate refusals and sw222) · 4 / 5
-> mutants killed; M2 (a promote of a wasMath f32 result) was equivalent, so the promote was
-> removed. The typed runtime's build is byte-identical to main's compiler (a HEAD worktree).
 
 > **2026-12-14: N3's option result (an exported `number | undefined` result is WIT
 > `option<f64>`), full gate GREEN on `feat/number-model-n3c-2026-12-14` (`08938ef0`, merged `9b14f67e`).** wasi
