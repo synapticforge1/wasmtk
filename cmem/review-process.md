@@ -94,7 +94,7 @@ call in `src/host.ts`, settings tagged with their platform ID there).
   `cmem/local/`, `.claude/`, `CLAUDE.md` refused when tracked.
 - **Host:** `deno task check-host` (self-test `--self-test`); **memory size:** `deno task check-cmem`.
 - **API surface:** `deno task api-surface --check`; the compatibility gate `--verify-release`
-  (self-test `scripts/check_compat_gate.ts`: 4 stale cases since v3.0.0, next-work.md).
+  (self-test `scripts/check_compat_gate.ts`: 21 cases; commit the snapshot first).
 - **Release tooling:** `scripts/check_release.ts`, `scripts/check_publish_workflow.ts`.
 - **Reference suites:** the full gate (workflow.md); `scripts/check_try_table_oz.ts`.
 - **Licences:** `deno task check-licences`.
