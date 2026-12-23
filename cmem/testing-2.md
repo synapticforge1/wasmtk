@@ -2,31 +2,51 @@
 
 Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Sections:
 
+- (step F's counts of 2026-12-15 are in testing-5.md)
 - Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-22/23, latest: sw250 and the compatibility self-test, on
-> `fix/compat-gate-shadow-2026-12-22`: every run passed, in lanes.** wasi **547/547** (+2
-> `5e_Shadowed*`) · golden **606** / 0 (5 re-recorded, read whole: 4 a renamed block variable; in
-> `5e_BlockScopedDeclarations` the old recording HELD the bug, `main` printing the module's `x`) ·
-> cross-check **498** modules, 1485 · `api-surface --check` new in the gate · self-test 21 / 21.
+> **2026-12-23, latest: holes are `undefined` (owner: "Full A"; sw277, sw278), same branch:
+> every run passed, in lanes.** wasi **571/571** (+1) · golden **630** / 0 (106 re-recorded,
+> read by shape; 1 new) · cross-check **519** modules, 1548 (+3) · 11 / 11 mutants killed. The first
+> run failed two ways, both real: `4q_` printed `-0` as `0`, and wazero rejected the new program
+> (`new Array(n)` throws). An earlier golden pass caught a program newly refused (`9_Rows2DMethods`).
 
-> **2026-12-22: letter H49 (headers on every own source, notices), on
-> `fix/h49-attribution-2026-12-22`: every run passed, in lanes (run-times.md).** wasi **545/545** ·
-> golden **604** / 0 (2 re-recorded: refusals naming a line, moved by 2) · cross-check 497 modules on
-> baseline · mod **65** (new: `vector2d_wat_mod`) · check-headers new, 840 files. **Found: the marker
-> readers looked at a file's first 10 or 40 lines**, so the header cut steps off 18j and 18f, and 18j
-> passed on an empty program (on main its last two steps never ran either). They read the whole file now.
+> **2026-12-23: sw275, sw270, sw273, sw276 (element stores append; tuple strings; print
+> after the arguments; a string field returned in a branch), same branch.** wasi
+> **570/570** (+4) · golden **629** / 0 (40 re-recorded, read by shape and 8 line by line; 4 new) ·
+> cross-check **518** modules, 1545 (+12) · 10 / 13 mutants killed (3 redundant, compiler-bugs-1c.md).
+> The first run of step 2 failed for want of memory: 11 "match → reject", 33 "V8 could not run it"
+> and one golden shard "out of memory: Zone", on unrelated programs. Step 2 run alone: clean. A
+> reject on a program the change cannot touch means rerun that step alone before believing it.
 
-> **2026-12-15: the stale capability bytes re-embedded, the typed runtime traps (owner,
-> "Trap, no throw"), on `fix/caps-bytes-2026-12-15`, full gate (g10), then wasi and golden again
-> (g11): every run passed.** New suite `caps_bytes_tests.ts` **19** (3 / 3 mutants killed) · wasi
-> **545/545** (g10 failed 1: `18zz_LibraryRangeErrorCaught` was `@typed-runtime`, so it trapped;
-> rewritten as a user's N5 library with a bigint check, BG1's same throw path, data-less) · golden
-> **604** / 0 (51 pipe entries re-recorded, every line read: throw → `unreachable` in the typed
-> runtime; the sw119 checks in the 3 programs on the embedded bytes; 18zz) · dync_cross_runtime 3/3
-> (wazero runs dync again; 0/3 with the throwing bytes) · every other suite at its count.
+> **2026-12-23: sw269, sw274 (a literal is a new object each time; default literal
+> arguments), same branch: every run passed, in lanes (11 min).** wasi **566/566** (+2) · golden **625** /
+> 0 (60 re-recorded, read: a constant address became a copy's pointer; 2 new) · cross-check **514** modules,
+> 1533 (+6) · 25 / 25 mutants killed. A `throw` in a corpus program loses wazero (no exceptions): keep
+> it out of one that is not about exceptions.
+
+> **2026-12-23: sw265-sw268, sw271, sw272 (2D arrays' methods, string and enum array
+> elements), same branch: every run passed, in lanes (12 min).** wasi **564/564** (+5) · golden **623** / 0
+> (7 re-recorded, read; 5 new) · cross-check **512** modules, 1527 (+12) · 29 / 29 mutants killed.
+> `wasmath_lower` took 4.0 min beside wasi's 8 shards (usual 59 s): slow, not hung.
+
+> **2026-12-23: sw262-sw264 (2D arrays printed as Deno does, returned literals, module-level
+> arrays), same branch: every run passed, in lanes.** wasi **559/559** (+3) · golden **618** / 0 (4
+> re-recorded, read; 3 new) · cross-check **508** modules, 1515 (+6) · 18 / 18 mutants killed. `--help`
+> on `gate.ts` or the cross-check STARTS a full run: they read no such flag.
+
+> **2026-12-23: sw257-sw261 (arrays held by fields, rows and tuples), same branch: every run
+> passed, in lanes.** wasi **556/556** (+4) · golden **615** / 0 (5 re-recorded, read; 4 new) · cross-check **506** modules, 1509 (+12) · 29 / 30
+> mutants killed (the last, a null guard, kept). Twelve wasi shards beside the other suites overloaded
+> the machine (596 s against 7 min for 8): keep to 8.
+
+> **2026-12-23: sw251-sw256 (arrays shared through parameters and callbacks; module-level
+> nullables), on `fix/compiler-bugs-sw251-2026-12-23`: every run passed, in lanes.** wasi **552/552**
+> (+5) · golden **611** / 0 (2 re-recorded, read whole; the harness now strips its temp folder, which
+> an assembly error names) · cross-check **502** modules, 1497 (+12) · 22 / 22 mutants killed. Once,
+> unexplained: golden `main_gchybrid` differed in one run under load, never in 6 repeats.
 
 > **2026-12-15: items 4 and 5 (sw238-sw249; H12 round 3's silent rows sw143-sw193 and
 > ld115-ld117), on `fix/compiler-bugs-sw238-2026-12-15`, `bun scripts/gate.ts` (g8), then the
@@ -49,18 +69,6 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 > console twin's typed-`if` reader, a top-level-arrow scan), the third (a parameter of the name is
 > no use) kept: golden kills it (`main_env`'s `env`). A first wasi run
 > failed 8 (the sw226 promotion took class instances and a bare assignment): fixed, then green.
-
-> **2026-12-15: step F (N5 the default; the typed runtime internal), full gate GREEN on
-> `feat/number-model-f-2026-12-15` (`04d6a50e`), through `bun scripts/gate.ts` (26 min, every run under its
-> usual time).** wasi **528/528** (30_ ×2 and 5h_ renamed and rewritten; 44 `@typed-runtime`
-> pipelines built typed) · golden **587** / 0 (321 re-recorded: no entry flipped success; the
-> change is N6, an `i32` export is `f64`; the typed pipelines unchanged; 3 renamed) · wast 64,506 /
-> 0 / 22 ALL CLEAN · cross-check **1431** (re-baselined for the renames only) · typed_decl **48**
-> (21 retired refusals now ACCEPTED, each = Deno) · tool_rows 61 (2 rows to JS results) · bindgen
-> 151 · wasmath_lower 199 exact under N5 (was 28 invalid modules) · host gate green · pncheck plain
-> **450 / 462**, `--n5` **466 / 479** (the misses are deliberate refusals and sw222) · 4 / 5
-> mutants killed; M2 (a promote of a wasMath f32 result) was equivalent, so the promote was
-> removed. The typed runtime's build is byte-identical to main's compiler (a HEAD worktree).
 
 > **2026-12-14: N3's option result (an exported `number | undefined` result is WIT
 > `option<f64>`), full gate GREEN on `feat/number-model-n3c-2026-12-14` (`08938ef0`, merged `9b14f67e`).** wasi
@@ -137,22 +145,6 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 > 0 findings; self-test 26 cases + 4 mutants · `wasmtk --self-check` every step ok (installed
 > CLI, win-x64) · every other suite at its count. Mutant: the device mapping off → outpath's NUL
 > case and the self-check FAIL (os error 87). Run order: workflow.md § The full gate, step 2d.
-
-> **2026-11-20: binaryang 4.0.0 → 4.1.1 pinned, full gate GREEN, NOTHING moved, as predicted**
-> (4.1.0: CLI device writes, `--self-check`; 4.1.1: an `-O2`+ RemoveUnusedBrs fix that only changes
-> modules it used to refuse, and the validator refusing more than one supertype). Counts identical
-> to 2026-11-18 below: wasi 509/509 · golden 568 byte-identical · wast 64,506 / 0 / 16 ALL CLEAN ·
-> cross-check 1374 · `-Oz` guard 42 / 42 · go 7 / 7 / 12 · every other suite at its count.
-
-> **2026-11-18: binaryang 2.2.0 → 4.0.0 pinned, full gate GREEN, ONE number moved, as predicted**
-> (2.2.2's `delegate` depth check): wast `legacy/try_delegate.wast` accepted-invalid 1 → 0, so
-> `KNOWN_ACCEPTED_INVALID` is now empty; wast 64,506 / 0 / 16 ALL CLEAN. Everything else
-> unchanged: wasi **509/509** · golden-WAT **568** byte-identical (also run on 2.2.0 just before the
-> pin: 568, 0 diverged) · `-Oz` guard 42 / 42 · cross-check **1374** on baseline · go 7 / 7 / 12 ·
-> merge_layout 17 · tool_rows 37 · outpath 14 · witgen 24 · typed_decl 50 · bindgen 142 · mod 55 ·
-> hybrid + wasmmerge_guard 17 · wasMath L1 151 / L2 199 exact · zig 20 · rust 10 · every other
-> suite green. 3.0.x's optimizer fixes (tail-call inlining, SimplifyLocals in a `try`) moved no
-> golden; 4.0.0's 256-level nesting limit and refusals met nothing in the corpus.
 
 > ### EVERY suite in the repo is green (2026-07-30, re-measured on the v2.0.0 tree) — full roster
 >

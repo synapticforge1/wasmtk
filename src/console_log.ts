@@ -656,6 +656,31 @@ function closesAtEnd(token: string, open: number): boolean {
 const USER_CALL =
   /\(call \$(?!__)|\(call_indirect\b|\(call \$__(?:dynarr_(?:pop|shift|push|unshift|splice|sort|reverse|fill|copywithin)|ta_(?:fill|set))/i;
 
+/** The text of a whole object or array, as `inspectSegment` builds it (it ends by keeping the
+ *  length). */
+const INSPECT_TEXT =
+  /^\(block \(result i32\) .*\(call \$__insp_.*\(local\.set \$__str_op_len\)\)$/s;
+
+/** Each inspect writer's first argument, the object it prints, replaced by `f` of it. A constant
+ *  address stays; `$__insp_put` and `$__insp_list` take the table of an array literal instead. */
+function mapInspectTargets(wat: string, f: (target: string) => string): string {
+  let out = "", from = 0;
+  for (const m of wat.matchAll(/\(call \$__insp_(?!put\b|list\b)[\w$]+ /g)) {
+    const open = m.index + m[0].length;
+    if (open < from || wat[open] !== "(") continue;
+    let depth = 0, end = open;
+    for (; end < wat.length; end++) {
+      if (wat[end] === "(") depth++;
+      else if (wat[end] === ")" && --depth === 0) break;
+    }
+    const target = wat.slice(open, end + 1);
+    if (/^\(i32\.const -?\d+\)$/.test(target)) continue;
+    out += wat.slice(from, open) + f(target);
+    from = end + 1;
+  }
+  return out + wat.slice(from);
+}
+
 /**
  * sw68: when an argument calls a user function, every expression argument is evaluated, in order,
  * into a `$__clt_<type>_<n>` temporary BEFORE the line is built (`pre`), and its segment reads the
@@ -682,7 +707,7 @@ function hoistCallingArgs(segments: LogSegment[]): { segments: LogSegment[]; pre
     pre.push(`(local.set ${name} ${w})`);
     return `(local.get ${name})`;
   };
-  const out = segments.map((s): LogSegment => {
+  const out = segments.map((s, at): LogSegment => {
     // An expression whose top operator is `>>>` is JavaScript's UNSIGNED 32-bit value (0 … 2³²−1):
     // printed as the number it is, not as the signed i32 it is held in (`(-1) >>> 0` printed -1;
     // review B5, 2026-11-20). A variable DECLARED i32 keeps the declared type's semantics.
@@ -698,8 +723,20 @@ function hoistCallingArgs(segments: LogSegment[]): { segments: LogSegment[]; pre
         return { ...s, wat: tmp("i64", s.wat) };
       case "f64expr":
         return { ...s, wat: tmp("f64", s.wat) };
-      case "joinarr":
-        return { ...s, arrWat: tmp("i32", s.arrWat) };
+      case "joinarr": {
+        // The text is `join`'s NOW, but it is written after every argument has run: when a later
+        // one can change the array, a copy is joined (`console.log(y.join(), f(y))`, sw255)
+        const wide = /^(?:string|f64|i64)$/.test(s.elemType);
+        const later = segments.slice(at + 1).some((x) => wats(x).some((w) => USER_CALL.test(w)));
+        const copy = later && (wide || /^(?:i32|bool)$/.test(s.elemType));
+        return {
+          ...s,
+          arrWat: tmp(
+            "i32",
+            copy ? `(call $__arr_copy ${s.arrWat} (i32.const ${wide ? 3 : 2}))` : s.arrWat,
+          ),
+        };
+      }
       case "strcall":
         pre.push(s.callWat);
         return {
@@ -707,8 +744,16 @@ function hoistCallingArgs(segments: LogSegment[]): { segments: LogSegment[]; pre
           ptrWat: tmp("i32", "(global.get $__str_ret_ptr)"),
           lenWat: tmp("i32", "(global.get $__str_ret_len)"),
         };
-      case "strexpr":
+      case "strexpr": {
+        // sw273: an object's text (`$__insp_…`) is what the object holds when the line is written,
+        // after every argument has run. When a later argument calls, only the object's POINTER
+        // is taken now, and the text is built in the line (`console.log(p, bump(p))`).
+        const later = segments.slice(at + 1).some((x) => wats(x).some((w) => USER_CALL.test(w)));
+        if (later && INSPECT_TEXT.test(s.ptrWat)) {
+          return { ...s, ptrWat: mapInspectTargets(s.ptrWat, (w) => tmp("i32", w)) };
+        }
         return { kind: "strexpr", ptrWat: tmp("i32", s.ptrWat), lenWat: tmp("i32", s.lenWat) };
+      }
       default:
         return s;
     }
@@ -1110,6 +1155,9 @@ function isConcatString(
   // a string field, `p.s` / `ps[0].s` (sw161: `p.s + 1` added 1 to its pointer)
   const fm = t.match(/^(\w+(?:\[[^\]]*\])?)\.(\w+)$/);
   if (fm && structLookup?.(fm[1]!, fm[2]!)?.type === "string") return true;
+  // a tuple's string element, `t[1]` (sw270: `v[0] + v[1]` added the two pointers)
+  const tm = t.match(/^(\w+)\[(\d+)\]$/);
+  if (tm && structLookup?.(tm[1]!, `_${tm[2]}`)?.type === "string") return true;
   // a string-returning METHOD, `c.tag()` (ld115: `c.tag() + a` was an f64.add of it, invalid)
   const om = t.match(/^(?:this|\w+)\.\w+\s*\(/);
   if (om && closesAtEnd(t, om[0].length - 1) && _isStringPred?.(t, locals)) return true;
@@ -1448,7 +1496,8 @@ function parseSingleArg(
   // ── Phase 29: an identifier holding a STRING-ENUM value prints its member TEXT, not the
   // synthetic i32 tag it is stored as. Must precede the simple-identifier handler below, which
   // would emit it as a plain i32 (that is what printed `0` / `2` instead of `INFO` / `ERROR`).
-  if (_enumStrVarResolver && /^\w+$/.test(token)) {
+  // (`es[0]`, `o.e` and `es.join()` as well, sw268)
+  if (_enumStrVarResolver) {
     const es = _enumStrVarResolver(token);
     if (es) return [{ kind: "strexpr" as const, ptrWat: es.ptrWat, lenWat: es.lenWat }];
   }
@@ -2014,8 +2063,11 @@ function parseSingleArg(
           ),
         ];
       }
-      // Inline struct literal arg: { key: val } for a struct param
       const aTrimmed = a.trim();
+      // (first: it makes a constant literal a new object each time, sw269)
+      const tagged = sig?.params[i] && _undefTagArg?.(sig.params[i], a, locals);
+      if (tagged) return [tagged];
+      // Inline struct literal arg: { key: val } for a struct param
       if (
         ptype === "i32" && aTrimmed.startsWith("{") && _structLiteralAlloc &&
         sig?.params[i]?.structType
@@ -2032,8 +2084,6 @@ function parseSingleArg(
         }
         return [`(i32.const ${_structLiteralAlloc(structName, initFields)})`];
       }
-      const tagged = sig?.params[i] && _undefTagArg?.(sig.params[i], a, locals);
-      if (tagged) return [tagged];
       return [
         intArgWat(
           exprToWat(
@@ -2075,8 +2125,12 @@ function parseSingleArg(
                 }'), which it would evaluate twice; pass the parameter.`,
             );
           }
+          // a literal is laid out as an argument's is (sw274)
+          const lit = /^\s*[[{]/.test(bound.expr)
+            ? _undefTagArg?.(param, bound.expr, locals)
+            : undefined;
           watArgsList.push(
-            exprToWat(
+            lit ?? exprToWat(
               bound.expr,
               locals,
               param.type,
@@ -2219,6 +2273,8 @@ function parseSingleArg(
         ? "f64expr" as const
         : fi.type === "i64"
         ? "i64expr" as const
+        : fi.type === "bool"
+        ? "boolexpr" as const // `true`, not 1 (sw270)
         : "i32expr" as const;
       return [{ kind, wat: promoteF32(fi.watLoad, fi.type) }];
     }
@@ -2341,7 +2397,10 @@ function parseSingleArg(
     const arrInfo = arrayLookup?.(lenName);
     if (arrInfo) {
       const getOp = arrInfo.isGlobal ? `(global.get $${lenName})` : `(local.get $${lenName})`;
-      const wat = arrInfo.dynamic ? `(i32.load ${getOp})` : `(i32.const ${arrInfo.length})`;
+      // an array PARAMETER (ptr < 0) has no compile-time length: it printed 0 (sw253)
+      const wat = arrInfo.dynamic || arrInfo.ptr < 0
+        ? `(i32.load ${getOp})`
+        : `(i32.const ${arrInfo.length})`;
       return [{ kind: "i32expr", wat }];
     }
     // String .length (UTF-8 byte length): local string, module string const, or string global.
@@ -3118,10 +3177,9 @@ function exprToWat(
   if (expr.startsWith("[") && expr.endsWith("]") && _strArrAlloc) {
     const inner = expr.slice(1, -1).trim();
     const elems = inner ? splitTopLevelArgs(inner) : [];
-    const allStrLits = elems.length > 0 && elems.every((e) => {
-      const t = e.trim();
-      return (t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"));
-    });
+    // (one literal each: `"a" + s + "b"` starts and ends with a quote too, sw267)
+    const allStrLits = elems.length > 0 &&
+      elems.every((e) => /^(["'])(?:\\[\s\S]|(?!\1)[^\\])*\1$/.test(e.trim()));
     if (allStrLits) {
       return `(i32.const ${_strArrAlloc(elems)})`;
     }
@@ -3133,7 +3191,7 @@ function exprToWat(
     const ai = arrayLookup?.(dotLenM[1]);
     if (ai) {
       const getOp2 = ai.isGlobal ? `(global.get $${dotLenM[1]})` : `(local.get $${dotLenM[1]})`;
-      return ai.dynamic ? `(i32.load ${getOp2})` : `(i32.const ${ai.length})`;
+      return ai.dynamic || ai.ptr < 0 ? `(i32.load ${getOp2})` : `(i32.const ${ai.length})`; // sw253
     }
     // String .length (UTF-8 byte length): local string, module string const, or string global.
     // Without this, a string `.length` used as a comparison/arithmetic operand (it reaches exprToWat,
@@ -3643,6 +3701,8 @@ function exprToWat(
     const watArgsList = argList.flatMap((a, i) => {
       const ptype = sig?.params[i]?.type ?? "i32";
       const aTrimmed2 = a.trim();
+      const tagged = sig?.params[i] && _undefTagArg?.(sig.params[i], a, locals);
+      if (tagged) return [tagged];
       if (
         ptype === "i32" && aTrimmed2.startsWith("{") && _structLiteralAlloc &&
         sig?.params[i]?.structType
@@ -3659,8 +3719,6 @@ function exprToWat(
         }
         return [`(i32.const ${_structLiteralAlloc(structName2, initFields2)})`];
       }
-      const tagged = sig?.params[i] && _undefTagArg?.(sig.params[i], a, locals);
-      if (tagged) return [tagged];
       return [
         intArgWat(
           exprToWat(
@@ -3702,8 +3760,12 @@ function exprToWat(
                 }'), which it would evaluate twice; pass the parameter.`,
             );
           }
+          // a literal is laid out as an argument's is (sw274)
+          const lit = /^\s*[[{]/.test(bound.expr)
+            ? _undefTagArg?.(param, bound.expr, locals)
+            : undefined;
           watArgsList.push(
-            exprToWat(
+            lit ?? exprToWat(
               bound.expr,
               locals,
               param.type,
@@ -4058,7 +4120,11 @@ function exprToWat(
     // nullable local holding 0 printed `true` for `v === null` (2026-10-09, with sw51).
     if (
       (op === "===" || op === "!==" || op === "==" || op === "!=") &&
-      [lhs, rhs].some((s) => s === "null" || s === "undefined") && _exprFallbackResolver
+      [lhs, rhs].some((s) =>
+        s === "null" || s === "undefined" ||
+        // a 2D array's row, `r === m[0]`: two addresses, not a number (sw266)
+        (/^\w+\[[^\]]+\]$/.test(s) && arrayLookup?.(s.slice(0, s.indexOf("[")))?.is2D)
+      ) && _exprFallbackResolver
     ) {
       const r = _exprFallbackResolver(expr, locals);
       const widened = r ? widenNumeric(r.wat, r.type, expectedType) : null;
@@ -6325,7 +6391,11 @@ export function getJoinHelperWat(): string {
           )
         )
         (local.set $elem (f64.load (i32.add (i32.add (local.get $arr) (i32.const 8)) (i32.shl (local.get $idx) (i32.const 3)))))
-        (local.set $slen (call $__f64_to_str (local.get $elem) (i32.add (local.get $scratch_base) (local.get $cur))))
+        ;; an undefined element (the N3 tag) joins as nothing, as in JavaScript (sw278: it wrote NaN)
+        (local.set $slen (if (result i32)
+          (i64.eq (i64.reinterpret_f64 (local.get $elem)) (i64.const 0xfff800000000dead))
+          (then (i32.const 0))
+          (else (call $__f64_to_str (local.get $elem) (i32.add (local.get $scratch_base) (local.get $cur))))))
         (local.set $cur (i32.add (local.get $cur) (local.get $slen)))
         (local.set $idx (i32.add (local.get $idx) (i32.const 1)))
         (br $loop)

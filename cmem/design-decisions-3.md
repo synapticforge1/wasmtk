@@ -176,8 +176,16 @@ Continues [design-decisions.md](design-decisions.md) (split by size on 2026-11-2
   static block laid out at compile time, so objects made in a loop, a factory, or a method returning
   `new` were the same object, and a reassigned class variable kept reading its first object
   (fields were read at `(i32.const ptr)`). Do not reintroduce a static block for a `new`: only a
-  literal STRUCT (no class) may be laid out statically, and only where it runs once. Test
+  literal STRUCT (no class) may be laid out statically, and only where it runs once or is only read
+  (elsewhere the block is a template that is copied, sw269, compiler-bugs-1c.md). Test
   `9_NewMakesAFreshObject` (fails on the old compiler).
+- **An element store past the end (sw275, 2026-12-23):** `a[i] = v`
+  with `i == a.length` appends, as JavaScript does. With `i > a.length` (or negative) JavaScript
+  leaves holes that read `undefined`; a wasic array has no hole, so the store writes a message to
+  stderr and TRAPS. Loud, not a silent zero fill, which would print `0` where Deno prints
+  `undefined`. The owner then chose "Full A" (2026-12-23): a gap in a NUMBER array fills with `undefined`, and every
+  number array's reads honour it (compiler-bugs-1c.md). Other arrays and a negative index still trap. The in-range store stays inline (a helper call for every
+  store was 3.3 times slower).
 - **Brace-less single-line control flow** (`if`/`while`/`for…of`/`for(;;)` with `stmt;` and no braces)
   is handled in `emitBlock` by capturing the inline tail and `splitStmts`-ing it as the body. The
   `for…of` form was a gap (fixed 2026-06-08). NOTE: `emitBlock`'s `while (i < lines.length)` loop

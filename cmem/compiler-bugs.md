@@ -3,6 +3,7 @@
 > **Split by size on 2026-11-20 (letter H38): this file is part 1 of 7.** The sections continue in:
 
 - [compiler-bugs-1b.md](compiler-bugs-1b.md): the FIXED sections sw218-sw237 (split 2026-12-15)
+- [compiler-bugs-1c.md](compiler-bugs-1c.md): the FIXED sections sw251-sw276 (split 2026-12-23)
 - [compiler-bugs-2.md](compiler-bugs-2.md): from "Classification tally (H12)"
 - [compiler-bugs-2b.md](compiler-bugs-2b.md): continued
 - [compiler-bugs-3.md](compiler-bugs-3.md): from "Classification tally (H12) (continued)"
@@ -146,16 +147,78 @@ local (a length of 0, NaN, an invalid module). Of the first 30 probe cases main 
 - Tests: `5e_ShadowedModuleNames`, `5e_ShadowedCaptureRefused`. Mutants 3 / 3 killed (the hiding, the
   block rename, `enclosingNames`).
 
-## OPEN (found 2026-12-22, with sw250; on main too, and without any shadowing)
+## OPEN in binaryang: its size levels lose a value left on the stack (sw276, found 2026-12-23)
 
-- **sw251, SILENT:** `push` on an `i32[]` PARAMETER, then `.length + a[0]` in that function: Deno 9,
-  wasm 2.
-- **sw252, SILENT:** a module-level `let v: i32 | null = null` assigned in a function stays null in one
-  shape (`6 null`, Deno `6 3`); in another it is refused ("undefined local variable $v").
-- Loud: `s.length` and `s += "!"` on a module-level string inside a function; a callback capturing a
+wasmtk works around it (compiler-bugs-1c.md); the fix belongs in binaryang: letter C74 (2026-12-23).
+`readBinary` + `optimize()` is right at shrink level 0 and wrong at 1 and 2, and so is ANY single
+`runPasses` at shrink level 2: so the binary writer's local-to-stack step, not a pass. Reproduction
+(prints `third`; after `-Os` or `-Oz` the pair comes back swapped, pointer 6 and length 105):
+```wat
+(module
+  (import "wasi_snapshot_preview1" "fd_write" (func $w (param i32 i32 i32 i32) (result i32)))
+  (memory (export "memory") 1)
+  (global $rp (mut i32) (i32.const 0)) (global $rl (mut i32) (i32.const 0))
+  (data (i32.const 100) "first") (data (i32.const 105) "third\n")
+  (func $pick (param $p i32) (param $k i32) (local $a i32) (local $b i32)
+    (if (i32.gt_s (local.get $k) (i32.const 0))
+      (then
+        (i32.load offset=16 (local.get $p)) (i32.load offset=20 (local.get $p))
+        (local.set $b) (local.set $a)
+        (global.set $rp (local.get $a)) (global.set $rl (local.get $b))
+        (return)))
+    (i32.load offset=0 (local.get $p)) (i32.load offset=4 (local.get $p))
+    (local.set $b) (local.set $a)
+    (global.set $rp (local.get $a)) (global.set $rl (local.get $b)))
+  (func (export "_start")
+    (i32.store (i32.const 200) (i32.const 100)) (i32.store (i32.const 204) (i32.const 5))
+    (i32.store (i32.const 216) (i32.const 105)) (i32.store (i32.const 220) (i32.const 6))
+    (call $pick (i32.const 200) (i32.load (i32.const 300)))
+    (call $pick (i32.const 200) (i32.add (i32.load (i32.const 300)) (i32.const 1)))
+    (i32.store (i32.const 0) (global.get $rp)) (i32.store (i32.const 4) (global.get $rl))
+    (drop (call $w (i32.const 1) (i32.const 0) (i32.const 1) (i32.const 8)))))
+```
+wasic still leaves pairs on the stack elsewhere (constants, locals, call results): none found
+wrong, none proven right.
+
+## Holes in a number array: what still differs from JavaScript (2026-12-23, after sw277 / sw278)
+
+Fixed: compiler-bugs-1c.md, first section. Known differences left, none of them new:
+- A whole holey array prints its holes as `undefined` (Deno: `<2 empty items>`); `forEach`, `map`,
+  `indexOf` see a hole as an element (JavaScript skips holes). As `new Array(n)` since N3.
+- A hole copied into a PLAIN `number` variable is a number: `const x: number = o[2]` prints `NaN` and
+  `x === undefined` is false (number-model-n3.md: the declared type decides). Declare it
+  `number | undefined`.
+- A gap store on any other array (string, boolean, bigint, object) and a negative index TRAP with a
+  message: there is no `undefined` for those elements.
+- NOT CHECKED: a computed value into `unshift`, `fill`, `splice` or an array literal (`[o[1] + 1]`)
+  is not guarded as a store and a push are; a `number | undefined` local stored into an element;
+  typed arrays.
+
+Loud, found with these three (2026-12-23), open: `u[0] = u[2] + "!"` and `u[1] = !u[1]` on a tuple;
+`const [s, ok]: [string, boolean] = b` (an invalid module: `$s_ptr`); a tuple or a string field in an
+object literal laid out at compile time (`{ pair: ["k", true] }`); a class field holding a tuple with
+a string; `rows.push(["a", 1, "x"])` of a tuple array; `t[0] = 9` on a module-level tuple and
+`q.tag = "s"` on a module-level object, both inside a function; printing a whole tuple;
+`ps[i] = { x: i }`; `xs.reverse()[0]` and `m.pop().length` in console.log; `q.items[9]` in
+console.log. Not checked: a typed array's store past its end.
+
+Loud, found with these: in a function, printing a number that an arrow changed
+(`xs.forEach((v) => { t += v; }); console.log(t)`) builds an invalid module; a `console.log(` over
+several lines with arrow arguments is refused; so are arrows declared `: number[]` as arguments.
+
+## OPEN, loud (found 2026-12-22 / 23, on main too)
+
+- `s.length` and `s += "!"` on a module-level string inside a function; a callback capturing a
   string ("undefined local variable", a poor message); a `forEach` callback changing a captured
   local, and a returned arrow over a captured string (both "invalid module"); a factory's `n += 1`
   on a captured parameter.
+- `a.sort(…)` on an array parameter ("Unknown function 'a.sort'"); a NAMED arrow capturing an array
+  (`const add = (v) => { out.push(v); }`); `} else f();` after a block; `[...x].length` and
+  `f(f(x)).length` in console.log.
+- `m.forEach((row: i32[]) => …)` on a 2D array traps ("function signature mismatch"); `m.pop()!` into
+  a row is an invalid module; `const [r0, r1] = m`; `bs[1].items.push(v)`; `o.items[0] = v`;
+  `o.items.length` in a function when `o` is a top-level object; `for (const v of o.items)`;
+  an arrow declared `: number[]` as an argument, or as a one-line body inside a function.
 
 ## OPEN (found 2026-12-15, with audit round 3)
 
