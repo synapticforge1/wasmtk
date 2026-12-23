@@ -214,6 +214,9 @@ Owner-directed exceptions (the workspace's `working-rules.md` § Git: logged in 
   only wasmtk's bullet in `letters/H49.md` and the workspace's log line of it. The other projects'
   uncommitted answers in the same file were left unstaged. Then pushed (owner: "push, and include the
   workspace commit too").
+- 2026-12-23 (owner: "write a letter to binaryang requesting a fix and showing how to produce the
+  issues"): this session WROTE `letters/C74.md` in the workspace (sw276), its index line and the
+  workspace's log line. Not committed there: the owner has not asked.
 
 ## Related files outside cmem
 

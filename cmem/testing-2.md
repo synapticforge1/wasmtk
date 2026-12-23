@@ -7,7 +7,15 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-23, latest: sw269, sw274 (a literal is a new object each time; default literal
+> **2026-12-23, latest: sw275, sw270, sw273, sw276 (element stores append; tuple strings; print
+> after the arguments; a string field returned in a branch), same branch.** wasi
+> **570/570** (+4) · golden **629** / 0 (40 re-recorded, read by shape and 8 line by line; 4 new) ·
+> cross-check **518** modules, 1545 (+12) · 10 / 13 mutants killed (3 redundant, compiler-bugs-1c.md).
+> The first run of step 2 failed for want of memory: 11 "match → reject", 33 "V8 could not run it"
+> and one golden shard "out of memory: Zone", on unrelated programs. Step 2 run alone: clean. A
+> reject on a program the change cannot touch means rerun that step alone before believing it.
+
+> **2026-12-23: sw269, sw274 (a literal is a new object each time; default literal
 > arguments), same branch: every run passed, in lanes (11 min).** wasi **566/566** (+2) · golden **625** /
 > 0 (60 re-recorded, read: a constant address became a copy's pointer; 2 new) · cross-check **514** modules,
 > 1533 (+6) · 25 / 25 mutants killed. A `throw` in a corpus program loses wazero (no exceptions): keep
@@ -33,12 +41,6 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 > (+5) · golden **611** / 0 (2 re-recorded, read whole; the harness now strips its temp folder, which
 > an assembly error names) · cross-check **502** modules, 1497 (+12) · 22 / 22 mutants killed. Once,
 > unexplained: golden `main_gchybrid` differed in one run under load, never in 6 repeats.
-
-> **2026-12-22/23: sw250 and the compatibility self-test, on
-> `fix/compat-gate-shadow-2026-12-22`: every run passed, in lanes.** wasi **547/547** (+2
-> `5e_Shadowed*`) · golden **606** / 0 (5 re-recorded, read whole: 4 a renamed block variable; in
-> `5e_BlockScopedDeclarations` the old recording HELD the bug, `main` printing the module's `x`) ·
-> cross-check **498** modules, 1485 · `api-surface --check` new in the gate · self-test 21 / 21.
 
 > **2026-12-15: the stale capability bytes re-embedded, the typed runtime traps (owner,
 > "Trap, no throw"), on `fix/caps-bytes-2026-12-15`, full gate (g10), then wasi and golden again

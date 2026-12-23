@@ -1,7 +1,37 @@
 # Compiler bug log, part 1c
 
 > Continues [compiler-bugs.md](compiler-bugs.md) (split by size on 2026-12-23): the FIXED sections
-> sw251-sw274; the open ones are there. Newest first; last verified 2026-12-23.
+> sw251-sw276; the open ones are there. Newest first; last verified 2026-12-23.
+
+## FIXED sw275, sw270, sw273, sw276 (2026-12-23, same branch; gate green)
+
+Owner: "commit then fix sw275, sw270 and sw273". All silent, all on main.
+- **sw275:** `a[i] = v` goes through `elemSetStmt` / `rowElemSetStmt` (wasic.ts): in range it is the
+  inline store it was; `i == length` appends (`$__dynarr_set_<T>` calls the push helper); a gap
+  (`i > length`, or negative) writes a message to stderr and traps (design-decisions-3.md). An
+  element-assigned array can move (`planSharedArrays`). The grow helper zeroes the old block's
+  length when forwarding is on, so a store through a stale pointer takes the helper.
+- sw275's speed: the first version (a helper call for every store, forwarding on every read) ran
+  an array benchmark 3.3 times slower. With the inline in-range store, and no forwarding wrapper in
+  a body that calls nothing that can move an array (`followMovedReads`), it is level with the old
+  compiler (about 430 ms each).
+- **sw270:** `makeTupleStructDef` sized a string element 4 bytes; it is an 8-byte (ptr, len) pair. So
+  `[number, string]` was 12 bytes with its length word outside the block, and `[string, boolean]`
+  put the boolean on the length. With it: a boolean element printed `1`, `v[0] + v[1]` of two
+  string elements added the pointers (console_log.ts), `t[1].length` in a function read 0.
+- **sw273 was wider than noted:** an object, a class instance, a 2D array and a string-enum array all
+  printed as they were BEFORE a later argument ran (`console.log(p, bump(p))`). `hoistCallingArgs`
+  ran the call that builds the TEXT in argument order. Now, when a later argument calls, only the
+  object's pointer is taken then (`mapInspectTargets`) and the text is built in the line.
+- **sw276 (found with sw270):** `if (k > 0) return this.b; return this.a;` returned a pointer of 5
+  and a length of 265, and `s = p.b; return s.length;` the pointer. wasic's text was right: the
+  fault is binaryang's size levels (compiler-bugs.md has the reproduction). Worked around in
+  `pairIntoLocals`: a (ptr, len) pair read from memory is stored one value at a time.
+- Tests: `9_ElementStoreAppends`, `9_TupleStringLayout`, `9_PrintAfterArguments`,
+  `9_StringReturnInBranch`; all four fail on the old compiler. Mutants: 10 of 13 killed. The 3
+  survivors change nothing a test sees: the two "an element-assigned array is dynamic" additions
+  (`findDynamicArrays`, `detectModuleArrayGlobals`; sw269's detection already covers every case
+  found) and `needsArrFwd` for an unfollowed store. Remove them or find their case.
 
 ## FIXED sw269, sw274 (2026-12-23, branch `fix/compiler-bugs-sw251-2026-12-23`)
 

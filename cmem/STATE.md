@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
-Updated: 2026-12-23, sw251-sw269 fixed on `fix/compiler-bugs-sw251-2026-12-23` (owner: "fix sw257",
-"fix sw262", "fix sw265 to sw268", "fix sw269"); every suite green; not merged. sw250 and its self-test are on main
+Updated: 2026-12-23 (owner: "commit"). sw251-sw269, sw271, sw272, sw274,
+sw275, sw270, sw273, sw276 committed on `fix/compiler-bugs-sw251-2026-12-23`: gate green, not pushed, not merged
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -14,8 +14,8 @@ Updated: 2026-12-23, sw251-sw269 fixed on `fix/compiler-bugs-sw251-2026-12-23` (
 ## Now
 - sw250: a function's own names hide the module's (compiler-bugs.md). `api-surface.json` was stale, so
   any `bump` would have refused: re-baselined, and `api-surface --check` is in the gate
-- sw251-sw269, sw271, sw272, sw274, silent on main (compiler-bugs-1c.md): arrays shared through
-  parameters, fields and rows; 2D, string, enum arrays; a literal is new each time. OPEN: sw270, sw273, sw275
+- sw251-sw269, sw271, sw272, sw274, silent on main (compiler-bugs-1c.md): shared arrays, 2D / string / enum
+  arrays, fresh literals, element stores, tuple strings. sw276 is binaryang's: worked around, letter C74
 - H49: a copyright + SPDX header on every own source file (`check-headers`, in the gate),
   `THIRD-PARTY-NOTICES.md`, two `PROVENANCE.md`; AssemblyScript's 4 built files removed, replaced by
   `vector2d_wat_mod`. H12 answered: NOT converged, Phase 1 still gated
@@ -43,7 +43,7 @@ Updated: 2026-12-23, sw251-sw269 fixed on `fix/compiler-bugs-sw251-2026-12-23` (
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. sw270, sw273, sw275 (silent; best before the review); ld118, c93, round 3's misleading messages (next-work.md)
+2. Owner to choose: a gap store (`o[5] = 1`) traps today; JavaScript leaves holes (design-decisions-3.md). Then ld118, c93
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    the H38 pass; `--self-check` on linux-x64 (WSL)
 
@@ -52,7 +52,7 @@ Updated: 2026-12-23, sw251-sw269 fixed on `fix/compiler-bugs-sw251-2026-12-23` (
 - Round 6's remaining groups; H6.5b; JSR provenance names pre-rewrite commits
 
 ## Waiting on others
-- loaders: re-stamp the fixtures (C49; C69 at 4.0.0); platform checks: the drive at the test machines (H46)
+- loaders: re-stamp the fixtures (C49; C69 at 4.0.0); binaryang: sw276 (C74); platform checks: the drive (H46)
 
 ## Read next
 - `next-work.md` and `next-work-number-model.md`: the open items; `run-times.md` before a long run

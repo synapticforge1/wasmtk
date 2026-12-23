@@ -3,7 +3,7 @@
 > **Split by size on 2026-11-20 (letter H38): this file is part 1 of 7.** The sections continue in:
 
 - [compiler-bugs-1b.md](compiler-bugs-1b.md): the FIXED sections sw218-sw237 (split 2026-12-15)
-- [compiler-bugs-1c.md](compiler-bugs-1c.md): the FIXED sections sw251-sw274 (split 2026-12-23)
+- [compiler-bugs-1c.md](compiler-bugs-1c.md): the FIXED sections sw251-sw276 (split 2026-12-23)
 - [compiler-bugs-2.md](compiler-bugs-2.md): from "Classification tally (H12)"
 - [compiler-bugs-2b.md](compiler-bugs-2b.md): continued
 - [compiler-bugs-3.md](compiler-bugs-3.md): from "Classification tally (H12) (continued)"
@@ -147,14 +147,46 @@ local (a length of 0, NaN, an invalid module). Of the first 30 probe cases main 
 - Tests: `5e_ShadowedModuleNames`, `5e_ShadowedCaptureRefused`. Mutants 3 / 3 killed (the hiding, the
   block rename, `enclosingNames`).
 
-## OPEN, SILENT: sw270, sw273, sw275 (found 2026-12-23, on main too)
+## OPEN in binaryang: its size levels lose a value left on the stack (sw276, found 2026-12-23)
 
-- **sw270:** `const t: [number, string] = [1, "a"]; console.log(t[0], t[1])` prints memory after `a`.
-- **sw273:** `console.log(es, es.pop())` of a string-enum array prints `es` as it was before the pop:
-  its text is built when its turn comes, Deno's after every argument has run
-- **sw275:** a write past an array's end, `const o: number[] = []; o[0] = 1;`, does not make it longer:
-  `o.length` stays 0, and the write lands in whatever follows the array's block (the room its
-  capacity left, or another object). A push is right.
+wasmtk works around it (compiler-bugs-1c.md); the fix belongs in binaryang: letter C74 (2026-12-23).
+`readBinary` + `optimize()` is right at shrink level 0 and wrong at 1 and 2, and so is ANY single
+`runPasses` at shrink level 2: so the binary writer's local-to-stack step, not a pass. Reproduction
+(prints `third`; after `-Os` or `-Oz` the pair comes back swapped, pointer 6 and length 105):
+```wat
+(module
+  (import "wasi_snapshot_preview1" "fd_write" (func $w (param i32 i32 i32 i32) (result i32)))
+  (memory (export "memory") 1)
+  (global $rp (mut i32) (i32.const 0)) (global $rl (mut i32) (i32.const 0))
+  (data (i32.const 100) "first") (data (i32.const 105) "third\n")
+  (func $pick (param $p i32) (param $k i32) (local $a i32) (local $b i32)
+    (if (i32.gt_s (local.get $k) (i32.const 0))
+      (then
+        (i32.load offset=16 (local.get $p)) (i32.load offset=20 (local.get $p))
+        (local.set $b) (local.set $a)
+        (global.set $rp (local.get $a)) (global.set $rl (local.get $b))
+        (return)))
+    (i32.load offset=0 (local.get $p)) (i32.load offset=4 (local.get $p))
+    (local.set $b) (local.set $a)
+    (global.set $rp (local.get $a)) (global.set $rl (local.get $b)))
+  (func (export "_start")
+    (i32.store (i32.const 200) (i32.const 100)) (i32.store (i32.const 204) (i32.const 5))
+    (i32.store (i32.const 216) (i32.const 105)) (i32.store (i32.const 220) (i32.const 6))
+    (call $pick (i32.const 200) (i32.load (i32.const 300)))
+    (call $pick (i32.const 200) (i32.add (i32.load (i32.const 300)) (i32.const 1)))
+    (i32.store (i32.const 0) (global.get $rp)) (i32.store (i32.const 4) (global.get $rl))
+    (drop (call $w (i32.const 1) (i32.const 0) (i32.const 1) (i32.const 8)))))
+```
+wasic still leaves pairs on the stack elsewhere (constants, locals, call results): none found
+wrong, none proven right.
+
+Loud, found with these three (2026-12-23), open: `u[0] = u[2] + "!"` and `u[1] = !u[1]` on a tuple;
+`const [s, ok]: [string, boolean] = b` (an invalid module: `$s_ptr`); a tuple or a string field in an
+object literal laid out at compile time (`{ pair: ["k", true] }`); a class field holding a tuple with
+a string; `rows.push(["a", 1, "x"])` of a tuple array; `t[0] = 9` on a module-level tuple and
+`q.tag = "s"` on a module-level object, both inside a function; printing a whole tuple;
+`ps[i] = { x: i }`; `xs.reverse()[0]` and `m.pop().length` in console.log; `q.items[9]` in
+console.log. Not checked: a typed array's store past its end.
 
 Loud, found with these: in a function, printing a number that an arrow changed
 (`xs.forEach((v) => { t += v; }); console.log(t)`) builds an invalid module; a `console.log(` over

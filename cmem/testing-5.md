@@ -72,6 +72,12 @@ wasmtk wasic tests/wasi/wasm_wasi/MyTest.ts && wasmtk run tests/wasi/wasm_wasi/M
 
 ## Older pass counts (moved from testing-2.md)
 
+> **2026-12-22/23: sw250 and the compatibility self-test, on
+> `fix/compat-gate-shadow-2026-12-22`: every run passed, in lanes.** wasi **547/547** (+2
+> `5e_Shadowed*`) · golden **606** / 0 (5 re-recorded, read whole: 4 a renamed block variable; in
+> `5e_BlockScopedDeclarations` the old recording HELD the bug, `main` printing the module's `x`) ·
+> cross-check **498** modules, 1485 · `api-surface --check` new in the gate · self-test 21 / 21.
+
 > **2026-12-22: letter H49 (headers on every own source, notices), on
 > `fix/h49-attribution-2026-12-22`: every run passed, in lanes (run-times.md).** wasi **545/545** ·
 > golden **604** / 0 (2 re-recorded: refusals naming a line, moved by 2) · cross-check 497 modules on
