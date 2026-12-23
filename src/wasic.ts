@@ -4077,6 +4077,8 @@ class WasicTranspiler {
   // Phase 30: runtime field initializers for struct literals with non-constant values
   // varName → { fieldName: exprString } — emitted as store instructions after local.set $p
   private structVarRuntimeInits: Map<string, Record<string, string>> = new Map();
+  /** sw269: the constant blocks of this body's object variables that are copied when declared. */
+  private literalTemplates = new Map<string, number>();
   /** sw69: a static array of struct literals' non-literal field values, stored at its declaration. */
   private structArrayFieldInits: Map<string, Array<{ ptr: number; field: string; expr: string }>> =
     new Map();
@@ -10311,6 +10313,136 @@ ${arms.join("\n")}
     return out.join("\n");
   }
 
+  /** sw269: the constant blocks laid out by allocStructData / allocArrayData: the block's size, and
+   *  where it holds the address of another block of the same literal ([offset, that block]). */
+  private literalBlocks = new Map<number, { size: number; inner: [number, number][] }>();
+  /** The blocks of literals that are copied when they run (freshLiteralWat). */
+  private copiedLiterals = new Set<number>();
+
+  /**
+   * sw269 (2026-12-23): a constant literal's value: a NEW object each time it runs, a copy of the
+   * block laid out for it. The block itself was the value, so the literal of a function called
+   * twice, or of a loop, was one object: `const k = [7, 8]; k[0] = 9;` read 9 the next time. A
+   * variable that is only read keeps the block (literalsToCopy).
+   */
+  private freshLiteralWat(ptr: number): string {
+    this.copiedLiterals.add(ptr);
+    return `(call $__lit_${ptr})`;
+  }
+
+  /** The `$__lit_<ptr>` functions: a copy of the block, and of the blocks it points to. */
+  private emitLiteralCopies(): string {
+    const out: string[] = [];
+    for (const ptr of this.copiedLiterals) { // (grows as inner blocks are met)
+      const { size, inner } = this.literalBlocks.get(ptr)!;
+      const body = [
+        `(local.set $p (call $__malloc (i32.const ${size})))`,
+        `(memory.copy (local.get $p) (i32.const ${ptr}) (i32.const ${size}))`,
+        ...inner.map(([off, to]) =>
+          `(i32.store offset=${off} (local.get $p) ${this.freshLiteralWat(to)})`
+        ),
+        "(local.get $p)",
+      ];
+      out.push(
+        `  (func $__lit_${ptr} (result i32)\n    (local $p i32)\n    ${body.join("\n    ")}\n  )`,
+      );
+    }
+    return out.join("\n");
+  }
+
+  /**
+   * sw269: the variables of `lines` declared from a literal that need a copy each time the
+   * declaration runs: something may write the array, object or tuple, or keep it. A variable whose
+   * every use only READS a scalar out of it (`k[i]`, `k.length`, `p.x`, a `for…of` over scalars,
+   * `console.log(k)`) keeps the one constant block. What is not recognised is a use that needs the
+   * copy. `top`: the module's top level, whose depth-0 declarations run once.
+   */
+  private literalsToCopy(lines: string[], top = false): Set<string> {
+    const out = new Set<string>();
+    const writes = /^!?\s*(?:=(?!=)|(?:[-+*/%&|^]|\*\*|<<|>>>?|&&|\|\||\?\?)=|\+\+|--)/;
+    let depth = 0;
+    lines.forEach((line, at) => {
+      const d = depth;
+      depth += braceDepthOf(line);
+      const m = line.match(/^(?:var|let|const)\s+(\w+)\s*(?::\s*(.+?))?\s*=\s*([[{])/);
+      if (!m || out.has(m[1]!)) return;
+      const name = m[1]!, ty = m[2]?.trim() ?? "";
+      const def = this.structDefs.get(ty);
+      const scalars =
+        /^(?:number|string|boolean|bigint|[iu](?:8|16|32|64)|f32|f64|bool)\[\]$/.test(ty) ||
+        ty.startsWith("[") && !/[[\]{]/.test(ty.slice(1, -1)) ||
+        !!def?.fields.every((f) => /^_\d+$/.test(f.name) && !f.tupleTypeName) ||
+        ty === "" && !/[[{]/.test(line.slice(line.indexOf("=") + 1).replace(/^\s*\[/, ""));
+      const scalarField = (f: string) => {
+        const x = def?.fields.find((e) => e.name === f);
+        return !!x && !x.structType && !x.tupleTypeName && x.arrayElemType === undefined;
+      };
+      /** whether the use at `i` of `l` only reads */
+      const reads = (l: string, i: number): boolean => {
+        const before = l.slice(0, i), after = l.slice(i + name.length);
+        if (/(?:\+\+|--|\.)\s*$/.test(before) || /^\s*\[[^=]*\]\s*=(?!=)/.test(l)) return false;
+        if (after.startsWith("[")) {
+          const end = findMatchingBracketAware(l, i + name.length);
+          if (end < 0) return false;
+          const rest = l.slice(end + 1);
+          if (scalars) return !writes.test(rest);
+          const fld = rest.match(/^\.(\w+)\b([\s\S]*)$/);
+          const x = this.structDefs.get(ty.replace(/\[\]$/, ""))?.fields.find((e) =>
+            e.name === fld?.[1]
+          );
+          return !!fld && !!x && !x.structType && !x.tupleTypeName &&
+            x.arrayElemType === undefined &&
+            !writes.test(fld[2]!) && !/^\s*\(/.test(fld[2]!);
+        }
+        const dot = after.match(/^\.(\w+)\b([\s\S]*)$/);
+        if (dot) {
+          if (writes.test(dot[2]!) || /^\s*\(/.test(dot[2]!)) return false;
+          if (dot[1] === "length" && !def) return true;
+          return scalarField(dot[1]!);
+        }
+        if (/\bof\s+$/.test(before) && /^\s*\)/.test(after)) return scalars;
+        const log = before.match(/^console\.log\(([\s\S]*)$/);
+        return !!log && /(?:^|,)\s*$/.test(log[1]!) && /^\s*[,)]/.test(after) &&
+          parenDepthOf(log[1]!) === 0 && !/[[{]/.test(log[1]!);
+      };
+      const all = new RegExp(`(?<![\\w$])${name}(?![\\w$])`, "g");
+      // objects of an array that are not all constants, `[{ x: n }, q]`: built each time
+      const el = this.structDefs.get(ty.replace(/\[\]$/, ""));
+      const body = m[3] === "[" && el && el !== def ? arrayLiteralBody(line, "") : "";
+      if (
+        el && !(top && d === 0) && splitBraceAwareCommas(body).some((e) => {
+          const b = extractOuterObjectBody(e, e.indexOf("{"));
+          return b === null ||
+            Object.entries(parseDepth0FieldsWithShorthand(b))
+              .some(([k, v]) => !this.isStaticFieldValue(el, k, v));
+        })
+      ) {
+        out.add(name);
+        return;
+      }
+      const once = top && d === 0; // only `p = {…}` needs its own block (sw271's object twin)
+      for (let k = 0; k < lines.length; k++) {
+        const l = lines[k]!.trim();
+        const start = k === at ? l.indexOf("=") : 0;
+        for (const u of l.matchAll(all)) {
+          if (u.index < start) continue;
+          if (k !== at && new RegExp(`^(?:var|let|const)\\s+${name}\\b`).test(l) && u.index < 12) {
+            continue;
+          }
+          if (
+            once
+              ? /^\s*=(?!=)/.test(l.slice(u.index + name.length)) && !l.slice(0, u.index).trim()
+              : !reads(l, u.index)
+          ) {
+            out.add(name);
+            return;
+          }
+        }
+      }
+    });
+    return out;
+  }
+
   private allocStructData(
     def: StructDef,
     initFields: Record<string, string>,
@@ -10321,6 +10453,8 @@ ${arms.join("\n")}
     // Build a byte array of totalSize, filling each field
     const bytes = new Uint8Array(def.totalSize);
     const view = new DataView(bytes.buffer);
+    const holds: [number, number][] = [];
+    this.literalBlocks.set(ptr, { size: def.totalSize, inner: holds });
     // Phase 47: write class tag at offset 0 when inheritance header is present
     if (this.classHeaderSize > 0 && classTag !== undefined) {
       view.setInt32(0, classTag, true);
@@ -10359,6 +10493,7 @@ ${arms.join("\n")}
             }
             const nestedPtr = this.allocStructData(nestedDef, nestedFields);
             view.setInt32(field.offset, nestedPtr, true);
+            holds.push([field.offset, nestedPtr]);
           }
         }
       } else if (field.arrayElemType !== undefined && raw.trim().startsWith("[")) {
@@ -10379,6 +10514,7 @@ ${arms.join("\n")}
         }
         const arrPtr = this.allocArrayData(elems, fieldElemType);
         view.setInt32(field.offset, arrPtr, true);
+        holds.push([field.offset, arrPtr]);
       } else {
         // Exact literals only (sw69): `parseFloat(raw) || 0` stored a name or an expression as 0,
         // `-0` as 0, and `1.5` in an integer field truncated. The declaration paths send any other
@@ -11173,6 +11309,7 @@ ${arms.join("\n")}
       }
       if (encoded) this.rawDataSegments.push({ ptr: arrPtr, bytes: encoded });
       this.dataOffset += 8 + elements.length * elemSize;
+      this.literalBlocks.set(arrPtr, { size: 8 + elements.length * elemSize, inner: [] });
       return arrPtr;
     }
     const elemSize = (elemType === "f64" || elemType === "i64") ? 8 : 4;
@@ -11200,6 +11337,7 @@ ${arms.join("\n")}
     }
     if (encoded) this.rawDataSegments.push({ ptr, bytes: encoded });
     this.dataOffset += 8 + elements.length * elemSize;
+    this.literalBlocks.set(ptr, { size: 8 + elements.length * elemSize, inner: [] });
     return ptr;
   }
 
@@ -11638,7 +11776,7 @@ ${arms.join("\n")}
       if (part.startsWith("{") && structName) {
         const structPtr = this.tryAllocStructLiteralPtr(part, structName);
         valWat = structPtr !== null
-          ? `(i32.const ${structPtr})`
+          ? this.freshLiteralWat(structPtr)
           : this.emitRuntimeStructLiteral(part, structName, locals) ??
             this.emitExpr(part, locals, "i32");
       } else {
@@ -12871,7 +13009,13 @@ ${arms.join("\n")}
           `('${bound.unsafe.slice(0, 40)}'), which it would evaluate twice; pass the parameter.`,
       );
     }
-    return this.emitExpr(bound.expr, locals, fn.params[i]!.type);
+    // a literal is laid out as an argument's is: `a: number[] = [1, 2]` had 4-byte slots (sw274)
+    const lit = /^\s*[[{]/.test(bound.expr)
+      ? this.undefTagArg(fn.params[i], bound.expr, locals)
+      : undefined;
+    if (lit) return lit;
+    const type = fn.params[i]!.type;
+    return this.emitExpr(bound.expr, locals, type);
   }
 
   /** A `for` header's init, one statement per declarator (ld78). */
@@ -13168,8 +13312,22 @@ ${arms.join("\n")}
       return `(block (result i32) (local.set $__arr_tmp2 (call $__malloc (i32.const ${tuple.totalSize}))) ` +
         `${stores.map(keepArrTmps).join(" ")} (local.get $__arr_tmp2))`;
     }
-    if (!p?.undefTag) return undefined;
     const a = arg.trim();
+    // sw269: a constant object or string array literal as an argument is a new one each time
+    const lit = p?.structType && a.startsWith("{") && a.endsWith("}")
+      ? this.tryAllocStructLiteralPtr(a, p.structType)
+      : null;
+    if (lit !== null) return this.freshLiteralWat(lit);
+    if (p?.arrayElemTs === "string" && a.startsWith("[") && a.endsWith("]")) {
+      const els = this.splitArgs(a.slice(1, -1)).filter((e) => e);
+      if (els.length > 0 && allPlainArrayLiterals(els, "string")) {
+        return this.freshLiteralWat(this.allocArrayData(els, "string"));
+      }
+    }
+    // a number or bigint array literal takes the parameter's element type (sw274, from console.log)
+    const litT = p ? this.literalArgType(p, a, p.type) : "i32";
+    if (p && litT !== p.type && a.endsWith("]")) return this.emitExpr(a, locals, litT);
+    if (!p?.undefTag) return undefined;
     if (a === "undefined" || a === "void 0") return UNDEF_TAG_WAT;
     if (/^\w+$/.test(a) && this.nullableVarInnerType.get(a) === "f64") {
       const flag = this.nullTestWat(a, locals);
@@ -15930,7 +16088,7 @@ ${prefixed}
       const allStrLits = elements.length > 0 && allPlainArrayLiterals(elements, "string");
       if (allStrLits) {
         const arrPtr = this.allocArrayData(elements, "string");
-        return `(i32.const ${arrPtr})`;
+        return this.freshLiteralWat(arrPtr);
       }
       // sw267: string elements that are not all literals, `f([s, "b"])`: built at run time
       const strElem = (e: string) => this.isStringExpr(e, locals) || /^String\s*\(/.test(e);
@@ -17475,8 +17633,7 @@ ${prefixed}
               const val = ci !== -1 ? pair.slice(ci + 1).trim() : key;
               if (key) initFields[key] = val;
             }
-            const ptr = this.allocStructData(structDef, initFields);
-            return [`(i32.const ${ptr})`];
+            return [this.freshLiteralWat(this.allocStructData(structDef, initFields))];
           }
         }
         // An imported `.wasm` function's i32 parameter takes ToInt32 of the argument, as a call
@@ -20337,14 +20494,22 @@ ${prefixed}
     const structLetMatch = line.match(/^(?:var|let|const)\s+(\w+)\s*:\s*(\w+)\s*=\s*\{/);
     if (structLetMatch) {
       const sv = this.structVars.get(structLetMatch[1]);
-      if (sv && sv.ptr >= 0) {
-        const stmts = [`(local.set $${structLetMatch[1]} (i32.const ${sv.ptr}))`];
+      const tpl = this.literalTemplates.get(structLetMatch[1]); // sw269
+      if (sv && (sv.ptr >= 0 || tpl !== undefined)) {
+        const base = tpl === undefined
+          ? `(i32.const ${sv.ptr})`
+          : `(local.get $${structLetMatch[1]})`;
+        const stmts = [
+          `(local.set $${structLetMatch[1]} ${
+            tpl === undefined ? base : this.freshLiteralWat(tpl)
+          })`,
+        ];
         const runtimeInits = this.structVarRuntimeInits.get(structLetMatch[1]);
         if (runtimeInits) {
           for (const [fieldName, exprStr] of Object.entries(runtimeInits)) {
             const field = sv.def.fields.find((f) => f.name === fieldName);
             if (field) {
-              stmts.push(...this.fieldStore(field, exprStr, `(i32.const ${sv.ptr})`, locals));
+              stmts.push(...this.fieldStore(field, exprStr, base, locals));
             }
           }
         }
@@ -21149,7 +21314,7 @@ ${prefixed}
             if (item.startsWith("{") && effectiveInfo.structTypeName) {
               const structPtr = this.tryAllocStructLiteralPtr(item, effectiveInfo.structTypeName);
               valWat = structPtr !== null
-                ? `(i32.const ${structPtr})`
+                ? this.freshLiteralWat(structPtr)
                 : this.emitRuntimeStructLiteral(item, effectiveInfo.structTypeName, locals) ??
                   this.emitExpr(item, locals, outerElem);
             } else {
@@ -21202,7 +21367,7 @@ ${prefixed}
           if (litStr.startsWith("{") && effectiveInfo.structTypeName) {
             const structPtr = this.tryAllocStructLiteralPtr(litStr, effectiveInfo.structTypeName);
             if (structPtr !== null) {
-              valWat = `(i32.const ${structPtr})`;
+              valWat = this.freshLiteralWat(structPtr);
             } else {
               // Phase 18 fix: runtime struct literal with variable field values
               valWat =
@@ -21535,7 +21700,7 @@ ${prefixed}
         if (valStr3.startsWith("{") && arrInfo.structTypeName) {
           const structPtr = this.tryAllocStructLiteralPtr(valStr3, arrInfo.structTypeName);
           valWat = structPtr !== null
-            ? `(i32.const ${structPtr})`
+            ? this.freshLiteralWat(structPtr)
             : this.emitExpr(valStr3, locals, arrInfo.elemType);
         } else {
           valWat = this.emitExpr(
@@ -28551,6 +28716,9 @@ ${sum}
     // Phase 10b: identify arrays that need dynamic (heap) layout because push/pop/shift/unshift are called.
     const dynamicArrayNames = this.findDynamicArrays(fn.bodyLines);
     for (const n of this.sharedArrays.dynamic.get(fn.name) ?? []) dynamicArrayNames.add(n); // sw251
+    const copied = this.literalsToCopy(fn.bodyLines); // sw269
+    this.literalTemplates = new Map();
+    for (const n of copied) dynamicArrayNames.add(n);
 
     // Pre-scan body for var/let/const declarations to emit WAT locals.
     // String variables expand to two i32 locals: $name_ptr and $name_len.
@@ -28659,7 +28827,7 @@ ${sum}
             ? valueBody.split(",").map((e) => e.trim()).filter(Boolean)
             : [];
           const isLiteralOnly = elements.every((e) => /^-?\d+(\.\d+)?n?$|^true$|^false$/.test(e));
-          if (isLiteralOnly) {
+          if (isLiteralOnly && !copied.has(varName)) {
             const initFields: Record<string, string> = {};
             for (let i = 0; i < elements.length; i++) initFields[`_${i}`] = elements[i];
             const ptr = this.allocStructData(tupleDef, initFields);
@@ -28683,7 +28851,7 @@ ${sum}
           const vBody = eqBI !== -1 ? line.slice(eqBI + 3).replace(/\]\s*;?\s*$/, "") : "";
           const elems = vBody ? vBody.split(",").map((e) => e.trim()).filter(Boolean) : [];
           const isLitOnly = elems.every((e) => /^-?\d+(\.\d+)?n?$|^true$|^false$/.test(e));
-          if (isLitOnly) {
+          if (isLitOnly && !copied.has(namedTuplePre[1])) {
             const initF: Record<string, string> = {};
             for (let i = 0; i < elems.length; i++) initF[`_${i}`] = elems[i];
             const ptr = this.allocStructData(def, initF);
@@ -28850,7 +29018,11 @@ ${sum}
           // If there are runtime field inits, use heap allocation (ptr=-3 sentinel)
           // so each call gets a fresh struct instance.
           const hasRuntimeInits = Object.keys(runtimeInits).length > 0;
-          const ptr = hasRuntimeInits ? -3 : this.allocStructData(def, initFields);
+          let ptr = hasRuntimeInits ? -3 : this.allocStructData(def, initFields);
+          if (ptr >= 0 && copied.has(varName)) {
+            this.literalTemplates.set(varName, ptr);
+            ptr = -3;
+          }
           this.structVars.set(varName, { def, ptr });
           // Declare an i32 local to hold the pointer (mirrors array var pattern)
           declaredLocals.push([varName, "i32"]);
@@ -30931,6 +31103,9 @@ ${sum}
       this.currentFuncIsNullableReturn = false;
       const startDynArrayNames = this.findDynamicArrays(this.startBodyLines);
       for (const n of this.sharedArrays.dynamic.get("") ?? []) startDynArrayNames.add(n); // sw251
+      const copied = this.literalsToCopy(this.startBodyLines, true); // sw269
+      this.literalTemplates = new Map();
+      for (const n of copied) startDynArrayNames.add(n);
       const startLocals = new Map<string, WatType>();
       const startDeclaredLocals: [string, WatType][] = [];
       for (const line of this.startBodyLines) {
@@ -30973,7 +31148,7 @@ ${sum}
             const vBody = eqBI !== -1 ? line.slice(eqBI + 3).replace(/\]\s*;?\s*$/, "") : "";
             const elems2 = vBody ? vBody.split(",").map((e) => e.trim()).filter(Boolean) : [];
             const isLit2 = elems2.every((e) => /^-?\d+(\.\d+)?n?$|^true$|^false$/.test(e));
-            if (isLit2) {
+            if (isLit2 && !copied.has(varNameT)) {
               const initF2: Record<string, string> = {};
               for (let i = 0; i < elems2.length; i++) initF2[`_${i}`] = elems2[i];
               const ptr2 = this.allocStructData(tupleDef2, initF2);
@@ -30998,7 +31173,7 @@ ${sum}
             const vBodyT2 = eqBI2 !== -1 ? line.slice(eqBI2 + 3).replace(/\]\s*;?\s*$/, "") : "";
             const elemsT2 = vBodyT2 ? vBodyT2.split(",").map((e) => e.trim()).filter(Boolean) : [];
             const isLitT2 = elemsT2.every((e) => /^-?\d+(\.\d+)?n?$|^true$|^false$/.test(e));
-            if (isLitT2) {
+            if (isLitT2 && !copied.has(namedTuplePre2[1])) {
               const initFT2: Record<string, string> = {};
               for (let i = 0; i < elemsT2.length; i++) initFT2[`_${i}`] = elemsT2[i];
               const ptrT2 = this.allocStructData(defT2, initFT2);
@@ -31080,7 +31255,11 @@ ${sum}
                 if (variant2) initFields2[duDefPre2.discriminant] = String(variant2.tagIndex);
               }
             }
-            const ptr2 = hasShorthand2 ? -3 : this.allocStructData(def2, initFields2);
+            let ptr2 = hasShorthand2 ? -3 : this.allocStructData(def2, initFields2);
+            if (ptr2 >= 0 && copied.has(varName2)) {
+              this.literalTemplates.set(varName2, ptr2);
+              ptr2 = -3;
+            }
             this.structVars.set(varName2, { def: def2, ptr: ptr2 });
             startLocals.set(varName2, "i32");
             startDeclaredLocals.push([varName2, "i32"]);
@@ -31864,7 +32043,9 @@ ${sum}
 
     // Emit imports after all body emission so fd_write/helpers flags are set
     const imports = this.emitWasiImports();
-    const classNew = this.emitClassNewWrappers();
+    const classNew = [this.emitClassNewWrappers(), this.emitLiteralCopies()].filter((x) => x).join(
+      "\n",
+    );
     const helpers = classNew ? `${this.emitHelpers()}\n${classNew}` : this.emitHelpers();
     const dataSection = this.emitDataSection();
     // Reserve at least 1 extra page (64 KB) beyond static data for heap growth

@@ -2359,6 +2359,16 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "9_LiteralsAreNewEachTime": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_DefaultLiteralArguments": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "9_LocalArrayShadowsModule": {
     "wasmtime": "match",
     "wasmer": "match",

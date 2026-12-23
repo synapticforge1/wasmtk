@@ -2027,8 +2027,11 @@ function parseSingleArg(
           ),
         ];
       }
-      // Inline struct literal arg: { key: val } for a struct param
       const aTrimmed = a.trim();
+      // (first: it makes a constant literal a new object each time, sw269)
+      const tagged = sig?.params[i] && _undefTagArg?.(sig.params[i], a, locals);
+      if (tagged) return [tagged];
+      // Inline struct literal arg: { key: val } for a struct param
       if (
         ptype === "i32" && aTrimmed.startsWith("{") && _structLiteralAlloc &&
         sig?.params[i]?.structType
@@ -2045,8 +2048,6 @@ function parseSingleArg(
         }
         return [`(i32.const ${_structLiteralAlloc(structName, initFields)})`];
       }
-      const tagged = sig?.params[i] && _undefTagArg?.(sig.params[i], a, locals);
-      if (tagged) return [tagged];
       return [
         intArgWat(
           exprToWat(
@@ -2088,8 +2089,12 @@ function parseSingleArg(
                 }'), which it would evaluate twice; pass the parameter.`,
             );
           }
+          // a literal is laid out as an argument's is (sw274)
+          const lit = /^\s*[[{]/.test(bound.expr)
+            ? _undefTagArg?.(param, bound.expr, locals)
+            : undefined;
           watArgsList.push(
-            exprToWat(
+            lit ?? exprToWat(
               bound.expr,
               locals,
               param.type,
@@ -3658,6 +3663,8 @@ function exprToWat(
     const watArgsList = argList.flatMap((a, i) => {
       const ptype = sig?.params[i]?.type ?? "i32";
       const aTrimmed2 = a.trim();
+      const tagged = sig?.params[i] && _undefTagArg?.(sig.params[i], a, locals);
+      if (tagged) return [tagged];
       if (
         ptype === "i32" && aTrimmed2.startsWith("{") && _structLiteralAlloc &&
         sig?.params[i]?.structType
@@ -3674,8 +3681,6 @@ function exprToWat(
         }
         return [`(i32.const ${_structLiteralAlloc(structName2, initFields2)})`];
       }
-      const tagged = sig?.params[i] && _undefTagArg?.(sig.params[i], a, locals);
-      if (tagged) return [tagged];
       return [
         intArgWat(
           exprToWat(
@@ -3717,8 +3722,12 @@ function exprToWat(
                 }'), which it would evaluate twice; pass the parameter.`,
             );
           }
+          // a literal is laid out as an argument's is (sw274)
+          const lit = /^\s*[[{]/.test(bound.expr)
+            ? _undefTagArg?.(param, bound.expr, locals)
+            : undefined;
           watArgsList.push(
-            exprToWat(
+            lit ?? exprToWat(
               bound.expr,
               locals,
               param.type,
