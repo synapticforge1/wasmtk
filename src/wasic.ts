@@ -4701,8 +4701,11 @@ class WasicTranspiler {
         // sw266: an array or a struct parameter keeps what its elements / fields are, as a named
         // function's does: `m.map((r: number[]): number => r[0])` read 0
         const ts = ci !== -1 ? pp.slice(ci + 1).trim() : "";
+        // sw278: `v: number | undefined` is an optional number here too (N3): its tag becomes
+        // the flag at entry. As a plain f64, `v !== undefined` compared two NaNs: always true.
         const full = /^\w+(?:\[\])+$/.test(ts) || this.structDefs.has(ts) ||
-            this.stringEnumNames.has(ts)
+            this.stringEnumNames.has(ts) ||
+            (ptype === "f64" && /(?:^|\|)\s*undefined\s*(?:\||$)/.test(ts))
           ? this.parseParams(pp)[0]
           : undefined;
         paramList.push({ ...full, name: pname, type: ptype });
@@ -16411,11 +16414,10 @@ ${prefixed}
         const helperName = `$__dynarr_${key}`;
         this.dynArrHelpers.add(key);
         if (method === "push" || method === "unshift") {
-          const valWat = this.emitExpr(
-            argsStr,
-            locals,
-            this.rowValueType(arrName, argsStr, arrInfo),
-          );
+          const pushedT = this.rowValueType(arrName, argsStr, arrInfo);
+          // (a row pushed onto a 2D array is a pointer: its helper is the i32 one)
+          const pushed = this.emitExpr(argsStr, locals, pushedT);
+          const valWat = helperName.endsWith("_f64") ? this.storedNumber(pushed, pushedT) : pushed;
           const callExpr = `(call ${helperName} ${recvWat} ${valWat})`;
           if (this.moduleArrayVars.has(arrName)) {
             // Global array: use block to sequence set then load-length
@@ -18963,11 +18965,25 @@ ${prefixed}
       return `(i32.ge_u (select (i32.add ${i} (i32.load ${base})) ${i} (i32.lt_s ${i} (i32.const 0))) ` +
         `(i32.load ${base}))`;
     }
+    // `m[r][c]` of a 2D number array: the same test on the row (the row itself is taken to exist)
+    const m2 = expr.match(/^(\w+)\[([^\[\]]+)\]\[([^\[\]]+)\]$/);
+    const ai2 = m2 ? this.arrayVars.get(m2[1]!) : undefined;
+    const simple = (x: string) => /^[\w\s+\-*%.]+$/.test(x) && !/\+\+|--/.test(x);
+    if (m2 && ai2?.is2D && ai2.elemType === "f64" && simple(m2[2]!) && simple(m2[3]!)) {
+      const row = `(i32.load (i32.add (i32.add ${this.arrGetWat(m2[1]!)} (i32.const 8)) (i32.shl ${
+        this.emitArrayIndex(m2[2]!.trim(), locals)
+      } (i32.const 2))))`;
+      const c = this.emitExpr(m2[3]!.trim(), locals, "i32");
+      return `(if (result i32) (i32.ge_u ${c} (i32.load ${row})) (then (i32.const 1)) ` +
+        `(else (i64.eq (i64.reinterpret_f64 (f64.load (i32.add ${row} (i32.add (i32.const 8) ` +
+        `(i32.shl ${c} (i32.const 3)))))) ${UNDEF_TAG_BITS})))`;
+    }
     const m = expr.match(/^(\w+)\[([^\[\]]+)\]$/);
     if (!m || !/^[\w\s+\-*%.]+$/.test(m[2]!) || /\+\+|--/.test(m[2]!)) return undefined;
     const name = m[1]!;
     const ai = this.arrayVars.get(name);
     let base: string | undefined;
+    if (ai?.is2D) return undefined; // `m[r]` is a row
     if (ai) {
       base = (ai.ptr === -1 || ai.ptr === -2 || ai.dynamic || this.isModuleGlobalArr(name))
         ? this.arrGetWat(name)
@@ -18979,7 +18995,8 @@ ${prefixed}
     const lit = m[2]!.trim();
     // N3: an array that can hold `undefined` also says so for an element that is the tag (read
     // only when in range: past the end there is no element to load)
-    const tagged = ai && ai.elemType === "f64" && this.undefElemArrays.has(name);
+    // every number array can hold `undefined`: a store past the end leaves holes (sw275, sw277)
+    const tagged = ai && ai.elemType === "f64";
     const isTag = (idx: string) =>
       `(i64.eq (i64.reinterpret_f64 (f64.load (i32.add ${base} (i32.add (i32.const 8) ` +
       `(i32.shl ${idx} (i32.const 3)))))) ${UNDEF_TAG_BITS})`;
@@ -19003,24 +19020,25 @@ ${prefixed}
   }
 
   private forOfUndefItem(arr: string, elemType: WatType): boolean {
-    return elemType === "f64" && this.undefElemArrays.has(arr);
+    return elemType === "f64" && !this.typedArrayVars.has(arr);
   }
 
   /** N3: `name[idx]` of a `number[]` that can hold `undefined` (undefElemArrays). */
   private isUndefElemRead(e: string): boolean {
-    const m = e.trim().match(/^(\w+)\[([^\[\]]+)\]$/);
-    return !!m && this.undefElemArrays.has(m[1]!) && this.arrayVars.get(m[1]!)?.elemType === "f64";
+    const m = e.trim().match(/^(\w+)\[([^\[\]]+)\](\[[^\[\]]+\])?$/);
+    const ai = m ? this.arrayVars.get(m[1]!) : undefined;
+    return !!ai && ai.elemType === "f64" && !!ai.is2D === (m![3] !== undefined);
   }
 
   /** sw51: the null test of a name or field access whose text form must read `null`: a nullable
    *  local or a flagged field of a number / boolean type. undefined for anything else. */
   private nullPrintTest(expr: string, locals: Map<string, WatType>): string | undefined {
     const e = expr.trim();
+    // N3: an element of an array that can hold `undefined` (its kind: 2 when undefined)
+    if (this.isUndefElemRead(e)) return this.nullTestWat(e, locals);
     if (!/^(?:this|\w+)(?:\[[^\]]+\])?(?:\.\w+)*$/.test(e) || e === "null" || e === "undefined") {
       return undefined;
     }
-    // N3: an element of an array that can hold `undefined` (its kind: 2 when undefined)
-    if (this.isUndefElemRead(e)) return this.nullTestWat(e, locals);
     const t = /^\w+$/.test(e)
       ? this.nullableVarInnerType.get(e)
       : this.fieldOfExpr(e, locals)?.type;
@@ -19092,7 +19110,7 @@ ${prefixed}
 
   /** sw51: console_log's null printer (setNullPrintResolver): a nullable local or flagged field
    *  of a number / boolean type prints `null` when null, else its value, through a string
-   *  conditional. (A `-0` value prints `0` there, as `${x}` does.) */
+   *  conditional. */
   private nullPrintRewrite(
     tok: string,
     locals: Map<string, WatType>,
@@ -19133,10 +19151,15 @@ ${prefixed}
     // a value that knows its kind prints `undefined` for undefined (it printed `null`, sw123);
     // a field's flag word only says "nullish" and prints `null`, as before
     const t = this.nullTestWat(e, locals);
+    // a number NAME prints -0 as console.log does, not as a template's String() (a `for…of` item
+    // over a number array is such a name now: `4q_NumberToStringIntegers` printed 0)
+    const shown = !strConv && /^\w+$/.test(e) && this.nullableVarInnerType.get(e) === "f64"
+      ? `((${e} === 0 && 1 / ${e} < 0) ? "-0" : \`\${${e}}\`)`
+      : `\`\${${e}}\``;
     if (t && this.nullTestIsKind(t)) {
-      return `(${e} === undefined) ? "undefined" : (${e} === null) ? "null" : \`\${${e}}\``;
+      return `(${e} === undefined) ? "undefined" : (${e} === null) ? "null" : ${shown}`;
     }
-    return `(${e} == null) ? "null" : \`\${${e}}\``;
+    return `(${e} == null) ? "null" : ${shown}`;
   }
 
   /** sw51: the flag to store with a value `rhs`: 1 for null, the source's own flag when it has one,
@@ -19636,8 +19659,8 @@ ${prefixed}
 
   /** What a `$__dynarr_set_*` helper writes to stderr before it traps (sw275). */
   private static readonly GAP_MSG =
-    "wasic: an array element was written past the end of its array (index > length), which " +
-    "would leave a gap; not supported\n";
+    "wasic: an array element was written at a negative index, or past the end of an array that " +
+    "is not a number array (only a number can be undefined); not supported\n";
 
   /**
    * sw275 (2026-12-23): the statement `arr[idx] = val`. In range, the store, inline. An index equal
@@ -19675,6 +19698,16 @@ ${prefixed}
     };
     const i = once(idxWat, "i32", 900);
     const v = vals.map((w, k) => once(w, key === "string" ? "i32" : key, 901 + k));
+    // A number that was COMPUTED is a number: arithmetic on a hole is NaN, but its NaN can keep
+    // the tag's payload, and stored as it is the element would read `undefined`. A constant
+    // (`undefined` is the tag) and a copied element (a load) stay as they are.
+    if (key === "f64" && !WasicTranspiler.NEVER_A_COMPUTED_TAG.test(vals[0]!.trim())) {
+      pre.push(
+        `(local.set $__clt_f64_901 (select (f64.const nan) ${v[0]} ` +
+          `(i64.eq (i64.reinterpret_f64 ${v[0]}) ${UNDEF_TAG_BITS})))`,
+      );
+      v[0] = "(local.get $__clt_f64_901)";
+    }
     // Read after the value: evaluating it may have moved the array. Not followed (the doubled
     // space, see followMoved): a block the array has left has length 0, so the store takes the
     // helper, which follows it.
@@ -19693,6 +19726,18 @@ ${prefixed}
       `  (then ${store})`,
       `  (else ${put(call(a, i, v))}))`,
     ].join("\n      ");
+  }
+
+  /** A constant, a copied element (a load), or an integer converted: never a NaN out of arithmetic. */
+  private static readonly NEVER_A_COMPUTED_TAG = /^\(f64\.(?:const|load|convert_i(?:32|64)_[su]) /;
+
+  /** A COMPUTED number on its way into a number array is a number: arithmetic on a hole is NaN,
+   *  but its NaN can keep the tag's payload, and the element would read `undefined`. A constant
+   *  (`undefined` is the tag) and a copied element (a load) stay as they are. */
+  private storedNumber(wat: string, t: WatType): string {
+    if (t !== "f64" || WasicTranspiler.NEVER_A_COMPUTED_TAG.test(wat.trim())) return wat;
+    this.needsUntag = true;
+    return `(call $__f64_untag ${wat})`;
   }
 
   /** sw275: `m[row][col] = val`: the row, and after an append its slot. */
@@ -21574,6 +21619,7 @@ ${prefixed}
             // a row, `m.push([5, 6])`, holds the array's ELEMENT type (its slots were 4 bytes, sw254)
             const isRow = effectiveInfo.is2D && litStr.startsWith("[");
             valWat = this.emitExpr(argsStr, locals, isRow ? effectiveInfo.elemType : outerElem);
+            if (!isRow) valWat = this.storedNumber(valWat, outerElem);
           }
           if (isGlobalArr) {
             return `(global.set $${arrName} (call ${helperName} ${getExpr} ${valWat}))`;
@@ -22079,6 +22125,7 @@ ${prefixed}
         this.needsNumericHelpers = true;
         const [undefOffset, undefLen] = this.allocString("undefined\n");
         const isFindF64 = varType === "f64";
+        if (isFindF64) this.mathHelpers.add("f64_to_str_console");
         // A nullable find result has its own flag (sw90): a found -1 / NaN is a value
         const cond = this.nullableVarInnerType.has(logSingleArg)
           ? `(local.get $${logSingleArg}__null)`
@@ -22086,7 +22133,7 @@ ${prefixed}
           ? `(f64.ne (local.get $${logSingleArg}) (local.get $${logSingleArg}))` // NaN != NaN
           : `(i32.eq (local.get $${logSingleArg}) (i32.const -1))`;
         const normalSegs: LogSegment[] = isFindF64
-          ? [{ kind: "f64var" as const, name: logSingleArg }, {
+          ? [{ kind: "f64var" as const, name: logSingleArg, console: true }, {
             kind: "literal" as const,
             text: "\n",
           }]
@@ -22143,8 +22190,11 @@ ${prefixed}
             : `(global.get $${logSingleArg}__null)`;
         const isUnd = `(i32.eq ${flagGet} (i32.const 2))`;
         const isF64 = nlInner === "f64";
+        // a whole console argument prints -0 as `-0` (it printed 0, and a `for…of` item over a
+        // number array is such a local now: `4q_NumberToStringIntegers`)
+        if (isF64) this.mathHelpers.add("f64_to_str_console");
         const normalSegs: LogSegment[] = isF64
-          ? [{ kind: "f64var" as const, name: logSingleArg }, {
+          ? [{ kind: "f64var" as const, name: logSingleArg, console: true }, {
             kind: "literal" as const,
             text: "\n",
           }]
@@ -26599,8 +26649,20 @@ ${sum}
             (call $__fd_write_all (i32.const 2) (local.get $m) (i32.const 1) (i32.add (local.get $m) (i32.const 8)))
             (unreachable)`;
         }
+        // A gap in a number array is filled with `undefined` (the N3 tag), as JavaScript's holes
+        // read; a negative index, or a gap in any other array (no `undefined` there), traps.
+        const gap = isF64
+          ? `(if (i32.lt_s (local.get $idx) (i32.const 0))
+              (then
+                ${trap}))
+            (block $filled
+              (loop $fill
+                (br_if $filled (i32.ge_u (i32.load (local.get $arr)) (local.get $idx)))
+                (local.set $arr (call $__dynarr_push_f64 (local.get $arr) ${UNDEF_TAG_WAT}))
+                (br $fill)))`
+          : trap;
         parts.push(
-          `  ;; Dynamic array set_${elemType}: store val at idx; idx = length appends; past it traps.
+          `  ;; Dynamic array set_${elemType}: store val at idx; idx = length appends; past it: a gap.
   (func ${name} (param $arr i32) (param $idx i32) ${
             str ? "(param $ptr i32) (param $len i32)" : `(param $val ${valType})`
           } (result i32)
@@ -26609,7 +26671,7 @@ ${sum}
       (then
         (if (i32.ne (local.get $idx) (i32.load (local.get $arr)))
           (then
-            ${trap}))
+            ${gap}))
         (return (call $__dynarr_push_${elemType} (local.get $arr) ${args}))))
     ${
             str
@@ -31117,6 +31179,11 @@ ${sum}
     // N3: the tag can reach a value only where the program writes `undefined` (or holds an array
     // of holes); only then is a computed argument to an optional number untagged (undefTagArg)
     this.untagArgs = this.undefElemArrays.size > 0;
+    // an element store can leave holes in any number array (sw275)
+    rewriteOutsideStringsAndComments(this.src, (code) => {
+      if (/\]\s*=(?![=>])/.test(code)) this.untagArgs = true;
+      return code;
+    });
     rewriteOutsideStringsAndComments(this.src, (code) => {
       if (/\bundefined\b|\bvoid\s+0\b/.test(code)) this.untagArgs = true;
       return code;

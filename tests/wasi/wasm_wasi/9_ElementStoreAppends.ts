@@ -3,7 +3,7 @@
 // sw275 (2026-12-23): a store at the end of an array, `const o: number[] = []; o[0] = 1;`, did not make
 // it longer: `o.length` stayed 0 and the value landed in whatever followed the array's block. Now
 // `a[a.length] = v` appends, as a push does, for every element kind, a parameter, a row, an alias.
-// (A store that would leave a gap, `o[5] = 1` of an empty array, traps with a message: no case here.)
+// (A store past the end leaves holes: 9_ArrayHolesAreUndefined.)
 const o_75w1t: number[] = [];
 o_75w1t[0] = 1;
 o_75w1t[1] = 2;
@@ -477,3 +477,9 @@ function tail_84q2t(n: number): number {
   return k[n - 1] + k.length;
 }
 console.log(tail_84q2t(2), tail_84q2t(12));
+function has_84q3t(a?: number): string {
+  return a == null ? "none" : "some";
+}
+const w_84q3t: number[] = [1];
+w_84q3t[2] = 3;
+console.log(has_84q3t(w_84q3t[1] + 1), has_84q3t(w_84q3t[1]), has_84q3t(w_84q3t[0]), has_84q3t());

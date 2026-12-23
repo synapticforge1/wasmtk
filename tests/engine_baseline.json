@@ -2389,6 +2389,11 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "9_ArrayHolesAreUndefined": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "9_LocalArrayShadowsModule": {
     "wasmtime": "match",
     "wasmer": "match",
