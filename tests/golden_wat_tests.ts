@@ -61,7 +61,9 @@ async function quiet<T>(fn: () => Promise<T>): Promise<T> {
  *  and all 9 refusal entries "diverged" on the path alone). */
 const ROOT = join(HERE, "..");
 const stripRoot = (s: string): string =>
-  s.split(ROOT).join("<repo>").split(ROOT.replaceAll("\\", "/")).join("<repo>");
+  s.split(ROOT).join("<repo>").split(ROOT.replaceAll("\\", "/")).join("<repo>")
+    // the run's own temp folder, named in an assembly error: a new name every run (2026-12-23)
+    .replace(/[^\s"']*wasmtk_golden_\w+/g, "<work>");
 
 function statusText(r: WasicResult): string {
   return JSON.stringify(
