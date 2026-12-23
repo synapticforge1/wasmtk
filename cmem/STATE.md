@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
-Updated: 2026-12-23, the compatibility self-test and the silent string bug (sw250) fixed on
-`fix/compat-gate-shadow-2026-12-22`, merged to main (owner: "merge to main"); every suite green
+Updated: 2026-12-23, sw251-sw256 fixed on `fix/compiler-bugs-sw251-2026-12-23` (owner: "I agree");
+every suite green, not merged; two patterns respelled for lint after the gate (rerun: golden, 38 wasi programs). sw250 is on main
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -14,8 +14,8 @@ Updated: 2026-12-23, the compatibility self-test and the silent string bug (sw25
 ## Now
 - sw250: a function's own names hide the module's (compiler-bugs.md). `api-surface.json` was stale, so
   any `bump` would have refused: re-baselined, and `api-surface --check` is in the gate
-- OPEN, found with it, both silent, on main too: sw251 (`push` on an array parameter), sw252 (a
-  module-level `i32 | null` set in a function)
+- sw251-sw256, all silent on main: an array grown through a parameter or a callback, module-level
+  nullables, and four found with them (compiler-bugs.md). OPEN, silent: sw257 (an array held by a field)
 - H49: a copyright + SPDX header on every own source file (`check-headers`, in the gate),
   `THIRD-PARTY-NOTICES.md`, two `PROVENANCE.md`; AssemblyScript's 4 built files removed, replaced by
   `vector2d_wat_mod`. H12 answered: NOT converged, Phase 1 still gated
@@ -43,7 +43,7 @@ Updated: 2026-12-23, the compatibility self-test and the silent string bug (sw25
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. sw251, sw252 (silent), then ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md)
+2. sw257 (silent), then ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    the H38 pass; `--self-check` on linux-x64 (WSL)
 

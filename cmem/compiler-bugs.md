@@ -146,16 +146,49 @@ local (a length of 0, NaN, an invalid module). Of the first 30 probe cases main 
 - Tests: `5e_ShadowedModuleNames`, `5e_ShadowedCaptureRefused`. Mutants 3 / 3 killed (the hiding, the
   block rename, `enclosingNames`).
 
-## OPEN (found 2026-12-22, with sw250; on main too, and without any shadowing)
+## FIXED sw251-sw256 (2026-12-23, branch `fix/compiler-bugs-sw251-2026-12-23`)
 
-- **sw251, SILENT:** `push` on an `i32[]` PARAMETER, then `.length + a[0]` in that function: Deno 9,
-  wasm 2.
-- **sw252, SILENT:** a module-level `let v: i32 | null = null` assigned in a function stays null in one
-  shape (`6 null`, Deno `6 3`); in another it is refused ("undefined local variable $v").
-- Loud: `s.length` and `s += "!"` on a module-level string inside a function; a callback capturing a
+Owner: "I agree" (to fixing sw251 and sw252 before the 4.0.0 review). All silent, all on main; of
+32 harder probe programs main got 5 right.
+- **sw251, wider than first noted:** an array changed through a PARAMETER, or by a callback that
+  captures it. `push` wrote 4-byte slots into an f64 array; the caller's length and address were
+  fixed at compile time; a full array MOVES, and only the callee's variable followed.
+  `planSharedArrays` groups the variables that can hold one array (argument and parameter, capture,
+  `b = a`, a returned array) and marks the groups whose length changes: they use the heap layout,
+  and where the array can move, its old block forwards to the new one (capacity word: sign bit and
+  address) and each read goes through `$__arr_fwd` (`followMoved`). Other programs are unchanged
+  (golden: 2 of 606 moved). An argument the callee only reads is NOT shared, nor is a local array handed
+  over by `return`: a first cut marked those too and changed 14 programs.
+- **Pitfall:** a new block must not be followed while its header is written (its capacity word is
+  whatever was in that memory).
+- An array FIELD or element passed to a function that adds to it is REFUSED (it has no variable to
+  follow the array with). The way round: a variable, then assign it back.
+- sw252: a module-level `T | null` set in a function stored the value and not the flag; a
+  `string | null` one was an invalid module (now a (ptr, len) pair, (0, 0) when null).
+- sw253: `console.log(a.length)` of a numeric array parameter printed 0.
+- sw254: `m.push([5, 6])` on a 2D array of numbers built the row with 4-byte slots.
+- sw255: `console.log(y.join(" "), f(y))` joined after `f` had changed `y` (now `$__arr_copy`).
+- sw256: a statement calling a function whose name starts with `return` (`returned();`) compiled as
+  `return`; `elsewhere();` after an `if` block in a one-line body was dropped. Found because a
+  test function was called `returnedOnly`.
+- Tests: `9_SharedArrays`, `9_ReturnedSharedArray`, `9_SharedArrayFieldRefused`, `24_ModuleNullables`,
+  `5e_KeywordLikeNames`. Mutants: 22, all killed.
+
+## OPEN, SILENT: sw257 (found 2026-12-23, on main too)
+
+An array held by a FIELD and by a variable: `const o: Box = { items: x }`, then `x.push(…)` past its
+capacity: `o.items.length` is 8, Deno 22. Fields hold a bare pointer and are not in `planSharedArrays`;
+fix direction: read an array field through `$__arr_fwd` when its array can move elsewhere.
+
+## OPEN, loud (found 2026-12-22 / 23, on main too)
+
+- `s.length` and `s += "!"` on a module-level string inside a function; a callback capturing a
   string ("undefined local variable", a poor message); a `forEach` callback changing a captured
   local, and a returned arrow over a captured string (both "invalid module"); a factory's `n += 1`
   on a captured parameter.
+- `a.sort(…)` on an array parameter ("Unknown function 'a.sort'"); a NAMED arrow capturing an array
+  (`const add = (v) => { out.push(v); }`); `} else f();` after a block; `[...x].length` and
+  `f(f(x)).length` in console.log.
 
 ## OPEN (found 2026-12-15, with audit round 3)
 

@@ -6,7 +6,13 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-22/23, latest: sw250 and the compatibility self-test, on
+> **2026-12-23, latest: sw251-sw256 (arrays shared through parameters and callbacks; module-level
+> nullables), on `fix/compiler-bugs-sw251-2026-12-23`: every run passed, in lanes.** wasi **552/552**
+> (+5) · golden **611** / 0 (2 re-recorded, read whole; the harness now strips its temp folder, which
+> an assembly error names) · cross-check **502** modules, 1497 (+12) · 22 / 22 mutants killed. Once,
+> unexplained: golden `main_gchybrid` differed in one run under load, never in 6 repeats.
+
+> **2026-12-22/23: sw250 and the compatibility self-test, on
 > `fix/compat-gate-shadow-2026-12-22`: every run passed, in lanes.** wasi **547/547** (+2
 > `5e_Shadowed*`) · golden **606** / 0 (5 re-recorded, read whole: 4 a renamed block variable; in
 > `5e_BlockScopedDeclarations` the old recording HELD the bug, `main` printing the module's `x`) ·
