@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
 Updated: 2026-12-23 (owner: "merge to main"). sw251-sw278 and holes as `undefined` ("Full A") are MERGED to main and
-pushed (full gate green on the branch head; compiler-bugs-1c.md); the work branch is deleted. Not released
+pushed (gate green on the branch head; compiler-bugs-1c.md); branch deleted. Not released. Owner: the remaining fixes queue from main
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -43,7 +43,7 @@ pushed (full gate green on the branch head; compiler-bugs-1c.md); the work branc
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. binaryang's answer to C74 (sw276: then drop the workaround). Then ld118, c93, the differences left (compiler-bugs.md)
+2. binaryang's next release (owner: it fixes C74 and more): move to it, test, drop sw276's workaround. Queue from main: ld118, c93, the differences left (compiler-bugs.md)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    the H38 pass; `--self-check` on linux-x64 (WSL)
 
@@ -52,7 +52,7 @@ pushed (full gate green on the branch head; compiler-bugs-1c.md); the work branc
 - Round 6's remaining groups; H6.5b; JSR provenance names pre-rewrite commits
 
 ## Waiting on others
-- loaders: re-stamp the fixtures (C49; C69 at 4.0.0); binaryang: sw276 (C74); platform checks: the drive (H46)
+- loaders: re-stamp the fixtures (C49; C69 at 4.0.0); binaryang: its next release (sw276, C74); platform checks: the drive (H46)
 
 ## Read next
 - `next-work.md` and `next-work-number-model.md`: the open items; `run-times.md` before a long run

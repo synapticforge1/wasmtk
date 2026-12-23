@@ -150,6 +150,8 @@ local (a length of 0, NaN, an invalid module). Of the first 30 probe cases main 
 ## OPEN in binaryang: its size levels lose a value left on the stack (sw276, found 2026-12-23)
 
 wasmtk works around it (compiler-bugs-1c.md); the fix belongs in binaryang: letter C74 (2026-12-23).
+Owner, 2026-12-23: binaryang is working on it and on others; the fix comes in its next release (not yet out, not
+tested here). When it is: move to that release, run the letter's reproduction, then remove `pairIntoLocals`.
 `readBinary` + `optimize()` is right at shrink level 0 and wrong at 1 and 2, and so is ANY single
 `runPasses` at shrink level 2: so the binary writer's local-to-stack step, not a pass. Reproduction
 (prints `third`; after `-Os` or `-Oz` the pair comes back swapped, pointer 6 and length 105):
