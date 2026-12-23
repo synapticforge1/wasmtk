@@ -1,11 +1,11 @@
 # STATE: wasmtk
 
 Updated: 2026-12-23, the compatibility self-test and the silent string bug (sw250) fixed on
-`fix/compat-gate-shadow-2026-12-22` (owner's request); every suite green; not merged
+`fix/compat-gate-shadow-2026-12-22`, merged to main (owner: "merge to main"); every suite green
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Branch: `main`; steps B–F, BG1, N3, the compiler-bug fixes, the capability bytes, H49 merged; not released
+- Branch: `main`; steps B–F, BG1, N3, the compiler-bug fixes, the capability bytes, H49, sw250 merged; not released
   (4.0.0 waits on a "review"). `feat/number-model-f-2026-12-15` is in main, kept on GitHub (not asked to delete)
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
@@ -36,7 +36,7 @@ Updated: 2026-12-23, the compatibility self-test and the silent string bug (sw25
 - Run for: the next release ("review", five classes)
 - `Review complete: bc1e0c9e` (2026-12-10, every re-review empty, full gate GREEN, win-x64)
 - Since then, not yet re-reviewed: sw218 (`2508ad31`), steps B–F, BG1, N3 (arrays, option result),
-  the compiler-bug merges (`51c9d4b5`, `af720736`) the capability bytes (`5e0bc798`, owner's trap rule), H49 (`48c6c06c`)
+  the compiler-bug merges (`51c9d4b5`, `af720736`) the capability bytes (`5e0bc798`, owner's trap rule), H49 (`48c6c06c`), sw250 (`67065f12`)
 - Baseline before step B: corpus_matrix + pncheck + benchmarks on `bc1e0c9e`, raw in
   `cmem/local/baseline-2026-12-10/`; a re-measure needs a worktree at the commit (git needs
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
