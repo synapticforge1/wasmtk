@@ -3,306 +3,364 @@
 /**
  * check_compat_gate.ts — proves the compatibility gate (H6.3: `scripts/api-surface.ts` +
  * `scripts/bump.ts`) FAILS on purpose, as `../workspace/cmem/layout-and-packaging.md` requires ("invert it
- * before trusting it"). Re-run it whenever either script changes.
+ * before trusting it"). Re-run it whenever either script changes, and before a bump.
  *
- * Everything happens in a THROWAWAY clone of the CURRENT BRANCH's last commit (uncommitted edits
- * are not included): the real repo's version, files and tags are never touched, and the test tag
- * `v99.0.0` exists only in the clone.
+ * Everything happens in THROWAWAY clones of the CURRENT BRANCH's last commit (uncommitted edits
+ * are not included): the real repo's version, files and tags are never touched, and the test tags
+ * exist only in the clones. Each section has its own clone, so the sections run side by side.
  *
- *   A  against the real last release tag: a kind below the floor is refused, nothing written;
- *      a kind at the floor is written
+ *   P  the precondition: the commit's api-surface.json matches its code. A stale one makes every
+ *      `bump` refuse for that reason alone (10 cases failed so on 2026-12-22), so nothing else runs
+ *   A  against the real last release tag: every kind below its floor is refused, nothing written;
+ *      the floor's own kind is written
  *   B  Rule 5: a surface change without its re-baseline commit is refused before any floor
+ *   C  no change → patch; an export removed → patch refused, major floor, the symbol named; an
+ *      export added → minor floor
+ *   D  reviewed changes: a review lowers its member's floor; an edited signature voids it; a
+ *      review cannot excuse a removal
  *   E  the CLI surface: a flag removed → major; a dispatcher command added → minor
- *   D  reviewed changes: the committed reviews lower the floor; an edited signature voids its
- *      review; a review cannot excuse a removal
- *   C  against a tag on a KNOWN surface: no change → patch; an export removed → patch refused,
- *      major floor, the symbol named; an export added → minor floor
  *   F  Rule 4: a removal without a deprecation release is refused at any kind; after a release
  *      that deprecated it, allowed; CI's `--verify-tag` passes a major tag and refuses a minor one
  *
+ * Only A looks at the real last release, and it reads the floor instead of expecting one: cases that
+ * named a level went stale at each release (2026-10-09, 2026-11-10). C to F tag their own clone's
+ * commit, a KNOWN surface, and make the change they judge.
+ *
  * Usage (from the repo root):  bun scripts/check_compat_gate.ts
  */
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const repo = process.cwd();
-const clone = await mkdtemp(join(tmpdir(), "wasmtk_gate_"));
-const branch =
-  (spawnSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).stdout ?? "")
-    .trim();
-// deno-lint-ignore require-await
-const run = async (cmd: string, args: string[], cwd = clone) => {
-  const o = spawnSync(cmd, args, { cwd, encoding: "utf8", maxBuffer: 1 << 30 });
-  return { code: o.status ?? 1, out: (o.stdout ?? "") + (o.stderr ?? "") };
-};
-// The scripts under test run on the same runtime as this one (Bun).
-const bump = (kind?: string) => run(process.execPath, ["scripts/bump.ts", ...(kind ? [kind] : [])]);
-const surface = (...args: string[]) => run(process.execPath, ["scripts/api-surface.ts", ...args]);
-const version = async () => JSON.parse(await readFile(`${clone}/deno.json`, "utf8")).version;
-const reset = async () => void await run("git", ["checkout", "--", "."]);
+type Out = { code: number; out: string };
+const run = (cmd: string, args: string[], cwd: string): Promise<Out> =>
+  new Promise((resolve) => {
+    const child = spawn(cmd, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    let out = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (out += d));
+    child.on("error", (e) => resolve({ code: 1, out: out + String(e) }));
+    child.on("close", (code) => resolve({ code: code ?? 1, out }));
+  });
 
-let bad = 0;
-const check = (name: string, ok: boolean, detail: string) => {
-  if (!ok) bad++;
-  console.log(
-    `${ok ? "ok  " : "FAIL"} ${name}${
-      // the head and the END of the output: a refusal's reason is usually its last line
-      ok
-        ? ""
-        : `\n     ${
-          (detail.length > 900 ? detail.slice(0, 300) + "\n…\n" + detail.slice(-600) : detail)
-            .replace(/\n/g, "\n     ")
-        }`}`,
-  );
-};
+const KINDS = ["patch", "minor", "major"] as const;
+type Kind = typeof KINDS[number];
 
-// This drive records no file ownership, so git refuses the repo as a clone source; a per-command
-// exception, not a global config change.
-const safe = `safe.directory=${repo.split("\\").join("/")}/.git`;
-const cl = await run(
-  "git",
-  // --no-hardlinks: the repo is on D:, the temp dir on C:, and hard links cannot cross drives.
-  ["-c", safe, "clone", "--quiet", "--no-hardlinks", "--branch", branch, repo, clone],
-  repo,
-);
-if (cl.code !== 0) throw new Error(`clone failed: ${cl.out}`);
-const v0 = await version();
-console.log(`clone at ${clone}, version ${v0}`);
-
-// A. Against the REAL last release (v2.0.3): the floor is MAJOR (`./console_log`'s LogSegment and
-// ArrayLookup CHANGED; the owner, 2026-10-09: the next release is major). Until 2026-10-23 these
-// cases expected MINOR, and failed from 2026-10-09 on, unnoticed: the floor moved under them.
-let r = await bump("patch");
-check(
-  "A1 patch below the MAJOR floor is refused, nothing written",
-  r.code !== 0 && await version() === v0 && /below the surface floor \(major\)/.test(r.out),
-  r.out,
-);
-r = await bump("minor");
-check(
-  "A2 minor below the MAJOR floor is refused, nothing written",
-  r.code !== 0 && await version() === v0 && /below the surface floor \(major\)/.test(r.out),
-  r.out,
-);
-r = await bump("major");
-check(
-  "A3 major at the floor is allowed and written",
-  r.code === 0 && await version() === bumpOf(v0, "major"),
-  r.out,
-);
-await reset();
-
-// B. Rule 5: a surface change without its re-baseline commit is refused before any floor.
-const wast = `${clone}/src/wast.ts`;
-const src = await readFile(wast, "utf8");
-// Un-export `isList`, and FAIL if the edit did nothing (a no-op edit passed two cases before).
-const unexported = src.replace("export const isList =", "const isList =");
-if (unexported === src) throw new Error("test edit did nothing: `export const isList =` not found");
-await writeFile(wast, unexported);
-r = await bump("major");
-check(
-  "B1 stale api-surface.json refused (even for major), nothing written",
-  r.code !== 0 && await version() === v0 && /does not match the code/.test(r.out) &&
-    /isList REMOVED/.test(r.out),
-  r.out,
-);
-r = await surface("--check");
-check("B2 --check fails on the stale snapshot", r.code !== 0, r.out);
-await reset();
-
-// C. The spec's inversion, against a KNOWN surface: tag the clone's HEAD (surface == snapshot).
-await run("git", ["tag", "v99.0.0"]);
-r = await surface("--floor");
-check(
-  "C1 no change since the tag: floor PATCH",
-  /floor since v99\.0\.0.*PATCH/.test(r.out) && /no surface change/.test(r.out),
-  r.out,
-);
-r = await bump("patch");
-check(
-  "C2 patch at a PATCH floor is allowed",
-  r.code === 0 && await version() === "99.0.1".replace("99.0.1", bumpOf(v0, "patch")),
-  r.out,
-);
-await reset();
-// Remove an export, re-baseline (as Rule 5 demands), then try a patch: refused for the right reason.
-await writeFile(wast, unexported);
-await surface("--record");
-r = await bump("patch");
-check(
-  "C3 export REMOVED: patch refused, floor MAJOR, the symbol named",
-  r.code !== 0 && /floor.*MAJOR/.test(r.out) && /\.\/wast isList REMOVED/.test(r.out),
-  r.out,
-);
-await reset();
-// Add an export instead: floor MINOR; patch refused, minor allowed.
-await writeFile(
-  wast,
-  src + "\n/** Probe export for the gate test. */\nexport const gateProbe = 1;\n",
-);
-await surface("--record");
-r = await bump("patch");
-check(
-  "C4 export ADDED: patch refused, floor MINOR",
-  r.code !== 0 && /floor.*MINOR/.test(r.out) && /gateProbe added/.test(r.out),
-  r.out,
-);
-r = await bump("minor");
-check("C5 export ADDED: minor allowed", r.code === 0, r.out);
-await reset();
-
-// D. Reviewed changes (api-surface.review.json), against the real last release again.
-await run("git", ["tag", "-d", "v99.0.0"]);
-r = await surface("--floor");
-// (The whole floor is MAJOR for other symbols, see A; what is checked is each reviewed line.)
-check(
-  "D1 the committed reviews lower runWast / runWastPath to minor, each shown as REVIEWED",
-  /^\s*minor\s+\.\/wast runWast signature CHANGED — REVIEWED/m.test(r.out) &&
-    /^\s*minor\s+\.\/wast runWastPath signature CHANGED — REVIEWED/m.test(r.out),
-  r.out,
-);
-// Change runWast's signature AGAIN (an added optional parameter), re-baseline: the review no longer
-// matches its exact before/after, so the change is judged afresh (MAJOR) and the review is reported.
-const SIG = "  path: string,\n  opts: WastOptions = {},\n): Promise<WastResult> {";
-const src2 = src.replace(/\r\n/g, "\n");
-const edited = src2.replace(
-  SIG,
-  "  path: string,\n  opts: WastOptions = {},\n  extra?: number,\n): Promise<WastResult> {",
-);
-if (edited === src2) throw new Error("test edit did nothing: runWast's signature text not found");
-await writeFile(wast, edited);
-await surface("--record");
-r = await surface("--floor");
-check(
-  "D2 an edited signature voids its review: floor MAJOR, the stale review reported",
-  /floor.*MAJOR/.test(r.out) && /\.\/wast runWast signature CHANGED\s*$/m.test(r.out) &&
-    /review of \.\/wast runWast .* matches no change/.test(r.out),
-  r.out,
-);
-await reset();
-// A review cannot excuse a REMOVAL: --review on a removed export is refused.
-await writeFile(wast, unexported);
-await surface("--record");
-r = await surface("--review", "./wast", "isList", "(whole)", "minor", "should be refused");
-check(
-  "D3 --review refuses to excuse a removed export",
-  r.code !== 0 && /not a CHANGED member/.test(r.out),
-  r.out,
-);
-await reset();
-
-// E. The CLI surface (H6.4), against a tag on a known surface again.
-await run("git", ["tag", "v99.0.0"]);
-const mainPath = `${clone}/main.ts`;
-const mainSrc = (await readFile(mainPath, "utf8")).replace(/\r\n/g, "\n");
-// Remove the `--auto` boolean flag from parseArgs: a script passing `--auto` breaks → MAJOR.
-const noAuto = mainSrc.replace(`"dry-run", "auto", "verbose"`, `"dry-run", "verbose"`);
-if (noAuto === mainSrc) {
-  throw new Error("test edit did nothing: the parseArgs boolean list not found");
-}
-await writeFile(mainPath, noAuto);
-await surface("--record");
-r = await surface("--floor");
-check(
-  "E1 a CLI flag REMOVED: floor MAJOR, `(cli) flag:--auto REMOVED` named",
-  /floor since v99\.0\.0.*MAJOR/.test(r.out) && /\(cli\) flag:--auto REMOVED/.test(r.out),
-  r.out,
-);
-await reset();
-// Add a dispatcher command: additive → MINOR.
-const withCmd = mainSrc.replace(
-  `    case "clean":`,
-  `    case "gate-probe":\n      break;\n    case "clean":`,
-);
-if (withCmd === mainSrc) throw new Error('test edit did nothing: `case "clean":` not found');
-await writeFile(mainPath, withCmd);
-await surface("--record");
-r = await surface("--floor");
-check(
-  "E2 a CLI command ADDED: floor MINOR, `(cli) command:gate-probe added` named",
-  /floor since v99\.0\.0.*MINOR/.test(r.out) && /\(cli\) command:gate-probe added/.test(r.out),
-  r.out,
-);
-await reset();
-await run("git", ["tag", "-d", "v99.0.0"]);
-
-// F. Rule 4 (deprecate before remove) and CI's `--verify-tag` (2026-10-23). Commits are made in
-// the clone only, under the noreply identity, and the clone is deleted.
-const commit = (msg: string) =>
-  run("git", [
-    "-c",
-    "user.email=81428316+jrmarcum@users.noreply.github.com",
-    "-c",
-    "user.name=gate",
-    "commit",
-    "--quiet",
-    "-am",
-    msg,
-  ]);
-await run("git", ["tag", "v99.0.0"]);
-await writeFile(wast, unexported);
-await surface("--record");
-r = await bump("major");
-check(
-  "F1 an export removed WITHOUT a deprecation release is refused, even for major",
-  r.code !== 0 && await version() === v0 && /never deprecated \(Rule 4\)/.test(r.out) &&
-    /Rule 4: \.\/wast isList is removed/.test(r.out),
-  r.out,
-);
-await reset();
-await run("git", ["tag", "-d", "v99.0.0"]);
-// Deprecate isList, re-baseline, commit, and tag THAT as the release; then remove it.
-const deprecated = src.replace(
-  "export const isList =",
-  "/**\n * @deprecated gate test\n */\nexport const isList =",
-);
-if (deprecated === src) throw new Error("test edit did nothing: `export const isList =` not found");
-await writeFile(wast, deprecated);
-await surface("--record");
-await commit("gate test: deprecate isList");
-await run("git", ["tag", "v99.0.0"]);
-await writeFile(wast, unexported);
-await surface("--record");
-r = await bump("major");
-check(
-  "F2 an export deprecated in the last release may be removed (major)",
-  r.code === 0 && await version() === bumpOf(v0, "major"),
-  r.out,
-);
-await run("git", ["reset", "--quiet", "--hard", "HEAD~1"]);
-await run("git", ["tag", "-d", "v99.0.0"]);
-// --verify-tag: a major made by `bump` passes; a minor written BY HAND (bump would refuse it: the
-// case CI exists for, a tag pushed without the local gate) is refused below the floor.
-for (const [k, pass] of [["major", true], ["minor", false]] as const) {
-  if (pass) await bump(k);
-  else {
-    const dj = await readFile(`${clone}/deno.json`, "utf8");
-    const set = dj.replace(/("version"\s*:\s*)"\d+\.\d+\.\d+"/, `$1"${bumpOf(v0, k)}"`);
-    if (set === dj) throw new Error("test edit did nothing: deno.json's version not found");
-    await writeFile(`${clone}/deno.json`, set);
-  }
-  await commit(`gate test: ${k}`);
-  const tag = `v${bumpOf(v0, k)}`;
-  await run("git", ["tag", tag]);
-  r = await surface("--verify-tag", tag);
-  check(
-    `F${pass ? 3 : 4} --verify-tag ${tag} ${pass ? "passes" : "is refused, below the floor"}`,
-    pass
-      ? r.code === 0 && /compatibility gate holds/.test(r.out)
-      : r.code !== 0 && /below the surface floor \(major\)/.test(r.out),
-    r.out,
-  );
-  await run("git", ["tag", "-d", tag]);
-  await run("git", ["reset", "--quiet", "--hard", "HEAD~1"]);
-}
-
-function bumpOf(v: string, k: string): string {
+function bumpOf(v: string, k: Kind): string {
   const [a, b, c] = v.split(".").map(Number) as [number, number, number];
   return k === "patch" ? `${a}.${b}.${c + 1}` : k === "minor" ? `${a}.${b + 1}.0` : `${a + 1}.0.0`;
 }
 
-await rm(clone, { recursive: true, force: true });
+/** `text` with `from` replaced by `to`; an edit that changes nothing is an error, never a pass. */
+function edit(text: string, from: string, to: string): string {
+  const out = text.replace(from, () => to);
+  if (out === text) throw new Error(`test edit did nothing: not found: ${from}`);
+  return out;
+}
+
+const repo = process.cwd();
+const work = await mkdtemp(join(tmpdir(), "wasmtk_gate_"));
+let bad = 0;
+
+/** One throwaway clone, and the scripts under test run in it on this runtime (Bun). */
+class Clone {
+  readonly lines: string[] = [];
+  constructor(readonly dir: string, readonly v0: string) {}
+  git = (...args: string[]) => run("git", args, this.dir);
+  bump = (kind: Kind) => run(process.execPath, ["scripts/bump.ts", kind], this.dir);
+  surface = (...args: string[]) =>
+    run(process.execPath, ["scripts/api-surface.ts", ...args], this.dir);
+  read = async (file: string) =>
+    (await readFile(join(this.dir, file), "utf8")).replace(/\r\n/g, "\n");
+  write = (file: string, text: string) => writeFile(join(this.dir, file), text);
+  version = async () => JSON.parse(await this.read("deno.json")).version as string;
+  reset = () => this.git("checkout", "--", ".");
+  /** A git command that must succeed: a tag or commit that was not made proves nothing. */
+  must = async (...args: string[]) => {
+    const r = await this.git(...args);
+    if (r.code !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.out}`);
+  };
+  /** A commit in the clone only, under the noreply identity; the clone is deleted. */
+  commit = (msg: string) =>
+    this.must(
+      "-c",
+      "user.email=81428316+jrmarcum@users.noreply.github.com",
+      "-c",
+      "user.name=gate",
+      "commit",
+      "--quiet",
+      "-am",
+      msg,
+    );
+  check(name: string, ok: boolean, detail: string): void {
+    if (!ok) bad++;
+    // the head and the END of the output: a refusal's reason is usually its last line
+    const shown = detail.length > 900
+      ? `${detail.slice(0, 300)}\n…\n${detail.slice(-600)}`
+      : detail;
+    this.lines.push(
+      `${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : `\n     ${shown.replace(/\n/g, "\n     ")}`}`,
+    );
+  }
+}
+
+const WAST = "src/wast.ts";
+const IS_LIST = "export const isList =";
+const unexport = (src: string) => edit(src, IS_LIST, "const isList =");
+const SIG_END = "  opts: WastOptions = {},\n): Promise<WastResult> {";
+/** `runWast` with one more optional parameter: its signature text CHANGES (major, unreviewed). */
+const changeSig = (src: string, param: string) =>
+  edit(
+    src,
+    `  path: string,\n${SIG_END}`,
+    `  path: string,\n  opts: WastOptions = {},\n  ${param}?: number,\n): Promise<WastResult> {`,
+  );
+
+const sections: Record<string, (c: Clone) => Promise<void>> = {
+  async A(c) {
+    const f = await c.surface("--floor");
+    const floor = f.out.match(/surface floor since \S+ .*: (PATCH|MINOR|MAJOR)$/m)?.[1]
+      ?.toLowerCase() as Kind | undefined;
+    c.check("A0 the floor since the real last release is reported", floor !== undefined, f.out);
+    if (!floor) return;
+    for (const k of KINDS.slice(0, KINDS.indexOf(floor))) {
+      const r = await c.bump(k);
+      c.check(
+        `A1 ${k} below the real ${floor.toUpperCase()} floor is refused, nothing written`,
+        r.code !== 0 && await c.version() === c.v0 &&
+          r.out.includes(`below the surface floor (${floor})`),
+        r.out,
+      );
+    }
+    const r = await c.bump(floor);
+    c.check(
+      `A2 ${floor} at the real floor is allowed and written`,
+      r.code === 0 && await c.version() === bumpOf(c.v0, floor),
+      r.out,
+    );
+  },
+
+  async B(c) {
+    await c.write(WAST, unexport(await c.read(WAST)));
+    let r = await c.bump("major");
+    c.check(
+      "B1 stale api-surface.json refused (even for major), nothing written",
+      r.code !== 0 && await c.version() === c.v0 && /does not match the code/.test(r.out) &&
+        /isList REMOVED/.test(r.out),
+      r.out,
+    );
+    r = await c.surface("--check");
+    c.check("B2 --check fails on the stale snapshot", r.code !== 0, r.out);
+  },
+
+  async C(c) {
+    const src = await c.read(WAST);
+    await c.must("tag", "v99.0.0");
+    let r = await c.surface("--floor");
+    c.check(
+      "C1 no change since the tag: floor PATCH",
+      /floor since v99\.0\.0.*PATCH/.test(r.out) && /no surface change/.test(r.out),
+      r.out,
+    );
+    r = await c.bump("patch");
+    c.check(
+      "C2 patch at a PATCH floor is allowed",
+      r.code === 0 && await c.version() === bumpOf(c.v0, "patch"),
+      r.out,
+    );
+    await c.reset();
+    // Remove an export, re-baseline (as Rule 5 demands), then try a patch.
+    await c.write(WAST, unexport(src));
+    await c.surface("--record");
+    r = await c.bump("patch");
+    c.check(
+      "C3 export REMOVED: patch refused, floor MAJOR, the symbol named",
+      r.code !== 0 && /floor.*MAJOR/.test(r.out) && /\.\/wast isList REMOVED/.test(r.out),
+      r.out,
+    );
+    await c.reset();
+    await c.write(
+      WAST,
+      src + "\n/** Probe export for the gate test. */\nexport const gateProbe = 1;\n",
+    );
+    await c.surface("--record");
+    r = await c.bump("patch");
+    c.check(
+      "C4 export ADDED: patch refused, floor MINOR",
+      r.code !== 0 && /floor.*MINOR/.test(r.out) && /gateProbe added/.test(r.out),
+      r.out,
+    );
+    r = await c.bump("minor");
+    c.check(
+      "C5 export ADDED: minor allowed",
+      r.code === 0 && await c.version() === bumpOf(c.v0, "minor"),
+      r.out,
+    );
+  },
+
+  async D(c) {
+    const src = await c.read(WAST);
+    await c.must("tag", "v99.0.0");
+    await c.write(WAST, changeSig(src, "extra"));
+    await c.surface("--record");
+    const before = await c.surface("--floor");
+    let r = await c.surface("--review", "./wast", "runWast", "(whole)", "minor", "gate test");
+    const after = await c.surface("--floor");
+    c.check(
+      "D1 a review lowers a CHANGED signature from MAJOR to minor, shown as REVIEWED",
+      /floor.*MAJOR/.test(before.out) && r.code === 0 && /floor.*MINOR/.test(after.out) &&
+        /^\s*minor\s+\.\/wast runWast signature CHANGED — REVIEWED/m.test(after.out),
+      before.out + r.out + after.out,
+    );
+    // Change the signature AGAIN: the review no longer matches its exact before / after.
+    await c.write(WAST, changeSig(src, "extra2"));
+    await c.surface("--record");
+    r = await c.surface("--floor");
+    c.check(
+      "D2 an edited signature voids its review: floor MAJOR, the stale review reported",
+      /floor.*MAJOR/.test(r.out) && /\.\/wast runWast signature CHANGED\s*$/m.test(r.out) &&
+        /review of \.\/wast runWast .* matches no change/.test(r.out),
+      r.out,
+    );
+    await c.reset();
+    await c.write(WAST, unexport(src));
+    await c.surface("--record");
+    r = await c.surface("--review", "./wast", "isList", "(whole)", "minor", "should be refused");
+    c.check(
+      "D3 --review refuses to excuse a removed export",
+      r.code !== 0 && /not a CHANGED member/.test(r.out),
+      r.out,
+    );
+  },
+
+  async E(c) {
+    await c.must("tag", "v99.0.0");
+    const main = await c.read("main.ts");
+    // Remove the `--auto` boolean flag from parseArgs: a script passing `--auto` breaks.
+    await c.write("main.ts", edit(main, `"dry-run", "auto", "verbose"`, `"dry-run", "verbose"`));
+    await c.surface("--record");
+    let r = await c.surface("--floor");
+    c.check(
+      "E1 a CLI flag REMOVED: floor MAJOR, `(cli) flag:--auto REMOVED` named",
+      /floor since v99\.0\.0.*MAJOR/.test(r.out) && /\(cli\) flag:--auto REMOVED/.test(r.out),
+      r.out,
+    );
+    const probe = `    case "gate-probe":\n      break;\n    case "clean":`;
+    await c.write("main.ts", edit(main, `    case "clean":`, probe));
+    await c.surface("--record");
+    r = await c.surface("--floor");
+    c.check(
+      "E2 a CLI command ADDED: floor MINOR, `(cli) command:gate-probe added` named",
+      /floor since v99\.0\.0.*MINOR/.test(r.out) && /\(cli\) command:gate-probe added/.test(r.out),
+      r.out,
+    );
+  },
+
+  async F(c) {
+    const src = await c.read(WAST);
+    await c.must("tag", "v99.0.0");
+    await c.write(WAST, unexport(src));
+    await c.surface("--record");
+    let r = await c.bump("major");
+    c.check(
+      "F1 an export removed WITHOUT a deprecation release is refused, even for major",
+      r.code !== 0 && await c.version() === c.v0 && /never deprecated \(Rule 4\)/.test(r.out) &&
+        /Rule 4: \.\/wast isList is removed/.test(r.out),
+      r.out,
+    );
+    await c.reset();
+    await c.must("tag", "-d", "v99.0.0");
+    // Deprecate isList, re-baseline, commit, and tag THAT as the release; then remove it.
+    await c.write(WAST, edit(src, IS_LIST, `/**\n * @deprecated gate test\n */\n${IS_LIST}`));
+    await c.surface("--record");
+    await c.commit("gate test: deprecate isList");
+    await c.must("tag", "v99.0.0");
+    await c.write(WAST, unexport(src));
+    await c.surface("--record");
+    r = await c.bump("major");
+    c.check(
+      "F2 an export deprecated in the last release may be removed (major)",
+      r.code === 0 && await c.version() === bumpOf(c.v0, "major"),
+      r.out,
+    );
+  },
+
+  // CI's `--verify-tag`: the last release is this clone's commit, then a MAJOR change is committed.
+  // A major made by `bump` passes; a minor written BY HAND (bump would refuse it: the case CI exists
+  // for, a tag pushed without the local gate) is refused below the floor.
+  async V(c) {
+    await c.must("tag", "-f", `v${c.v0}`);
+    await c.write(WAST, changeSig(await c.read(WAST), "extra"));
+    await c.surface("--record");
+    await c.commit("gate test: a changed signature, re-baselined");
+    for (const k of ["major", "minor"] as const) {
+      const v = bumpOf(c.v0, k);
+      if (k === "major") await c.bump(k);
+      else {
+        const dj = await c.read("deno.json");
+        await c.write("deno.json", edit(dj, `"version": "${c.v0}"`, `"version": "${v}"`));
+      }
+      await c.commit(`gate test: ${k}`);
+      await c.must("tag", `v${v}`);
+      const r = await c.surface("--verify-tag", `v${v}`);
+      c.check(
+        k === "major"
+          ? `F3 --verify-tag v${v} passes`
+          : `F4 --verify-tag v${v} is refused, below the floor`,
+        k === "major"
+          ? r.code === 0 && /compatibility gate holds/.test(r.out)
+          : r.code !== 0 && /below the surface floor \(major\)/.test(r.out),
+        r.out,
+      );
+      await c.must("tag", "-d", `v${v}`);
+      await c.must("reset", "--quiet", "--hard", "HEAD~1");
+    }
+  },
+};
+
+try {
+  const branch = (await run("git", ["rev-parse", "--abbrev-ref", "HEAD"], repo)).out.trim();
+  const base = join(work, "base");
+  // This drive records no file ownership, so git refuses the repo as a clone source; a per-command
+  // exception, not a global config change.
+  const safe = `safe.directory=${repo.split("\\").join("/")}/.git`;
+  const cl = await run(
+    "git",
+    // --no-hardlinks: the repo and the temp dir may be on two drives; hard links cannot cross them.
+    ["-c", safe, "clone", "--quiet", "--no-hardlinks", "--branch", branch, repo, base],
+    repo,
+  );
+  if (cl.code !== 0) throw new Error(`clone failed: ${cl.out}`);
+  const v0 = JSON.parse(await readFile(join(base, "deno.json"), "utf8")).version as string;
+  const p = new Clone(base, v0);
+  const fresh = await p.surface("--check");
+  p.check(
+    "P  the committed api-surface.json matches the committed code",
+    fresh.code === 0,
+    fresh.out,
+  );
+  console.log(`clones of ${branch} in ${work}, version ${v0}\n${p.lines.join("\n")}`);
+  if (fresh.code !== 0) {
+    console.log(
+      "\nSTOPPED: every bump would be refused for the stale snapshot alone. Re-baseline it in its own" +
+        "\ncommit (`deno task api-surface`), stating the reason (Rule 5), then run this again.",
+    );
+  } else {
+    const done = await Promise.all(
+      Object.entries(sections).map(async ([name, body]) => {
+        const c = new Clone(join(work, name), v0);
+        const r = await run("git", ["clone", "--quiet", "--branch", branch, base, c.dir], work);
+        if (r.code !== 0) throw new Error(`clone ${name} failed: ${r.out}`);
+        await body(c);
+        return c;
+      }),
+    );
+    for (const c of done) console.log(c.lines.join("\n"));
+  }
+} finally {
+  await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
+
 console.log(bad === 0 ? "\nall gate cases pass" : `\n${bad} gate case(s) FAILED`);
 if (bad) process.exit(1);
