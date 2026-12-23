@@ -7,7 +7,13 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-23, latest: sw265-sw268, sw271, sw272 (2D arrays' methods, string and enum array
+> **2026-12-23, latest: sw269, sw274 (a literal is a new object each time; default literal
+> arguments), same branch: every run passed, in lanes (11 min).** wasi **566/566** (+2) · golden **625** /
+> 0 (60 re-recorded, read: a constant address became a copy's pointer; 2 new) · cross-check **514** modules,
+> 1533 (+6) · 25 / 25 mutants killed. A `throw` in a corpus program loses wazero (no exceptions): keep
+> it out of one that is not about exceptions.
+
+> **2026-12-23: sw265-sw268, sw271, sw272 (2D arrays' methods, string and enum array
 > elements), same branch: every run passed, in lanes (12 min).** wasi **564/564** (+5) · golden **623** / 0
 > (7 re-recorded, read; 5 new) · cross-check **512** modules, 1527 (+12) · 29 / 29 mutants killed.
 > `wasmath_lower` took 4.0 min beside wasi's 8 shards (usual 59 s): slow, not hung.
@@ -140,12 +146,6 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 > 0 findings; self-test 26 cases + 4 mutants · `wasmtk --self-check` every step ok (installed
 > CLI, win-x64) · every other suite at its count. Mutant: the device mapping off → outpath's NUL
 > case and the self-check FAIL (os error 87). Run order: workflow.md § The full gate, step 2d.
-
-> **2026-11-20: binaryang 4.0.0 → 4.1.1 pinned, full gate GREEN, NOTHING moved, as predicted**
-> (4.1.0: CLI device writes, `--self-check`; 4.1.1: an `-O2`+ RemoveUnusedBrs fix that only changes
-> modules it used to refuse, and the validator refusing more than one supertype). Counts identical
-> to 2026-11-18 below: wasi 509/509 · golden 568 byte-identical · wast 64,506 / 0 / 16 ALL CLEAN ·
-> cross-check 1374 · `-Oz` guard 42 / 42 · go 7 / 7 / 12 · every other suite at its count.
 
 > ### EVERY suite in the repo is green (2026-07-30, re-measured on the v2.0.0 tree) — full roster
 >

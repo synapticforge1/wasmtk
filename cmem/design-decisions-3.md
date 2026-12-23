@@ -176,7 +176,8 @@ Continues [design-decisions.md](design-decisions.md) (split by size on 2026-11-2
   static block laid out at compile time, so objects made in a loop, a factory, or a method returning
   `new` were the same object, and a reassigned class variable kept reading its first object
   (fields were read at `(i32.const ptr)`). Do not reintroduce a static block for a `new`: only a
-  literal STRUCT (no class) may be laid out statically, and only where it runs once. Test
+  literal STRUCT (no class) may be laid out statically, and only where it runs once or is only read
+  (elsewhere the block is a template that is copied, sw269, compiler-bugs-1c.md). Test
   `9_NewMakesAFreshObject` (fails on the old compiler).
 - **Brace-less single-line control flow** (`if`/`while`/`for…of`/`for(;;)` with `stmt;` and no braces)
   is handled in `emitBlock` by capturing the inline tail and `splitStmts`-ing it as the body. The
