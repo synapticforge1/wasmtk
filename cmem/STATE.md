@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
-Updated: 2026-12-23, sw251-sw264 fixed on `fix/compiler-bugs-sw251-2026-12-23` (owner: "I agree", "fix
-sw257", "fix sw262"); every suite green; not merged. sw250 and the compatibility self-test are on main
+Updated: 2026-12-23, sw251-sw268 fixed on `fix/compiler-bugs-sw251-2026-12-23` (owner: "fix sw257",
+"fix sw262", "fix sw265 to sw268"); every suite green; not merged. sw250 and its self-test are on main
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -14,8 +14,8 @@ sw257", "fix sw262"); every suite green; not merged. sw250 and the compatibility
 ## Now
 - sw250: a function's own names hide the module's (compiler-bugs.md). `api-surface.json` was stale, so
   any `bump` would have refused: re-baselined, and `api-surface --check` is in the gate
-- sw251-sw264, all silent on main: arrays shared through parameters, callbacks, fields and rows;
-  module-level nullables and arrays; tuples, returned literals; 2D arrays printed. OPEN, SILENT: sw265-sw268
+- sw251-sw268, sw271, sw272, silent on main: arrays shared through parameters, fields and rows; module-level
+  nullables and arrays; tuples; 2D, string and enum arrays. OPEN, SILENT: sw269 (wide), sw270, sw273
 - H49: a copyright + SPDX header on every own source file (`check-headers`, in the gate),
   `THIRD-PARTY-NOTICES.md`, two `PROVENANCE.md`; AssemblyScript's 4 built files removed, replaced by
   `vector2d_wat_mod`. H12 answered: NOT converged, Phase 1 still gated
@@ -43,7 +43,7 @@ sw257", "fix sw262"); every suite green; not merged. sw250 and the compatibility
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. sw265-sw268 (silent; best before the review); ld118, c93, round 3's misleading messages (next-work.md)
+2. sw269, sw270, sw273 (silent; best before the review); ld118, c93, round 3's misleading messages (next-work.md)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    the H38 pass; `--self-check` on linux-x64 (WSL)
 

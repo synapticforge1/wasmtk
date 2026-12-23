@@ -7,7 +7,12 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-23, latest: sw262-sw264 (2D arrays printed as Deno does, returned literals, module-level
+> **2026-12-23, latest: sw265-sw268, sw271, sw272 (2D arrays' methods, string and enum array
+> elements), same branch: every run passed, in lanes (12 min).** wasi **564/564** (+5) · golden **623** / 0
+> (7 re-recorded, read; 5 new) · cross-check **512** modules, 1527 (+12) · 29 / 29 mutants killed.
+> `wasmath_lower` took 4.0 min beside wasi's 8 shards (usual 59 s): slow, not hung.
+
+> **2026-12-23: sw262-sw264 (2D arrays printed as Deno does, returned literals, module-level
 > arrays), same branch: every run passed, in lanes.** wasi **559/559** (+3) · golden **618** / 0 (4
 > re-recorded, read; 3 new) · cross-check **508** modules, 1515 (+6) · 18 / 18 mutants killed. `--help`
 > on `gate.ts` or the cross-check STARTS a full run: they read no such flag.
@@ -141,16 +146,6 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 > modules it used to refuse, and the validator refusing more than one supertype). Counts identical
 > to 2026-11-18 below: wasi 509/509 · golden 568 byte-identical · wast 64,506 / 0 / 16 ALL CLEAN ·
 > cross-check 1374 · `-Oz` guard 42 / 42 · go 7 / 7 / 12 · every other suite at its count.
-
-> **2026-11-18: binaryang 2.2.0 → 4.0.0 pinned, full gate GREEN, ONE number moved, as predicted**
-> (2.2.2's `delegate` depth check): wast `legacy/try_delegate.wast` accepted-invalid 1 → 0, so
-> `KNOWN_ACCEPTED_INVALID` is now empty; wast 64,506 / 0 / 16 ALL CLEAN. Everything else
-> unchanged: wasi **509/509** · golden-WAT **568** byte-identical (also run on 2.2.0 just before the
-> pin: 568, 0 diverged) · `-Oz` guard 42 / 42 · cross-check **1374** on baseline · go 7 / 7 / 12 ·
-> merge_layout 17 · tool_rows 37 · outpath 14 · witgen 24 · typed_decl 50 · bindgen 142 · mod 55 ·
-> hybrid + wasmmerge_guard 17 · wasMath L1 151 / L2 199 exact · zig 20 · rust 10 · every other
-> suite green. 3.0.x's optimizer fixes (tail-call inlining, SimplifyLocals in a `try`) moved no
-> golden; 4.0.0's 256-level nesting limit and refusals met nothing in the corpus.
 
 > ### EVERY suite in the repo is green (2026-07-30, re-measured on the v2.0.0 tree) — full roster
 >

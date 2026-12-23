@@ -209,7 +209,7 @@ Owner: "fix sw262". All silent, all on main.
   arrays and the 100-row limit are Deno's. The same way: boolean, bigint and string rows and a 2D
   array beside other arguments (were refused); `m[0]`, `m as T`, `[a, [3]]`, `c ? m : k`, a
   function's or method's result, `o.rows` and `o.rows[0]` (`nestedArrayTarget`; most printed an address).
-- Refused, with the reason: the rows a 2D array's own method gives (`m.slice(1)`, sw266), a 2D array
+- Refused, with the reason: the rows a 2D array's own method gives (`m.slice(1)`; prints since sw266), a 2D array
   of a string enum, a CLASS's 2D field (it has no `arrayElemType`, so a moved array is not followed).
 - sw263: an array literal RETURNED takes the declared element type. `return [[1, 2], [3]]` had 4-byte
   rows; so had an arrow's or a method's `return [1, 2]`, `return c ? [1, 2] : [3]` and a class's
@@ -219,15 +219,40 @@ Owner: "fix sw262". All silent, all on main.
   times over a module-level array.
 - Tests: `9_Print2DArrays`, `9_Print2DResultRefused`, `9_ReturnedRowsAndModuleArrays`. Mutants: 18, all killed.
 
-## OPEN, SILENT: sw265-sw268 (found 2026-12-23 fixing sw262, on main too)
+## FIXED sw265-sw268, sw271, sw272 (2026-12-23, same branch)
 
-- **sw265:** two arrays of one name in SIBLING blocks share the last one's literal: `if (c) { const k:
-  number[] = [5, 6]; … } for (…) { const k: number[] = [7]; … }` prints 7 for the first `k[0]`.
-- **sw266:** `m.slice(1)`, `m.reverse()` on a 2D array of numbers move 8-byte slots where a row is 4
-  bytes (`dynArrMethod` takes the elements' type, not the rows'): wrong rows, or a trap.
-- **sw267:** `const r: string[] = [s, "b"]` stores the TEXT "s", not the variable's value.
-- **sw268:** a `string[]` enum array, `const es: E[] = [E.A]`, prints the members' numbers, whole or
-  `es[0]`; `console.log([s.split(" ")])` prints an address.
+Owner: "commit then fix sw265 to sw268". All silent, all on main; each reached further than first noted.
+- **sw265:** sibling blocks' arrays, objects and tuples of one name shared the last literal.
+  `renameShadowingDecls` now renames a later sibling whose literal differs.
+- **sw266:** the methods of a 2D array treat a row as a 4-byte address (`methodArrayInfo`,
+  `methodRecvWat`; `$__arr_rows_now` refreshes the slots when rows can move). With it: a lifted arrow's
+  array / struct parameter keeps its type (`r[0]` read 0), `map` / `reduce` to another type
+  (`mapR_T`, `reduceA_T`: a trap on main), `r === m[0]`. Refused: `sort()` with no compare function,
+  `flatMap` on rows, printing `m.at(0)` (may be undefined)
+- **sw267:** a string array literal's elements may be any string expression (`strElemStores`), in a
+  declaration, an argument, a return, a struct field, a 2D row. The literal ends at its own bracket.
+  The literal splitters skip strings (a comma or brace in a text cut the element or the field)
+- **sw268:** `stringEnumVars` holds a name's enum type, `E` / `E[]` / `E[][]`, scoped per function;
+  `stringEnumTextWat` gives the text of an element, a field, a call or a `join`. An enum mixing
+  strings and numbers prints by element; a whole array of one is refused, and so is `es.sort()`
+- **sw271:** `xs = [5, 6]` on an array declared from a literal changed nothing (reads used the
+  literal's address).
+- **sw272:** an empty literal reserved 4-byte slots: two `string[]` fields set to `[]` overwrote each
+  other (a trap after 5 pushes or so).
+
+## OPEN, SILENT: sw269, sw270, sw273 (found 2026-12-23 fixing the above, on main too)
+
+- **sw269, the widest:** an array, object or tuple literal of constants is ONE static block, not a new
+  one each time it runs. In a loop or a function called twice, `const k: number[] = [7, 8]; k[0] = 9;`
+  reads 9 the second time; `return k` gives every caller the same array; `all.push(k)` pushes one.
+  Only arrays with a growing or listed method, and literals with a run-time element, are new each time
+- **sw270:** `const t: [number, string] = [1, "a"]; console.log(t[0], t[1])` prints memory after `a`.
+- **sw273:** `console.log(es, es.pop())` of a string-enum array prints `es` as it was before the pop:
+  its text is built when its turn comes, Deno's after every argument has run
+
+Loud, found with these: in a function, printing a number that an arrow changed
+(`xs.forEach((v) => { t += v; }); console.log(t)`) builds an invalid module; a `console.log(` over
+several lines with arrow arguments is refused; so are arrows declared `: number[]` as arguments.
 
 ## OPEN, loud (found 2026-12-22 / 23, on main too)
 
