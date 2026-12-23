@@ -36,8 +36,7 @@ pushed (full gate green on the branch head; compiler-bugs-1c.md); the work branc
 - Run for: the next release ("review", five classes)
 - `Review complete: bc1e0c9e` (2026-12-10, every re-review empty, full gate GREEN, win-x64)
 - Since then, not yet re-reviewed: sw218 (`2508ad31`), steps B–F, BG1, N3 (arrays, option result),
-  the compiler-bug merges (`51c9d4b5`, `af720736`) the capability bytes (`5e0bc798`, owner's trap rule), H49 (`48c6c06c`), sw250 (`67065f12`),
-  sw251-sw278 with holes as `undefined` (branch head `0c3df004` for the code)
+  the compiler-bug merges (`51c9d4b5`, `af720736`) the capability bytes (`5e0bc798`, owner's trap rule), H49 (`48c6c06c`), sw250 (`67065f12`), sw251-sw278 (`0c3df004`)
 - Baseline before step B: corpus_matrix + pncheck + benchmarks on `bc1e0c9e`, raw in
   `cmem/local/baseline-2026-12-10/`; a re-measure needs a worktree at the commit (git needs
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
