@@ -66,6 +66,10 @@ runs.push({
   args: ["scripts/check-headers.ts", "--self-test"],
 });
 
+// The committed API snapshot matches the code (Rule 5). Nothing here looked until 2026-12-22, and it
+// had been stale since the number model's steps: every `bump` would have been refused.
+runs.push({ name: "api-surface --check", cmd: "bun", args: ["scripts/api-surface.ts", "--check"] });
+
 const stamp = () => new Date().toTimeString().slice(0, 8);
 const fmt = (s: number) => (s >= 120 ? `${(s / 60).toFixed(1)} min` : `${s.toFixed(0)} s`);
 const suspectAfter = (usual: number) => Math.max(2 * usual, usual + 120);

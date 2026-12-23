@@ -57,9 +57,9 @@ Continues [design-decisions.md](design-decisions.md) (split by size on 2026-11-2
   `i32 i32` in the raw `.wasm`); `applyWitSig` overlays them so string args expand to ptr+len.
 - **`.toText({ inlineExport: false })`** must be passed explicitly at every disassembly site in
   `wasic.ts`/`wasmbundle.ts` (wabt-ts default differs from npm:wabt).
-- **`isModuleGlobalArr` also excludes `fnShadowedGlobals`** (sw70, 2026-10-13): the module globals
-  the function being emitted declares itself (a local or a param of the same name). The name alone
-  made a local array's init `global.set` the module's. Every global-vs-local choice asks "does
+- **`emitFunction` hides the module's maps' entries for every name the function declares itself**
+  (sw250, 2026-12-22; it replaced sw70's `fnShadowedGlobals`, 2026-10-13, which did so for arrays
+  only). The name alone made a local's init `global.set` the module's. Every global-vs-local choice asks "does
   THIS scope declare it", never "is there a global called that". **The same rule decides which
   top-level arrays BECOME module globals** (sw73, 2026-10-15): `detectModuleArrayGlobals` counts a
   function's mention of a name only when the function does not declare it (param, `const` / `let`

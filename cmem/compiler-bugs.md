@@ -130,10 +130,35 @@ left are refusals of unsupported forms, ld116 / ld117's gap lists). Cases: the `
   two imports. Caught by `deno check` and repaired before any gate (each file rebuilt from its
   formatted copy with main's own regions put back; `fmt(result) === fmt(original)` checked).
 
+## FIXED sw250 (2026-12-22, branch `fix/compat-gate-shadow-2026-12-22`): a function's name is its own
+
+Owner: "fix the compatibility self-test and the silent string bug". A local or parameter with the
+name of a module-level variable (a string above all) was looked up by NAME in the module's maps at
+some 60 places, several before `locals`: it wrote the module's global and read its own never-set
+local (a length of 0, NaN, an invalid module). Of the first 30 probe cases main got 18 silently wrong.
+- **Fix, at one place:** `emitFunction` hides from the five module maps every name the function
+  declares (`ownNames`) while it is emitted, and restores them after. sw70's
+  `fnShadowedGlobals` (arrays only) is gone. A BLOCK's declaration of a module name is renamed
+  (`renameShadowingDecls`, `moduleNames`), so the rest of the function still reads the module's.
+- **Pitfall:** the first cut made a callback that captures a shadowing string read the MODULE's
+  variable, silently. A lifted arrow now carries `enclosingNames`; such a capture is refused, as
+  the same capture without shadowing is.
+- Tests: `5e_ShadowedModuleNames`, `5e_ShadowedCaptureRefused`. Mutants 3 / 3 killed (the hiding, the
+  block rename, `enclosingNames`).
+
+## OPEN (found 2026-12-22, with sw250; on main too, and without any shadowing)
+
+- **sw251, SILENT:** `push` on an `i32[]` PARAMETER, then `.length + a[0]` in that function: Deno 9,
+  wasm 2.
+- **sw252, SILENT:** a module-level `let v: i32 | null = null` assigned in a function stays null in one
+  shape (`6 null`, Deno `6 3`); in another it is refused ("undefined local variable $v").
+- Loud: `s.length` and `s += "!"` on a module-level string inside a function; a callback capturing a
+  string ("undefined local variable", a poor message); a `forEach` callback changing a captured
+  local, and a returned arrow over a captured string (both "invalid module"); a factory's `n += 1`
+  on a captured parameter.
+
 ## OPEN (found 2026-12-15, with audit round 3)
 
-- Silent / invalid module, PRE-EXISTING: a function-local string that shadows a module-level
-  string global (an invalid module, or NaN; main too).
 - Loud, PRE-EXISTING: `ss[1][0] + 1` in console; a `switch` on a string field; `ws.join(sep)` on a
   string rest parameter; `ys[ix[0]]` (a nested bracket in an expression; as a store target it
   works); a `string[]` literal with a variable element (`["up", dv]`, refused with the way round).

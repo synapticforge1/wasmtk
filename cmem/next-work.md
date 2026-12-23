@@ -167,18 +167,14 @@ Every open ledger row naming wasmtk, read; answers in each row's cell.
   stay in roadmap.md § Release status, indexed from release.md, not moved; H6.5b consumer suites
   (🗓️ OWNER). Today's earlier steps (`9d4aa062`, `d36097c1`) built the superseded order — tag
   pushed locally, page after the publish; this replaces them.
-- **OPEN, found 2026-11-10: the compatibility gate's own self-test is stale.**
-  `bun scripts/check_compat_gate.ts` (run because `api-surface.ts` changed): 15 / 19, red A1, A2
-  (a level "below the MAJOR floor" — but the floor against the real last tag `v3.0.0` is PATCH
-  now), D1 (the 2026-09-30 reviews match no change since v3.0.0) and F4 (`--verify-tag v3.1.0` "below
-  the floor" — a minor is allowed at a PATCH floor). The SAME four are red at `d36097c1`, before
-  this change (measured in a scratch clone), so they are expectations written against v2.0.3
-  that went stale when 3.0.0 shipped, not a regression. Re-anchor A1 / A2 / D1 / F4 on a scratch
-  tag with a KNOWN surface (as C already does), then invert. Must be green before the next bump
-  relies on it. **Seen while confirming (read-only, on each `origin/main`):** binaryang and 8
-  loaders make the page on the tag with no branch; **loader-js (`scripts/github-release.ts:165`)
-  and loader-jvm (`scripts/github-release.main.kts:143`, `:168`) still create `release/<tag>`**
-  (jvm also targets the page at it) — reported in the ledger, theirs to change.
+- **FIXED 2026-12-22 (found 2026-11-10): the compatibility gate's self-test.** Two causes: its
+  expected levels were written against v2.0.3, and the committed `api-surface.json` had been stale
+  since the number model's steps, so every `bump` would have been refused. Now it stops at once when
+  the snapshot is stale, reads the real floor, and tags its own clone's commit for the rest: 21
+  cases, 45 s (was 2.5 min). Gate mutants 4 / 4 killed. `api-surface --check` is in `gate.ts`.
+- **For loader-js and loader-jvm (seen 2026-11-10, theirs to change):** loader-js
+  (`scripts/github-release.ts:165`) and loader-jvm (`scripts/github-release.main.kts:143`, `:168`)
+  still create `release/<tag>`; the others make the page on the tag with no branch.
 - **H31 (Bun notation = latest installed) — conforms:** the two pins are 1.4.4 = installed; dated
   measurement lines stay. Rule recorded in INDEX § tooling (rule 4).
 - **C43 (binaryang 3.0.2) — recorded for the bump:** workflow.md § "Bumping the binaryang backend"

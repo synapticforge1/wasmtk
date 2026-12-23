@@ -1819,6 +1819,11 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "5e_ShadowedModuleNames": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "5e_ClosureComposition": {
     "wasmtime": "match",
     "wasmer": "match",

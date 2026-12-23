@@ -1561,6 +1561,9 @@ interface FuncDef {
   bodyLines: string[];
   /** Names of outer-scope variables captured as hidden extra parameters (closure capture). */
   closureCaptures?: string[];
+  /** sw250: a lifted arrow's enclosing functions' own names, captured or not (a string is not, yet):
+   *  never the module's variable of that name. */
+  enclosingNames?: Set<string>;
   /** Class name this function is an instance method of (Phase 9). */
   className?: string;
   /** True if this function returns a heap-allocated closure object (Phase 5f). */
@@ -2357,11 +2360,15 @@ function netSquareBracketDepth(s: string): number {
  * of its block. Locals are flat by name, so the inner `const x` overwrote the outer `x` (sw104 at
  * the top level, sw105 in a function; 2026-10-19). Code that does not shadow is returned unchanged.
  * `outer`: names already in scope (a function's parameters). `seq` numbers the renames.
+ * `moduleNames`: the module's own variables: a function's BLOCK that declares one of them is renamed
+ * as well, so the rest of the function still reads the module's (sw250). A declaration at the
+ * function's own level keeps its name: `emitFunction` hides the module's for the whole function.
  */
 function renameShadowingDecls(
   lines: string[],
   outer: Iterable<string>,
   seq: { n: number },
+  moduleNames: ReadonlySet<string> = new Set(),
 ): string[] {
   const scopes: Map<string, string>[] = [new Map([...outer].map((n) => [n, n]))];
   const resolve = (n: string): string | undefined => {
@@ -2420,7 +2427,7 @@ function renameShadowingDecls(
       // (inside a block only: a body-level name may be a module global other functions read)
       const clash = scopes.length > 1 && declType.has(name) && declType.get(name) !== ty;
       if (!declType.has(name)) declType.set(name, ty);
-      const hoisted = scopes.length > 1 && bodyLevel.has(name);
+      const hoisted = scopes.length > 1 && (bodyLevel.has(name) || moduleNames.has(name));
       if (shadows(name) || clash || hoisted) {
         target.set(name, `${name}__blk${seq.n++}`);
         renamedAny = true;
@@ -2432,6 +2439,39 @@ function renameShadowingDecls(
     for (let k = 0; k > net; k--) if (scopes.length > 1) scopes.pop();
   }
   return out;
+}
+
+/** The names `let` / `const` / `var` declares at the outer level of `lines`, not inside a block. */
+function topLevelNames(lines: string[]): Set<string> {
+  const names = new Set<string>();
+  let depth = 0;
+  for (const raw of lines) {
+    const t = raw.trim();
+    const d = depth === 0 ? t.match(/^(?:let|const|var)\s+([A-Za-z_$][\w$]*)/) : null;
+    if (d) names.add(d[1]!);
+    depth = Math.max(0, depth + braceDepthOf(t));
+  }
+  return names;
+}
+
+/** Every name that is the function's own and not the module's (sw250): its parameters, what it
+ *  captures, what its enclosing functions declare, and `let` / `const` / `var` anywhere in its body,
+ *  destructured names included (text in strings and comments does not count). */
+function ownNames(fn: FuncDef): Set<string> {
+  const names = new Set([
+    ...fn.params.map((p) => p.name),
+    ...(fn.closureCaptures ?? []),
+    ...(fn.enclosingNames ?? []),
+  ]);
+  for (const raw of fn.bodyLines) {
+    const masked = maskCode(raw);
+    for (const m of masked.matchAll(/\b(?:let|const|var)\s+(?:([A-Za-z_$][\w$]*)|([{[][^=]*)=)/g)) {
+      if (m[1]) names.add(m[1]);
+      // `{ a, b: c, ...rest }` / `[a, b]`: the bound name is the one before `,` / the closing bracket
+      else for (const b of m[2]!.matchAll(/([A-Za-z_$][\w$]*)\s*(?=[,}\]])/g)) names.add(b[1]!);
+    }
+  }
+  return names;
 }
 
 /** Rewrites identifier references in one source line through `resolve` (see renameShadowingDecls). */
@@ -3917,10 +3957,6 @@ class WasicTranspiler {
   // Phase 30: runtime field initializers for struct literals with non-constant values
   // varName → { fieldName: exprString } — emitted as store instructions after local.set $p
   private structVarRuntimeInits: Map<string, Record<string, string>> = new Map();
-  /** sw70: the module globals the function being emitted shadows with its own local or param of
-   *  the same name. A local array `a` beside a module array `a` was initialized with
-   *  `global.set $a` (isModuleGlobalArr saw only the name), replacing the module's array. */
-  private fnShadowedGlobals: Set<string> = new Set();
   /** sw69: a static array of struct literals' non-literal field values, stored at its declaration. */
   private structArrayFieldInits: Map<string, Array<{ ptr: number; field: string; expr: string }>> =
     new Map();
@@ -4635,6 +4671,7 @@ class WasicTranspiler {
 
     // Phase 5g: if we have an enclosing function, detect captures and heap-allocate this arrow.
     if (enclosingFn) {
+      if (enclosingFn.name !== "_start") anonDef.enclosingNames = ownNames(enclosingFn);
       const KWORDS = new Set([
         "return",
         "if",
@@ -6589,10 +6626,9 @@ class WasicTranspiler {
     }
   }
 
-  /** Returns whether an array is a true module-level WASM global (registered in moduleGlobals AND not shadowed by a local/parameter in the current function scope). */
+  /** Returns whether an array is a true module-level WASM global (a name the current function shadows is not in moduleGlobals: emitFunction). */
   private isModuleGlobalArr(arrName: string): boolean {
-    return this.moduleGlobals.has(arrName) && !this.fnShadowedGlobals.has(arrName) &&
-      this.arrayVars.get(arrName)?.ptr === -2;
+    return this.moduleGlobals.has(arrName) && this.arrayVars.get(arrName)?.ptr === -2;
   }
 
   /** Returns the WAT expression to read the array pointer: global.get for module globals, local.get otherwise. */
@@ -26942,6 +26978,41 @@ ${sum}
   }
 
   private emitFunction(fn: FuncDef): string {
+    // sw250: a name this function declares is its own, whatever the module calls by it. The module's
+    // maps are consulted by name at some 60 places, several before `locals`: `let s: string` beside a
+    // module-level `s` wrote the module's global and read its own never-set local (a length of 0). So
+    // the emitter sees the maps WITHOUT those names; the originals come back after (sw70 was the
+    // same defect for arrays only).
+    const own = ownNames(fn);
+    const without = <V>(m: Map<string, V>): Map<string, V> =>
+      new Map([...m].filter(([n]) => !own.has(n)));
+    const saved = [
+      this.moduleGlobals,
+      this.moduleNullableGlobals,
+      this.moduleStringConsts,
+      this.moduleStringGlobals,
+      this.moduleArrayVars,
+    ] as const;
+    this.moduleGlobals = without(saved[0]);
+    this.moduleNullableGlobals = without(saved[1]);
+    this.moduleStringConsts = without(saved[2]);
+    this.moduleStringGlobals = without(saved[3]);
+    this.moduleArrayVars = without(saved[4]);
+    try {
+      return this.emitFunctionScoped(fn);
+    } finally {
+      [
+        this.moduleGlobals,
+        this.moduleNullableGlobals,
+        this.moduleStringConsts,
+        this.moduleStringGlobals,
+        this.moduleArrayVars,
+      ] = saved;
+    }
+  }
+
+  /** The body of `emitFunction`, with the module names this function shadows out of sight. */
+  private emitFunctionScoped(fn: FuncDef): string {
     // Phase 18: externals pre-registered from imported .wasm files have no body here;
     // mergeOneWasmImport splices the real WAT body after transpilation.
     if (fn.isPhase18Import) return "";
@@ -28221,29 +28292,20 @@ ${sum}
     // sw48: a boxed parameter is rebound to a heap cell holding its value, before the body runs.
     const boxedParams = fn.params.filter((p) => this.currentSharedMutableCaptures.has(p.name));
     for (const p of boxedParams) this.boxHelpers.add(this.boxType(p.name));
-    // sw70: what this function declares itself is local, whatever a module global is called
-    this.fnShadowedGlobals = new Set(
-      [...declaredLocals.map(([n]) => n), ...fn.params.map((p) => p.name)]
-        .filter((n) => this.moduleGlobals.has(n)),
-    );
     // N3, the read barrier: the tag becomes the flag (kind 2) and a canonical NaN, so arithmetic on
     // an undefined param is NaN on every engine, whatever it does with a NaN's payload.
     const undefPrologue = undefTagParams.map((p) =>
       `    (if (i64.eq (i64.reinterpret_f64 (local.get $${p.name})) ${UNDEF_TAG_BITS})\n` +
       `      (then (local.set $${p.name}__null (i32.const 2)) (local.set $${p.name} (f64.const nan))))\n`
     ).join("");
-    let body: string;
-    try {
-      body = undefPrologue + boxedParams
-        .map((p) =>
-          `    (local.set $${this.boxSlot(p.name)} (call $__box_${
-            this.boxType(p.name)
-          } (local.get $${p.name})))\n`
-        )
-        .join("") + this.emitBlock(fn.bodyLines, locals, blockResult);
-    } finally {
-      this.fnShadowedGlobals = new Set();
-    }
+    const body = undefPrologue + boxedParams
+      .map((p) =>
+        `    (local.set $${this.boxSlot(p.name)} (call $__box_${
+          this.boxType(p.name)
+        } (local.get $${p.name})))\n`
+      )
+      .join("") +
+      this.emitBlock(fn.bodyLines, locals, blockResult);
     // Declare the number/bool → text temps if the body used them and the pre-scan didn't already.
     const scalarTempDecls = this.scalarStrTempsUsed && !seenLocals.has("__tmpl_num_ptr")
       ? `    (local $__tmpl_num_ptr i32)\n    (local $__tmpl_num_len i32)`
@@ -28680,6 +28742,7 @@ ${sum}
         outer = this.functions.find((f) => f.name === af.returnedByFactory);
       }
       if (!outer) continue;
+      if (outer.name !== "_start") af.enclosingNames = ownNames(outer);
 
       // Build outer scope: params + locally declared variables at depth-0 of outer body.
       // Track brace depth to exclude variables declared inside nested blocks (e.g. inner arrows).
@@ -29424,9 +29487,15 @@ ${sum}
     // Block scoping (sw104, sw105): a block's `const x` that shadows an enclosing `x` gets its own
     // name. Before parseModuleGlobals, which reads the top-level declarations.
     const blkSeq = { n: 0 };
+    const moduleNames = topLevelNames(this.startBodyLines);
     for (const fn of this.functions) {
       if (fn.name === "_start") continue;
-      fn.bodyLines = renameShadowingDecls(fn.bodyLines, fn.params.map((p) => p.name), blkSeq);
+      fn.bodyLines = renameShadowingDecls(
+        fn.bodyLines,
+        fn.params.map((p) => p.name),
+        blkSeq,
+        moduleNames,
+      );
     }
     this.startBodyLines = renameShadowingDecls(this.startBodyLines, [], blkSeq);
     this.parseModuleGlobals();

@@ -6,7 +6,13 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-22, latest: letter H49 (headers on every own source, notices), on
+> **2026-12-22/23, latest: sw250 and the compatibility self-test, on
+> `fix/compat-gate-shadow-2026-12-22`: every run passed, in lanes.** wasi **547/547** (+2
+> `5e_Shadowed*`) · golden **606** / 0 (5 re-recorded, read whole: 4 a renamed block variable; in
+> `5e_BlockScopedDeclarations` the old recording HELD the bug, `main` printing the module's `x`) ·
+> cross-check **498** modules, 1485 · `api-surface --check` new in the gate · self-test 21 / 21.
+
+> **2026-12-22: letter H49 (headers on every own source, notices), on
 > `fix/h49-attribution-2026-12-22`: every run passed, in lanes (run-times.md).** wasi **545/545** ·
 > golden **604** / 0 (2 re-recorded: refusals naming a line, moved by 2) · cross-check 497 modules on
 > baseline · mod **65** (new: `vector2d_wat_mod`) · check-headers new, 840 files. **Found: the marker

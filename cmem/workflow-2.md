@@ -47,7 +47,7 @@ working-rules.md § "Owner commands" (H44: "push" no longer merges).
    Rule 4: a removal needs a release that DEPRECATED it first. Before a PATCH or MINOR (Rule 3,
    H6.5a): `bun scripts/check_prev_tests.ts` (~25–30 min; the last tag's tests against today's
    src in a fresh clone; classify every red suite). If api-surface.ts or bump.ts changed:
-   `bun scripts/check_compat_gate.ts` (19 cases, 2026-10-23). **Deno floor** (owner 2026-09-28,
+   `bun scripts/check_compat_gate.ts` (21 cases, 2026-12-22). **Deno floor** (owner 2026-09-28,
    design-decisions.md § Tooling): while fixes are in flight it is the installed Deno, nothing
    written; once out of fixes, write the tested minimum (`deno --version` of the full gate's run).
 6. **U4 `deno task release`** (`scripts/release.ts`, since 2026-11-10; replaced `deno task

@@ -1,21 +1,24 @@
 # STATE: wasmtk
 
-Updated: 2026-12-22, letter H49 done and merged to main (`48c6c06c`; owner: "please answer
-H49", "merge to main"; scope "All, src too"); answered in the workspace, pushed
+Updated: 2026-12-23, the compatibility self-test and the silent string bug (sw250) fixed on
+`fix/compat-gate-shadow-2026-12-22`, merged to main (owner: "merge to main"); every suite green
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Branch: `main`; steps B–F, BG1, N3, the compiler-bug fixes, the capability bytes, H49 merged; not released
+- Branch: `main`; steps B–F, BG1, N3, the compiler-bug fixes, the capability bytes, H49, sw250 merged; not released
   (4.0.0 waits on a "review"). `feat/number-model-f-2026-12-15` is in main, kept on GitHub (not asked to delete)
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
 - Backend: `@jrmarcum/binaryang@4.2.0`; runtimes here: Deno 2.9.9 (V8 15.8), Bun 1.5.0 (was 1.4.5 until 2026-12-22), Node 24 through fnm
 
 ## Now
+- sw250: a function's own names hide the module's (compiler-bugs.md). `api-surface.json` was stale, so
+  any `bump` would have refused: re-baselined, and `api-surface --check` is in the gate
+- OPEN, found with it, both silent, on main too: sw251 (`push` on an array parameter), sw252 (a
+  module-level `i32 | null` set in a function)
 - H49: a copyright + SPDX header on every own source file (`check-headers`, in the gate),
   `THIRD-PARTY-NOTICES.md`, two `PROVENANCE.md`; AssemblyScript's 4 built files removed, replaced by
-  `vector2d_wat_mod`; the suites' marker readers read whole files. Every suite green (testing-2.md)
-- Answered 2026-12-22, pushed: C59 (loader-js closes); H12 (NOT converged; Phase 1 still gated)
+  `vector2d_wat_mod`. H12 answered: NOT converged, Phase 1 still gated
 - Capability bytes re-embedded, on main: the typed runtime traps, never throws (asked, chose "Trap,
   no throw"; design-decisions-9.md), so wazero runs dync; `caps_bytes_tests.ts` guards the bytes
 - Merged to main: items 4 and 5 (sw238-sw249; round 3's sw143-sw193, ld115-ld117; compiler-bugs.md)
@@ -26,8 +29,6 @@ H49", "merge to main"; scope "All, src too"); answered in the workspace, pushed
   switch, never a user option); typed_decl / tool_rows / 30_ / 5h_ moved to JavaScript's results;
   golden re-recorded (N6); wasMath `@deprecated` (N4); README 4.0.0 rows; sw232, sw233 fixed.
   Record: next-work-number-model.md § "Step F BUILT"; gate GREEN, counts: testing-2.md
-- Each run's usual time: `tests/run_times.json`, run-times.md
-- Letter C69 drafted in workspace (uncommitted there): the loaders re-stamp at 4.0.0
 - Owner's order (2026-12-10): finish the number model (B–F, 4.0.0), then the Deno exit's P1 → P4;
   P6 after the number build
 
@@ -35,19 +36,18 @@ H49", "merge to main"; scope "All, src too"); answered in the workspace, pushed
 - Run for: the next release ("review", five classes)
 - `Review complete: bc1e0c9e` (2026-12-10, every re-review empty, full gate GREEN, win-x64)
 - Since then, not yet re-reviewed: sw218 (`2508ad31`), steps B–F, BG1, N3 (arrays, option result),
-  the compiler-bug merges (`51c9d4b5`, `af720736`) the capability bytes (`5e0bc798`, owner's trap rule), H49 (`48c6c06c`)
+  the compiler-bug merges (`51c9d4b5`, `af720736`) the capability bytes (`5e0bc798`, owner's trap rule), H49 (`48c6c06c`), sw250 (`67065f12`)
 - Baseline before step B: corpus_matrix + pncheck + benchmarks on `bc1e0c9e`, raw in
   `cmem/local/baseline-2026-12-10/`; a re-measure needs a worktree at the commit (git needs
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md)
+2. sw251, sw252 (silent), then ld118, c93 and the misleading messages left from round 3 (next-work.md, compiler-bugs-5.md)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    the H38 pass; `--self-check` on linux-x64 (WSL)
 
 ## Waiting on owner
-- C69 to commit in workspace (drafted at the owner's word)
 - H48's two questions once drafted: the dynrt collector as the one heap; I17 (one definition)
 - Round 6's remaining groups; H6.5b; JSR provenance names pre-rewrite commits
 
