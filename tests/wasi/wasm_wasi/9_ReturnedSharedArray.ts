@@ -18,6 +18,15 @@ function returned(): void {
   for (let i: i32 = 0; i < 20; i++) y.push(i);
   console.log(x.length, y.length, x[21]);
 }
+/** sw257: the only way this program shares a row is `m.push(r)` */
+function rowPushed(): void {
+  const r: i32[] = [1];
+  const m: i32[][] = [];
+  m.push(r);
+  for (let i: i32 = 0; i < 20; i++) r.push(i);
+  console.log(m[0].length, m[0][20]);
+}
 
 returned();
+rowPushed();
 lengths([4, 5, 6]);

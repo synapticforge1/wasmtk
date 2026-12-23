@@ -1834,6 +1834,26 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "9_SharedArrayFields": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_SharedArrayPaths": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_SharedArrayRows": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_TupleArraysAndLiteralArgs": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "9_SharedArrays": {
     "wasmtime": "match",
     "wasmer": "match",

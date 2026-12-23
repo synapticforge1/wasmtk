@@ -215,3 +215,12 @@ console.log(path.length, all.length, all.join(" "));
 lengths([1.5, 2.5]); // sw253: a parameter's length printed 0
 const y: i32[] = [4, 5];
 console.log(y.join(" "), setFirst(y), y.join(" ")); // sw255: each text is made in its turn
+
+/** sw257: a copy of a 2D array holds the same rows. */
+function rowsCopied(): void {
+  const m: i32[][] = [[1], [2]];
+  const c: i32[][] = m.slice();
+  for (let i: i32 = 0; i < 20; i++) m[0].push(i);
+  console.log("rowsCopied", c[0].length, c[0][20]);
+}
+rowsCopied();

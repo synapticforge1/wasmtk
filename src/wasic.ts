@@ -2052,9 +2052,19 @@ function memStoreOp(t: string | undefined | null): string {
 }
 
 /** Phase 6d: Parses a nested array literal "[[1,2],[3,4]]" → [["1","2"],["3","4"]]. */
+/** sw258: the elements of a 2D literal when one of them is not itself a literal, `[x, [1, 2]]`, whose
+ *  rows were read as the literals alone (`[x, y]` had none); else undefined. */
+function rowExprsOf(str: string): string[] | undefined {
+  const s = str.trim();
+  if (!s.startsWith("[")) return undefined;
+  const rows = splitTopLevelCommasStringAware(s.slice(1, s.lastIndexOf("]"))).map((e) => e.trim())
+    .filter(Boolean);
+  return rows.some((e) => !e.startsWith("[")) ? rows : undefined;
+}
+
 function parse2DArrayLiteral(str: string): string[][] {
   const s = str.trim();
-  if (!s.startsWith("[")) return [];
+  if (!s.startsWith("[") || rowExprsOf(s)) return [];
   const inner = s.slice(1, s.lastIndexOf("]")).trim();
   // String-aware: a `,` or bracket inside a string element is text (`["d,e"]` was two elements, ld94)
   const mask = buildStringLiteralMask(inner);
@@ -2462,6 +2472,62 @@ interface SharedArrays {
   dynamic: Map<string, Set<string>>;
   /** Names per function whose array may have MOVED since they last saw it: read through $__arr_fwd. */
   moved: Map<string, Set<string>>;
+  /** sw257: array FIELDS (by name) whose array may have moved: loaded through $__arr_at. */
+  fields: Set<string>;
+  /** sw257: the 2D arrays per function, when their ROWS may have moved; null when none can. */
+  rows: Map<string, Set<string>> | null;
+}
+
+/** What a field of type `ts` holds when it is an array (`T[]`), as an interface's field says it. */
+function arrayFieldInfo(ts: string): Pick<StructField, "arrayElemType" | "arrayIsString"> {
+  if (!ts.endsWith("[]")) return {};
+  const elem = ts.slice(0, -2).trim();
+  return {
+    arrayIsString: elem === "string",
+    arrayElemType: elem === "string" ? "i32" : (mapType(elem) as WatType),
+  };
+}
+
+/** sw261: an element's store whose value builds a literal of its own, `f([g([1, 2]), 5])`: that
+ *  literal uses the same scratch locals, so their pointers wait on the stack meanwhile. */
+function keepArrTmps(store: string): string {
+  for (const t of ["$__arr_tmp", "$__arr_tmp2"]) {
+    if (store.includes(`(local.set ${t} `)) store = `(local.get ${t}) ${store} (local.set ${t})`;
+  }
+  return store;
+}
+
+/** sw257: the start of the operand that ends at `end` in `code` (strings masked): a name with its
+ *  `.field`, `[index]`, `(arguments)`, `!` and `?.` parts, `a.b[i].c`. */
+function operandStart(code: string, end: number): number {
+  let i = end;
+  while (i > 0) {
+    const c = code[i - 1]!;
+    if (/[\w$.!]/.test(c) || (c === "?" && code[i] === ".")) i--;
+    else if (c === ")" || c === "]") {
+      let depth = 0, j = i - 1;
+      for (; j >= 0; j--) {
+        if (")]}".includes(code[j]!)) depth++;
+        else if ("([{".includes(code[j]!) && --depth === 0) break;
+      }
+      if (j < 0) return i;
+      i = j;
+    } else break;
+  }
+  return i;
+}
+
+/** sw257: where the value that starts at `from` ends: a `,`, a `;` or a closing bracket of its own. */
+function valueEnd(code: string, from: number): number {
+  let depth = 0;
+  for (let i = from; i < code.length; i++) {
+    const c = code[i]!;
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) {
+      if (depth-- === 0) return i;
+    } else if (depth === 0 && (c === "," || c === ";")) return i;
+  }
+  return code.length;
 }
 
 /** Every name that is the function's own and not the module's (sw250): its parameters, what it
@@ -3038,8 +3104,14 @@ class WasicTranspiler {
   // Key format: "push_i32", "pop_f64", "shift_i32", "unshift_f64", etc.
   private dynArrHelpers: Set<string> = new Set();
   /** sw251: arrays held by more than one variable whose length changes (planSharedArrays). */
-  private sharedArrays: SharedArrays = { dynamic: new Map(), moved: new Map() };
+  private sharedArrays: SharedArrays = {
+    dynamic: new Map(),
+    moved: new Map(),
+    fields: new Set(),
+    rows: null,
+  };
   private needsArrFwd = false;
+  private needsArrAt = false; // sw257: fieldLoadOp's $__arr_at
   private needsArrCopy = false; // sw255: console_log's $__arr_copy
 
   // Tracks variables assigned from arr.find() calls so console.log can print "undefined"
@@ -6541,28 +6613,116 @@ class WasicTranspiler {
    *  variables that can hold one array (an argument and its parameter, a capture, `b = a`, a
    *  returned array) and finds the groups whose length changes. Those variables use the heap
    *  layout, and where the array can move, the old block forwards to the new one (its capacity
-   *  word: the sign bit and the address) and each read follows it. Other programs are unchanged. */
+   *  word: the sign bit and the address) and each read follows it. Other programs are unchanged.
+   *  sw257: a SLOT holds an array too: a field (one node per field name, whatever the object) or a
+   *  row of a 2D array (one node for all rows). Its load follows the array (fieldLoadOp, followMoved). */
   private planSharedArrays(): SharedArrays {
-    const plan: SharedArrays = { dynamic: new Map(), moved: new Map() };
-    type Scope = { key: string; lines: string[]; own: Set<string> | null; arrays: Set<string> };
+    const plan: SharedArrays = {
+      dynamic: new Map(),
+      moved: new Map(),
+      fields: new Set(),
+      rows: null,
+    };
+    type Scope = {
+      key: string;
+      lines: string[];
+      own: Set<string> | null;
+      arrays: Set<string>;
+      arrays2D: Set<string>;
+      params: FuncParam[];
+    };
+    const arrayFields = new Set<string>(), fields2D = new Set<string>();
+    // a tuple with an array in it, `: [i32[], i32]`, is a struct made when first met: made now
+    const src = maskCode(this.src);
+    for (const m of src.matchAll(/:\s*(?=\[)/g)) {
+      const open = m.index! + m[0].length;
+      const end = findMatchingBracketAware(src, open);
+      const t = end < 0 ? "" : src.slice(open, end + 1);
+      if (/^\[[\w\s,|[\]]+\]$/.test(t) && /\w\[\]/.test(t)) this.getOrCreateTupleDef(t);
+    }
+    for (const d of this.structDefs.values()) {
+      for (const f of d.fields) {
+        if (f.arrayElemType === undefined) continue;
+        arrayFields.add(f.name);
+        if (f.tsType?.endsWith("[][]")) fields2D.add(f.name);
+      }
+    }
     const arrType = /(?:[\w.]+(?:\[\])+|Array<.+>)/;
     const declRe = new RegExp(
-      `\\b(?:const|let|var)\\s+(\\w+)\\s*(?::\\s*${arrType.source}\\s*(?:\\|[^=]*)?=|=\\s*\\[)`,
+      `\\b(?:const|let|var)\\s+(\\w+)\\s*(?::\\s*(${arrType.source})\\s*(?:\\|[^=]*)?=|=\\s*\\[)`,
     );
     const scopeOf = (key: string, lines: string[], fn: FuncDef | null): Scope => {
-      const arrays = new Set<string>(fn?.params.filter((p) => p.arrayElemType).map((p) => p.name));
+      const params = fn?.params.filter((p) => p.arrayElemType) ?? [];
+      const arrays = new Set<string>(params.map((p) => p.name));
+      const arrays2D = new Set<string>(params.filter((p) => p.is2DArray).map((p) => p.name));
       for (const l of lines) {
         const d = l.match(declRe);
         if (d) arrays.add(d[1]!);
+        if (d?.[2]?.endsWith("[][]")) arrays2D.add(d[1]!);
       }
-      return { key, lines, own: fn ? ownNames(fn) : null, arrays };
+      return {
+        key,
+        lines,
+        own: fn ? ownNames(fn) : null,
+        arrays,
+        arrays2D,
+        params: fn?.params ?? [],
+      };
     };
     const top = scopeOf("", this.startBodyLines, null);
     const scopes = [top];
     for (const f of this.functions) {
       if (!f.isPhase18Import && !f.wasmathWat) scopes.push(scopeOf(f.name, f.bodyLines, f));
     }
-    if (scopes.every((s) => s.arrays.size === 0)) return plan;
+    if (arrayFields.size === 0 && scopes.every((s) => s.arrays.size === 0)) return plan;
+    const ROW = "[]|[]"; // the node of every 2D array's rows
+    const slotOf = (field: string) => `.|${field}`;
+    const is2DName = (s: Scope, name: string): boolean =>
+      s.arrays2D.has(name) || (s.own?.has(name) !== true && top.arrays2D.has(name));
+    /** The struct or tuple a destructuring's source is, by its declaration or its function. */
+    const defOf = (s: Scope, src: string): StructDef | undefined => {
+      const call = src.match(/^(\w+)\s*\(/);
+      if (call) {
+        const rn = this.functions.find((f) => f.name === call[1])?.resultTsName;
+        return rn ? this.structDefs.get(rn) : undefined;
+      }
+      const decl = new RegExp(`\\b(?:const|let|var)\\s+${src}\\s*:\\s*(\\[.*\\]|\\w+)\\s*=`);
+      const p = s.params.find((x) => x.name === src)?.structType;
+      const ts = p ??
+        [...s.lines, ...(s.own?.has(src) === true ? [] : top.lines)].map((l) => l.match(decl)?.[1])
+          .find((t) => t !== undefined);
+      if (ts === undefined) return undefined;
+      return ts.startsWith("[")
+        ? this.getOrCreateTupleDef(ts) ?? undefined
+        : this.structDefs.get(ts);
+    };
+    // Locals that hold a slot's array: `for (const row of m)`, `const { items, tags: t } = o`,
+    // `const [xs, n] = tuple`, `const [r0, r1] = m`. By the source's TYPE: a number's local of the
+    // same name must not be followed as an array.
+    const bound: [string, string][] = []; // the local's node, its slot
+    for (const s of scopes) {
+      const bind = (name: string, slot: string) => {
+        if (!/^\w+$/.test(name)) return;
+        s.arrays.add(name);
+        bound.push([`${s.key}|${name}`, slot]);
+      };
+      for (const l of s.lines) {
+        const m = l.match(/\bfor\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+(\w+)\s*\)/);
+        if (m && is2DName(s, m[2]!)) bind(m[1]!, ROW);
+        const d = l.trim().match(
+          /^(?:const|let|var)\s*([{[])(.*)[}\]]\s*(?::[^=]*)?=\s*(\w+\s*\(.*\)|\w+)\s*;?$/,
+        );
+        if (!d) continue;
+        const def = defOf(s, d[3]!);
+        splitBraceAwareCommas(d[2]!).forEach((b, i) => {
+          const [f, v] = b.split("=")[0]!.split(":").map((x) => x.trim());
+          const [field, name] = d[1] === "{" ? [f!, v ?? f!] : [`_${i}`, f!];
+          if (def?.fields.find((x) => x.name === field)?.arrayElemType !== undefined) {
+            bind(name, slotOf(field));
+          } else if (d[1] === "[" && is2DName(s, d[3]!)) bind(name, ROW);
+        });
+      }
+    }
 
     const parent = new Map<string, string>();
     const find = (x: string): string => {
@@ -6570,10 +6730,14 @@ class WasicTranspiler {
       while (parent.has(r)) r = parent.get(r)!;
       return r;
     };
+    const slots = new Set<string>([ROW, ...[...arrayFields].map(slotOf)]);
+    const copied = new Set<string>(); // slots whose array goes into another slot of the same node
     const union = (a: string, b: string) => {
       const [ra, rb] = [find(a), find(b)];
       if (ra !== rb) parent.set(ra, rb);
+      else if (a === b && slots.has(a)) copied.add(a);
     };
+    for (const [n, slot] of bound) union(n, slot);
     /** The node of an array variable read in `s`, or null when the name is no array. */
     const nodeOf = (s: Scope, name: string): string | null =>
       s.arrays.has(name)
@@ -6589,44 +6753,166 @@ class WasicTranspiler {
     const asValue = this.functions.filter((f) => f.params.some((p) => p.arrayElemType));
     const passed: [string, string, string][] = []; // an argument, its function, the parameter
     const returned: [string, string][] = []; // a returned array's node and its function
+    const handed: [string, string][] = []; // a local's own array, put in a slot as its last use
     const pathArgs: { fn: FuncDef; param: string; arg: string }[] = [];
-    /** The node an expression's array has: a variable, or a call of a function returning one. */
-    const nodeOfExpr = (s: Scope, e: string): string | null => {
-      const t = e.trim();
-      if (/^\w+$/.test(t)) return nodeOf(s, t);
-      const c = t.match(/^(\w+)\s*\([\s\S]*\)$/);
-      return c && byName.has(c[1]!) ? `${c[1]}|${RET}` : null;
+    const methods = (name: string) =>
+      this.functions.filter((f) => f.className && f.name.endsWith(`_${name}`));
+    const is2D = (s: Scope, e: string): boolean => {
+      const t = e.trim().replace(/[!?]+$/, "");
+      if (/^\w+$/.test(t)) return is2DName(s, t);
+      const f = t.match(/\.(\w+)$/);
+      return f !== null && fields2D.has(f[1]!);
+    };
+    /** The nodes an expression's array can have: a variable, a slot, a call that returns an array,
+     *  either branch of a choice. Empty for a new array and for anything that is no array. */
+    const nodesOf = (s: Scope, e: string): string[] => {
+      const t = e.trim().replace(/\s+as\s+[\w.<>\[\] |]+$/, "").replace(/!+$/, "").trim();
+      if (t === "") return [];
+      if (/^\w+$/.test(t)) {
+        const n = nodeOf(s, t);
+        return n ? [n] : [];
+      }
+      const code = maskCode(t);
+      let depth = 0;
+      for (let i = 0; i < code.length; i++) {
+        const c = code[i]!;
+        if ("([{".includes(c)) depth++;
+        else if (")]}".includes(c)) depth--;
+        else if (depth > 0) continue;
+        else if (c === "=" && code[i + 1] === ">") return [];
+        else if (/^(?:\?\?|\|\||&&)/.test(code.slice(i, i + 2))) {
+          return [...nodesOf(s, t.slice(0, i)), ...nodesOf(s, t.slice(i + 2))];
+        } else if (c === "?" && code[i + 1] !== ".") {
+          let d = 0, j = i + 1;
+          for (; j < code.length; j++) {
+            if ("([{".includes(code[j]!)) d++;
+            else if (")]}".includes(code[j]!)) d--;
+            else if (d === 0 && code[j] === "?" && code[j + 1] !== ".") d++;
+            else if (code[j] === ":" && d-- === 0) break;
+          }
+          return [...nodesOf(s, t.slice(i + 1, j)), ...nodesOf(s, t.slice(j + 1))];
+        }
+      }
+      if (operandStart(code, code.length) !== 0) return [];
+      const last = code[code.length - 1]!;
+      if (last === ")" || last === "]") {
+        let d = 0, open = code.length - 1;
+        for (; open >= 0; open--) {
+          if (")]}".includes(code[open]!)) d++;
+          else if ("([{".includes(code[open]!) && --d === 0) break;
+        }
+        const head = t.slice(0, open).trim();
+        if (last === "]") {
+          if (head !== "" && is2D(s, head)) return [ROW];
+          // a tuple's element, `t[0]`
+          const i = t.slice(open + 1, -1).trim();
+          return /^\d+$/.test(i) && arrayFields.has(`_${i}`) && /^\w+$/.test(head) &&
+              nodeOf(s, head) === null
+            ? [slotOf(`_${i}`)]
+            : [];
+        }
+        if (head === "") return nodesOf(s, t.slice(open + 1, -1));
+        if (/^\w+$/.test(head)) return byName.has(head) ? [`${head}|${RET}`] : [];
+        const m = head.match(/^([\s\S]+?)\??\.(\w+)$/);
+        if (!m) return [];
+        if (/^(?:sort|reverse|fill|copyWithin)$/.test(m[2]!)) return nodesOf(s, m[1]!);
+        if (/^(?:pop|shift|at|find|findLast)$/.test(m[2]!) && is2D(s, m[1]!)) return [ROW];
+        return methods(m[2]!).map((f) => `${f.name}|${RET}`);
+      }
+      const f = t.match(/\.(\w+)$/);
+      if (!f) return [];
+      return [
+        ...(arrayFields.has(f[1]!) ? [slotOf(f[1]!)] : []),
+        ...methods(`get_${f[1]}`).map((g) => `${g.name}|${RET}`),
+      ];
+    };
+    /** Whether line `at` is the last use of `s`'s own local `name`, in the block that declares it:
+     *  its array is then handed over, not shared. */
+    const lastUse = (s: Scope, name: string, at: number): boolean => {
+      const word = new RegExp(`(?<![\\w$.])${name}(?![\\w$])`, "g");
+      const uses = (l: string) => maskCode(l).match(word)?.length ?? 0;
+      const decl = new RegExp(`^(?:const|let|var)\\s+${name}\\b`);
+      const from = s.lines.findIndex((l) => decl.test(l.trim()));
+      if (from < 0 || from >= at || uses(s.lines[at]!) !== 1) return false;
+      if (/^(?:for|while|do)\b/.test(s.lines[at]!.trim())) return false;
+      let depth = 0;
+      for (let i = from; i < s.lines.length; i++) {
+        if (i === at && depth !== 0) return false;
+        if (i > at && uses(s.lines[i]!) > 0) return false;
+        depth += braceDepthOf(s.lines[i]!);
+        if (depth < 0) {
+          if (i < at) return false;
+          break;
+        }
+      }
+      if (this.functions.some((f) => f.closureCaptures?.includes(name))) return false;
+      return s !== top || !scopes.some((o) => o !== top && o.lines.some((l) => uses(l) > 0));
+    };
+    /** `value` is stored in `slot` at line `at` of `s`. */
+    const store = (s: Scope, value: string, slot: string, at: number) => {
+      for (const n of nodesOf(s, value)) {
+        const own = /^\w+$/.test(value.trim()) && n.startsWith(`${s.key}|`);
+        if (own && lastUse(s, value.trim(), at)) handed.push([n, slot]);
+        else union(n, slot);
+      }
     };
     for (const s of scopes) {
-      for (const raw of s.lines) {
+      for (const [at, raw] of s.lines.entries()) {
         const line = raw.trim();
         const code = maskCode(line);
-        for (const m of code.matchAll(/(?<![\w$.])(\w+)\.(push|unshift|splice|pop|shift)\s*\(/g)) {
-          const n = nodeOf(s, m[1]!);
-          if (!n) continue;
-          resized.add(n);
-          resizedBy.push([n, s.key]);
-          if (m[2] !== "pop" && m[2] !== "shift") grown.add(n);
-        }
-        for (const m of code.matchAll(/(?<![\w$.])(\w+)\.length\s*=(?!=)/g)) {
-          const n = nodeOf(s, m[1]!);
-          if (n) {
+        const operand = (end: number) => line.slice(operandStart(code, end), end);
+        const resize = (recv: string, grows: boolean) => {
+          for (const n of nodesOf(s, recv)) {
             resized.add(n);
             resizedBy.push([n, s.key]);
+            if (grows) grown.add(n);
+          }
+        };
+        for (const m of code.matchAll(/\??\.(push|unshift|splice|pop|shift)\s*\(/g)) {
+          resize(operand(m.index!), m[1] !== "pop" && m[1] !== "shift");
+        }
+        for (const m of code.matchAll(/\.length\s*=(?![=>])/g)) resize(operand(m.index!), false);
+        // `b = a`, `o.items = a`, `m[i] = a`
+        for (const m of code.matchAll(/(?<![=!<>+\-*\/%^])=(?![=>])/g)) {
+          const left = code.slice(0, m.index!).replace(/(?:\?\?|\|\||&&)$/, "").trimEnd();
+          const decl = left.match(/\b(?:const|let|var)\s+(\w+)\s*(?::[^=;]*)?$/);
+          const value = line.slice(m.index! + 1, valueEnd(code, m.index! + 1));
+          for (const a of nodesOf(s, decl ? decl[1]! : operand(left.length))) {
+            if (slots.has(a)) store(s, value, a, at);
+            else for (const b of nodesOf(s, value)) union(a, b);
           }
         }
-        const alias = line.match(
-          /^(?:(?:const|let|var)\s+)?(\w+)\s*(?::[^=]+)?=(?!=)\s*([\s\S]+?)\s*;?$/,
-        );
-        if (alias) {
-          const [a, b] = [nodeOf(s, alias[1]!), nodeOfExpr(s, alias[2]!)];
-          if (a && b) union(a, b);
+        // an object literal's field, `{ items: a }`, `{ items }` (and a destructuring pattern's)
+        for (const m of arrayFields.size > 0 ? code.matchAll(/(?<![\w$.])(\w+)\s*([:,}])/g) : []) {
+          if (!arrayFields.has(m[1]!)) continue;
+          const colon = m.index! + m[0].length;
+          if (m[2] === ":") {
+            store(s, line.slice(colon, valueEnd(code, colon)), slotOf(m[1]!), at);
+          } else if (/[{,]\s*$/.test(code.slice(0, m.index!))) {
+            store(s, m[1]!, slotOf(m[1]!), at);
+          }
+        }
+        // `{ ...o }` copies every array field
+        if (/\{[^{}]*\.\.\.|\bObject\.assign\s*\(/.test(code)) {
+          for (const f of arrayFields) copied.add(slotOf(f));
+        }
+        // an array as an array literal's element is a row, or a tuple's element
+        for (const m of code.matchAll(/(?<![\w$)\]!]\s*)\[/g)) {
+          for (let i = m.index! + 1, at0 = 0; i < code.length; i++, at0++) {
+            const end = valueEnd(code, i);
+            const e = line.slice(i, end).trim();
+            if (e.startsWith("...")) {
+              if (is2D(s, e.slice(3))) copied.add(ROW);
+            } else {
+              store(s, e, ROW, at);
+              if (arrayFields.has(`_${at0}`)) store(s, e, slotOf(`_${at0}`), at);
+            }
+            if (code[end] !== ",") break;
+            i = end;
+          }
         }
         const ret = line.match(/(?:^|[\s){;])return\s+([^;]+?)\s*;?\s*\}?$/);
-        if (ret && s.key !== "") {
-          const n = nodeOfExpr(s, ret[1]!);
-          if (n) returned.push([n, s.key]);
-        }
+        if (ret && s.key !== "") { for (const n of nodesOf(s, ret[1]!)) returned.push([n, s.key]); }
         for (const m of code.matchAll(/(\.\s*)?(?<![\w$])([A-Za-z_$][\w$]*)\s*\(/g)) {
           const open = m.index! + m[0].length - 1;
           let depth = 0, end = open;
@@ -6635,11 +6921,28 @@ class WasicTranspiler {
             else if (")]}".includes(code[end]!) && --depth === 0) break;
           }
           const args = this.splitArgs(line.slice(open + 1, end));
-          if (args.length === 0) continue;
           const name = m[2]!;
+          if (m[1] && is2D(s, operand(m.index!))) {
+            // a 2D array's own methods: rows put in, rows copied, rows given to a callback
+            if (/^(?:push|unshift|splice|fill|concat)$/.test(name)) {
+              for (const arg of args) store(s, arg, ROW, at);
+            }
+            if (/^(?:slice|concat|filter|map|fill|splice)$/.test(name)) copied.add(ROW);
+            for (const arg of args) {
+              const cb = byName.get(arg.trim());
+              for (const p of cb?.params ?? []) {
+                if (p.arrayElemType && !p.is2DArray && !cb!.closureCaptures?.includes(p.name)) {
+                  union(`${cb!.name}|${p.name}`, ROW);
+                }
+              }
+            }
+          }
+          if (args.length === 0) continue;
           // a method by its name alone, whatever the class; a function VALUE may be any function
           const callees = m[1]
-            ? this.functions.filter((f) => f.className && f.name.endsWith(`_${name}`))
+            ? methods(name)
+            : name === "super"
+            ? methods("constructor")
             : /\bnew\s*$/.test(code.slice(0, m.index!))
             ? this.functions.filter((f) => f.name === `${name}_constructor`)
             : byName.has(name)
@@ -6654,11 +6957,12 @@ class WasicTranspiler {
             args.forEach((arg, i) => {
               const p = params[i];
               if (!p?.arrayElemType || p.isRest) return;
-              const n = nodeOfExpr(s, arg);
-              if (n) passed.push([n, s.key, `${fn.name}|${p.name}`]);
-              else if (/^[\w$]+(?:\.\w+|\[[^\]]*\])+$/.test(arg) && !/\.length$/.test(arg)) {
-                pathArgs.push({ fn, param: p.name, arg });
-              }
+              const nodes = nodesOf(s, arg);
+              for (const n of nodes) passed.push([n, s.key, `${fn.name}|${p.name}`]);
+              if (
+                nodes.length === 0 && /^[\w$]+(?:\.\w+|\[[^\]]*\])+$/.test(arg) &&
+                !/\.length$/.test(arg)
+              ) pathArgs.push({ fn, param: p.name, arg });
             });
           }
         }
@@ -6686,12 +6990,14 @@ class WasicTranspiler {
           groups.set(find(n), [...(groups.get(find(n)) ?? []), n]);
         }
       }
+      for (const n of slots) groups.set(find(n), [...(groups.get(find(n)) ?? []), n]);
     };
     regroup();
     // An argument is shared only if the callee changes its length, or some other function can while
     // the callee runs (it holds the array too): a function that only reads it gets a current
-    // pointer. A returned array is shared only if something outside the function still holds it: a
-    // local's own array is handed over, so `const r = []; …; return r` is no sharing.
+    // pointer, unless it keeps the array (in a slot) or returns it. A returned array is shared only
+    // if something outside the function still holds it: a local's own array is handed over, so
+    // `const r = []; …; return r` is no sharing. Nor is `…; m.push(r)` when `r` ends there.
     for (let more = true; more;) {
       more = false;
       const by = new Map<string, Set<string>>(); // a group -> the functions that resize its array
@@ -6699,12 +7005,19 @@ class WasicTranspiler {
       for (const [arg, key, param] of passed) {
         const [a, p] = [find(arg), find(param)];
         const [ba, bp] = [by.get(a), by.get(p)];
-        if (a === p || (!bp && ![...ba ?? []].some((k) => k !== key))) continue;
+        const kept = () => (groups.get(p) ?? []).some((m) => slots.has(m) || m.endsWith(`|${RET}`));
+        if (a === p || (!bp && ![...ba ?? []].some((k) => k !== key) && !kept())) continue;
         union(a, p);
         by.set(find(a), new Set([...ba ?? [], ...bp ?? []]));
         more = true;
       }
       regroup();
+      for (const [n, slot] of handed) {
+        if (find(n) === find(slot) || (groups.get(find(n))?.length ?? 0) < 2) continue;
+        union(n, slot);
+        more = true;
+      }
+      if (more) regroup();
       for (const [n, key] of returned) {
         if (find(n) === find(`${key}|${RET}`)) continue;
         const params = new Set(byName.get(key)?.params.map((p) => p.name));
@@ -6727,12 +7040,17 @@ class WasicTranspiler {
     for (const [root, nodes] of groups) {
       if (!resizedRoots.has(root)) continue;
       const members = nodes.filter((n) => !n.endsWith(`|${RET}`));
-      for (const n of members) add(plan.dynamic, n);
-      if (members.length > 1 && grownRoots.has(root)) {
-        for (const n of members) add(plan.moved, n);
+      for (const n of members) if (!slots.has(n)) add(plan.dynamic, n);
+      // two slots under one node (`{ items: o.items }`) are two holders as well
+      if ((members.length > 1 || nodes.some((n) => copied.has(n))) && grownRoots.has(root)) {
+        for (const n of members) {
+          if (n === ROW) plan.rows = new Map(scopes.map((s) => [s.key, s.arrays2D]));
+          else if (slots.has(n)) plan.fields.add(n.slice(2));
+          else add(plan.moved, n);
+        }
       }
     }
-    // a field or an element has no variable to follow the array with: refused, not wrong
+    // a place that is no slot (a map's value) cannot follow the array: refused, not wrong
     for (const { fn, param, arg } of pathArgs) {
       if (!grownRoots.has(find(`${fn.name}|${param}`))) continue;
       this.diagnostics.push(
@@ -6746,9 +7064,10 @@ class WasicTranspiler {
   /** sw251: `wat` with each read of an array that may have moved going through $__arr_fwd. */
   private followMoved(wat: string, key: string): string {
     if (wat.includes("(call $__arr_copy ")) this.needsArrCopy = true;
+    wat = this.followRows(wat, key);
     const own = this.sharedArrays.moved.get(key);
     const top = this.sharedArrays.moved.get("");
-    if (!own && !top) return wat;
+    if (!own && !top && this.sharedArrays.fields.size === 0) return wat;
     // A new block is not followed while its header is written: until then its capacity word holds
     // whatever was in that memory, and a leftover sign bit sent the header elsewhere.
     const header =
@@ -6757,10 +7076,37 @@ class WasicTranspiler {
     wat = wat.replace(header, fresh);
     return wat.replace(/\((local|global)\.get \$(\w+)\)/g, (all, kind: string, name: string) => {
       const set = kind === "global" ? top : own;
-      if (!set?.has(name)) return all;
+      // `__fa_N`: an array field's alias (arrayFieldAlias); its callback can move the array
+      if (!set?.has(name) && !this.movedAliases.has(name)) return all;
       this.needsArrFwd = true;
       return `(call $__arr_fwd ${all})`;
     }).replace(/\.get {2}\$/g, ".get $");
+  }
+
+  private movedAliases = new Set<string>();
+  /** sw257: the load of a field: of an array that may have moved, its address now ($__arr_at). */
+  private fieldLoadOp(field: StructField): string {
+    if (field.arrayElemType === undefined || !this.sharedArrays.fields.has(field.name)) {
+      return memLoadOp(field.type);
+    }
+    this.needsArrAt = this.needsArrFwd = true;
+    return "call $__arr_at";
+  }
+
+  /** sw257: `wat` with each load of a 2D array's ROW, `(i32.load (i32.add (i32.add m 8) …))`, giving
+   *  the row's address now, when a row can move while something else holds it. */
+  private followRows(wat: string, key: string): string {
+    const rows = this.sharedArrays.rows;
+    if (!rows) return wat;
+    const own = rows.get(key), top = rows.get("");
+    return wat.replace(
+      /\(i32\.load (?=\(i32\.add \(i32\.add \((local|global)\.get \$(\w+)\)\s+\(i32\.const 8\)\) \(i32\.shl )/g,
+      (all, kind: string, name: string) => {
+        if (!(kind === "global" ? top : own)?.has(name)) return all;
+        this.needsArrAt = this.needsArrFwd = true;
+        return "(call $__arr_at ";
+      },
+    );
   }
 
   private detectModuleArrayGlobals(): void {
@@ -7804,6 +8150,7 @@ class WasicTranspiler {
       ) {
         fe.structType = srcType;
       }
+      Object.assign(fe, arrayFieldInfo(srcType));
       out.push(fe);
       offset += size;
     }
@@ -8068,7 +8415,7 @@ class WasicTranspiler {
       const size = (type === "f64" || type === "i64") ? 8 : 4;
       if (offset % size !== 0) offset = Math.ceil(offset / size) * size;
       const nullable = isNullableTypeText(elem) || undefined;
-      fields.push({ name: `_${i}`, type, offset, size, nullable });
+      fields.push({ name: `_${i}`, type, offset, size, nullable, ...arrayFieldInfo(elem) });
       offset += size;
     }
     return { name, fields, totalSize: this.placeNullFlags(fields, offset) };
@@ -8117,7 +8464,9 @@ class WasicTranspiler {
       // and `[i32, f64]` shared one cached def.
       return e.startsWith("[") && e.endsWith("]")
         ? this.tupleTypeName(e.slice(1, -1))
-        : mapType(e) + (isNullableTypeText(e) ? "N" : "");
+        // an array element is a pointer, not the number that shares its slot (sw257)
+        : (e.endsWith("[]") ? e.replace(/\W/g, "_") : mapType(e)) +
+          (isNullableTypeText(e) ? "N" : "");
     });
     return `__Tuple_${parts.join("_")}`;
   }
@@ -9034,7 +9383,13 @@ class WasicTranspiler {
   }
 
   /** The WAT of a field's text: the value of declared type `ts` at address `addr`. */
-  private inspValueWat(ts: string, addr: string, ind: string, lvl: string): string {
+  private inspValueWat(
+    ts: string,
+    addr: string,
+    ind: string,
+    lvl: string,
+    load = "i32.load", // an array field's own (fieldLoadOp)
+  ): string {
     ts = ts.trim();
     const k = WasicTranspiler.inspScalarKind(ts) ?? (this.isNumericEnumType(ts) ? 0 : undefined);
     if (k !== undefined) return `(call $__insp_scalar ${addr} (i32.const ${k}) ${ind})`;
@@ -9042,10 +9397,10 @@ class WasicTranspiler {
       const el = ts.slice(0, -2).trim();
       const ek = WasicTranspiler.inspScalarKind(el) ?? (this.isNumericEnumType(el) ? 0 : undefined);
       if (ek !== undefined) {
-        return `(call $__insp_arr_scalar (i32.load ${addr}) (i32.const ${ek}) ${ind} ${lvl})`;
+        return `(call $__insp_arr_scalar (${load} ${addr}) (i32.const ${ek}) ${ind} ${lvl})`;
       }
     }
-    return `(call ${this.inspWriterFor(ts)} (i32.load ${addr}) ${ind} ${lvl})`;
+    return `(call ${this.inspWriterFor(ts)} (${load} ${addr}) ${ind} ${lvl})`;
   }
 
   /** One struct's or class's own writer: `{ k: v, … }` (a class's `Name { … }`). */
@@ -9074,6 +9429,7 @@ class WasicTranspiler {
         `(i32.add (local.get $p) (i32.const ${f.offset}))`,
         ind,
         lvl,
+        f.arrayElemType !== undefined ? this.fieldLoadOp(f) : undefined,
       );
       return `    (call $__insp_put (local.get $t) (i32.const ${i})
       (call $__insp_kv (i32.const ${this.inspText(key)}) (i32.const ${utf8(key)}) ${value}))`;
@@ -9841,8 +10197,9 @@ ${arms.join("\n")}
       isStringArr: ref.isStr,
     });
     locals.set(alias, "i32");
+    if (this.sharedArrays.fields.has(m[2]!)) this.movedAliases.add(alias);
     return {
-      set: `(local.set $${alias} (i32.load ${ref.slot}))`,
+      set: `(local.set $${alias} ${ref.load})`,
       rewritten: alias + expr.trim().slice(m[1]!.length + 1 + m[2]!.length),
       slot: ref.slot,
       alias,
@@ -9857,7 +10214,7 @@ ${arms.join("\n")}
     recv: string,
     field: string,
     locals: Map<string, WatType>,
-  ): { slot: string; elem: WatType; isStr: boolean } | null {
+  ): { slot: string; load: string; elem: WatType; isStr: boolean } | null {
     let base: string;
     let def: StructDef | undefined;
     if (recv === "this") {
@@ -9874,6 +10231,7 @@ ${arms.join("\n")}
     if (!fld || fld.arrayElemType === undefined) return null;
     return {
       slot: `(i32.add ${base} (i32.const ${fld.offset}))`,
+      load: `(${this.fieldLoadOp(fld)} (i32.add ${base} (i32.const ${fld.offset})))`,
       elem: fld.arrayIsString ? "string" : fld.arrayElemType,
       isStr: !!fld.arrayIsString,
     };
@@ -9930,9 +10288,12 @@ ${arms.join("\n")}
               } ${baseInfo.ptrWat}))`,
             );
           } else {
-            const loadOp = memLoadOp(field.type);
+            const loadOp = this.fieldLoadOp(bf);
+            const load = loadOp.startsWith("call")
+              ? `(${loadOp} (i32.add ${baseInfo.ptrWat} (i32.const ${bf.offset})))`
+              : `(${loadOp} offset=${bf.offset} ${baseInfo.ptrWat})`;
             stmts.push(
-              `(${storeOp} offset=${field.offset} (local.get $__rt_struct_ptr) (${loadOp} offset=${bf.offset} ${baseInfo.ptrWat}))`,
+              `(${storeOp} offset=${field.offset} (local.get $__rt_struct_ptr) ${load})`,
             );
           }
         }
@@ -9969,7 +10330,7 @@ ${arms.join("\n")}
     defaultExpr: string | null,
     locals: Map<string, WatType>,
   ): string {
-    const loadOp = memLoadOp(field.type);
+    const loadOp = this.fieldLoadOp(field);
     const loadWat = `(${loadOp} (i32.add ${baseWat} (i32.const ${field.offset})))`;
     if (defaultExpr !== null && field.nullFlagOffset !== undefined) {
       const defWat = this.emitExpr(defaultExpr, locals, field.type);
@@ -10112,6 +10473,16 @@ ${arms.join("\n")}
         const eqIdx = valuePart.indexOf("=");
         const localName = eqIdx !== -1 ? valuePart.slice(0, eqIdx).trim() : valuePart;
         out.push([localName, field.type]);
+        if (field.arrayElemType !== undefined) {
+          // its element type: `const [xs, n] = t; xs[1]` of a number[] read 4-byte slots (sw259)
+          this.arrayVars.set(localName, {
+            elemType: field.arrayIsString ? "string" : field.arrayElemType,
+            ptr: -2,
+            length: 0,
+            dynamic: true,
+            isStringArr: field.arrayIsString,
+          });
+        }
         if (field.nullFlagOffset !== undefined) out.push([`${localName}__null`, "i32"]);
       }
     }
@@ -10212,7 +10583,8 @@ ${arms.join("\n")}
   ): { valWat: string; flagWat?: string } {
     const e = expr.trim();
     const isNull = e === "null" || e === "undefined";
-    const valWat = this.emitExpr(isNull ? "0" : e, locals, field.type);
+    // an array literal takes the field's element type (`return { v: [1, 2] }` of a number[], sw259)
+    const valWat = this.emitExpr(isNull ? "0" : e, locals, this.fieldLitType(field, e, field.type));
     return field.nullFlagOffset === undefined
       ? { valWat }
       : { valWat, flagWat: this.nullFlagOf(e, locals) };
@@ -12378,6 +12750,22 @@ ${arms.join("\n")}
     // once (`f32.demote_f64`, its TypeScript body's `Math.fround`); an f64 went in as is: an
     // invalid module ("type mismatch in call", 28 wasMath functions). Both call paths come here.
     if (p?.wasmathF32) return `(f32.demote_f64 ${this.emitExpr(arg.trim(), locals, "f64")})`;
+    // sw260: a tuple literal for a tuple parameter, `pr([4, 6])`, was built as an ARRAY, whose
+    // length and capacity the callee read as the first element
+    const tuple = p?.structType?.startsWith("__Tuple_")
+      ? this.structDefs.get(p.structType)
+      : undefined;
+    if (tuple && /^\[[\s\S]*\]$/.test(arg.trim())) {
+      const stores = this.emitTupleLiteralStores(
+        arg.trim().slice(1, -1),
+        "__arr_tmp2",
+        tuple,
+        0,
+        locals,
+      );
+      return `(block (result i32) (local.set $__arr_tmp2 (call $__malloc (i32.const ${tuple.totalSize}))) ` +
+        `${stores.map(keepArrTmps).join(" ")} (local.get $__arr_tmp2))`;
+    }
     if (!p?.undefTag) return undefined;
     const a = arg.trim();
     if (a === "undefined" || a === "void 0") return UNDEF_TAG_WAT;
@@ -13302,8 +13690,8 @@ ${prefixed}
         const sv = this.structVars.get(sfM[1]);
         const fld = sv?.def.fields.find((f) => f.name === sfM[2]);
         if (sv && fld && fld.arrayIsString) {
-          const base = sv.ptr === -1 ? `(local.get $${sfM[1]})` : `(i32.const ${sv.ptr})`;
-          const fieldPtr = `(i32.load (i32.add ${base} (i32.const ${fld.offset})))`;
+          const base = sv.ptr < 0 ? `(local.get $${sfM[1]})` : `(i32.const ${sv.ptr})`;
+          const fieldPtr = `(${this.fieldLoadOp(fld)} (i32.add ${base} (i32.const ${fld.offset})))`;
           const idxWat = this.emitArrayIndex(sfM[3], locals);
           const elemAddr =
             `(i32.add (i32.add ${fieldPtr} (i32.const 8)) (i32.shl ${idxWat} (i32.const 3)))`;
@@ -14077,6 +14465,7 @@ ${prefixed}
     if (op === "call" && name) {
       const fn = this.functions.find((f) => f.name === name);
       if (fn) return num(fn.result);
+      if (name === "__arr_at") return "i32"; // an array field (sw257)
       // wasic's own search helpers give an integer index (or -1, or a comparison's sign); without
       // their type here, `const i: number = xs.indexOf(v)` stored the i32 into an f64 (step B)
       if (
@@ -14638,7 +15027,7 @@ ${prefixed}
       if (crf && crf.field.type !== "string" && !crf.field.tupleTypeName) {
         const ptr = this.emitExpr(crf.call, locals, "i32");
         const load = `(${
-          memLoadOp(crf.field.type)
+          this.fieldLoadOp(crf.field)
         } (i32.add ${ptr} (i32.const ${crf.field.offset})))`;
         const have = watBaseType(crf.field.type), want = watBaseType(defaultType as WatType);
         if (want === "f64" && have === "i32") return `(f64.convert_i32_s ${load})`;
@@ -14650,7 +15039,7 @@ ${prefixed}
       const saM = expr.match(/^(\w+)\.(\w+)\.length$/);
       const sa = saM ? this.arrayFieldRef(saM[1], saM[2], locals) : null;
       if (sa) {
-        const lenWat = `(i32.load (i32.load ${sa.slot}))`; // length at offset 0 of the array header
+        const lenWat = `(i32.load ${sa.load})`; // length at offset 0 of the array header
         // `.length` is i32; coerce to f64 when the context (e.g. a `number` loop var comparison) wants it.
         return watBaseType(defaultType as WatType) === "f64"
           ? `(f64.convert_i32_s ${lenWat})`
@@ -14662,7 +15051,7 @@ ${prefixed}
         const idxWat = this.emitArrayIndex(siM[3], locals);
         const shift = (si.elem === "f64" || si.elem === "i64") ? 3 : 2;
         const loadOp = memLoadOp(si.elem);
-        return `(${loadOp} (i32.add (i32.add (i32.load ${si.slot}) (i32.const 8)) (i32.shl ${idxWat} (i32.const ${shift}))))`;
+        return `(${loadOp} (i32.add (i32.add ${si.load} (i32.const 8)) (i32.shl ${idxWat} (i32.const ${shift}))))`;
       }
     }
 
@@ -14672,6 +15061,16 @@ ${prefixed}
     if (idxLenMatch) {
       const arrName = idxLenMatch[1];
       const arrInfo = this.arrayVars.get(arrName);
+      // a tuple's array element, `t[0].length`: it read the tuple as an array of rows (sw259)
+      const tup = this.structVars.get(arrName);
+      const tupField = /^\d+$/.test(idxLenMatch[2]) ? tup?.def.fields[+idxLenMatch[2]] : undefined;
+      if (tup && tupField?.arrayElemType !== undefined) {
+        const base = tup.ptr < 0 ? `(local.get $${arrName})` : `(i32.const ${tup.ptr})`;
+        const len = `(i32.load (${
+          this.fieldLoadOp(tupField)
+        } (i32.add ${base} (i32.const ${tupField.offset}))))`;
+        return defaultType === "f64" ? `(f64.convert_i32_s ${len})` : len;
+      }
       const idxWat = this.emitArrayIndex(idxLenMatch[2], locals);
       // String array element .length: arr[i].length → len field of the 8-byte ptr+len pair. Of a
       // 2D string array `arr[i]` is a ROW: its length, below (ld94).
@@ -14928,7 +15327,9 @@ ${prefixed}
     if (expr.startsWith("[") && expr.endsWith("]")) {
       const inner = expr.slice(1, -1).trim();
       const elements = inner ? this.splitArgs(inner) : [];
-      const is2D = elements.some((e) => e.trim().startsWith("["));
+      const is2D = elements.some((e) => e.trim().startsWith("[")) ||
+        // rows given by name, `[x, y]` (sw258)
+        (elements.length > 0 && elements.every((e) => this.arrayVars.has(e.trim())));
       if (is2D) {
         const outerCap = Math.max(elements.length * 2, 8);
         const outerSz = outerCap * 4 + 8;
@@ -14939,6 +15340,18 @@ ${prefixed}
         ];
         for (let ei = 0; ei < elements.length; ei++) {
           const rowExpr = elements[ei].trim();
+          if (!rowExpr.startsWith("[")) { // an array of its own is its pointer (sw258)
+            if (rowExpr.startsWith("...")) {
+              this.diagnostics.push(
+                `unsupported: '${rowExpr}' in an array literal of rows; add its rows with push`,
+              );
+            }
+            const row = this.emitExpr(rowExpr, locals, "i32");
+            parts.push(
+              keepArrTmps(`(i32.store offset=${8 + ei * 4} (local.get $__arr_tmp) ${row})`),
+            );
+            continue;
+          }
           const rowElemsRaw = rowExpr.startsWith("[") && rowExpr.endsWith("]")
             ? rowExpr.slice(1, -1).trim()
             : rowExpr;
@@ -14954,7 +15367,9 @@ ${prefixed}
           for (let ej = 0; ej < rowElems.length; ej++) {
             const valWat = this.emitExpr(rowElems[ej].trim(), locals, rowT);
             parts.push(
-              `(${memStoreOp(rowT)} offset=${8 + ej * rowES} (local.get $__arr_tmp2) ${valWat})`,
+              keepArrTmps(
+                `(${memStoreOp(rowT)} offset=${8 + ej * rowES} (local.get $__arr_tmp2) ${valWat})`,
+              ),
             );
           }
           parts.push(
@@ -14988,7 +15403,9 @@ ${prefixed}
       ];
       for (let ei = 0; ei < elements.length; ei++) {
         const valWat = this.emitExpr(elements[ei].trim(), locals, elemType);
-        pts.push(`(${storeOp} offset=${8 + ei * elemSize} (local.get $__arr_tmp) ${valWat})`);
+        pts.push(
+          keepArrTmps(`(${storeOp} offset=${8 + ei * elemSize} (local.get $__arr_tmp) ${valWat})`),
+        );
       }
       pts.push(`(local.get $__arr_tmp)`);
       return `(block (result i32) ${pts.join(" ")})`;
@@ -15002,8 +15419,8 @@ ${prefixed}
         const fieldIdxTF = parseInt(tupleFieldMatch[2], 10);
         const fieldTF = svTF.def.fields[fieldIdxTF];
         if (fieldTF) {
-          const loadOpTF = memLoadOp(fieldTF.type);
-          const baseWatTF = svTF.ptr === -1
+          const loadOpTF = this.fieldLoadOp(fieldTF);
+          const baseWatTF = svTF.ptr < 0
             ? `(local.get $${tupleFieldMatch[1]})`
             : `(i32.const ${svTF.ptr})`;
           return `(${loadOpTF} (i32.add ${baseWatTF} (i32.const ${fieldTF.offset})))`;
@@ -15034,7 +15451,7 @@ ${prefixed}
               : `(i32.const ${arrInfo.ptr})`;
             const ptrWat =
               `(i32.load (i32.add (i32.add ${baseWat} (i32.const 8)) (i32.shl ${idxWat} (i32.const 2))))`;
-            const loadOp = memLoadOp(field.type);
+            const loadOp = this.fieldLoadOp(field);
             return `(${loadOp} (i32.add ${ptrWat} (i32.const ${field.offset})))`;
           }
         }
@@ -15075,8 +15492,8 @@ ${prefixed}
         const fieldIdx2 = parseInt(bracketMatch[2], 10);
         const field2 = svE.def.fields[fieldIdx2];
         if (field2) {
-          const loadOp2 = memLoadOp(field2.type);
-          const baseWat2 = svE.ptr === -1
+          const loadOp2 = this.fieldLoadOp(field2);
+          const baseWat2 = svE.ptr < 0
             ? `(local.get $${bracketMatch[1]})`
             : `(i32.const ${svE.ptr})`;
           return `(${loadOp2} (i32.add ${baseWat2} (i32.const ${field2.offset})))`;
@@ -15595,7 +16012,7 @@ ${prefixed}
         }
         const field = cd?.struct.fields.find((f) => f.name === dotFieldMatch[1]);
         if (field) {
-          const loadOp = memLoadOp(field.type);
+          const loadOp = this.fieldLoadOp(field);
           return `(${loadOp} (i32.add (local.get $__self) (i32.const ${field.offset})))`;
         }
       }
@@ -15635,7 +16052,7 @@ ${prefixed}
         const cd = this.classDefs.get(cv.className);
         const field = cd?.struct.fields.find((f) => f.name === structFieldMatch[2]);
         if (field) {
-          const loadOp = memLoadOp(field.type);
+          const loadOp = this.fieldLoadOp(field);
           const baseWat = cv.ptr < 0
             ? `(local.get $${structFieldMatch[1]})`
             : `(i32.const ${cv.ptr})`;
@@ -15655,7 +16072,7 @@ ${prefixed}
       if (sv) {
         const field = sv.def.fields.find((f) => f.name === structFieldMatch[2]);
         if (field) {
-          const loadOp = memLoadOp(field.type);
+          const loadOp = this.fieldLoadOp(field);
           const baseWat = sv.ptr < 0
             ? `(local.get $${structFieldMatch[1]})`
             : `(i32.const ${sv.ptr})`;
@@ -15675,7 +16092,7 @@ ${prefixed}
           const innerField = innerDef?.fields.find((f) => f.name === chainedFieldMatch[3]);
           if (innerField) {
             const outerLoadOp = "i32.load";
-            const innerLoadOp = memLoadOp(innerField.type);
+            const innerLoadOp = this.fieldLoadOp(innerField);
             const baseWat = sv.ptr < 0
               ? `(local.get $${chainedFieldMatch[1]})`
               : `(i32.const ${sv.ptr})`;
@@ -17337,7 +17754,7 @@ ${prefixed}
           objWat = "(local.get $__self)";
           trackedClass = this.currentMethodClass;
         } else if (cvLhs) {
-          objWat = cvLhs.ptr === -1 ? `(local.get $${lhsExpr})` : `(i32.const ${cvLhs.ptr})`;
+          objWat = cvLhs.ptr < 0 ? `(local.get $${lhsExpr})` : `(i32.const ${cvLhs.ptr})`;
           trackedClass = cvLhs.className;
         } else {
           objWat = this.emitExpr(lhsExpr, locals, "i32");
@@ -17584,7 +18001,9 @@ ${prefixed}
     const f = this.fieldOfExpr(expr, locals);
     if (f?.nullFlagOffset === undefined) return undefined;
     const w = this.quietEmit(() => this.emitExpr(expr, locals, f.type)).trim();
-    const lm = w.match(/^\((?:i32|i64|f32|f64)\.load\S*(?:\s+offset=(\d+))?\s+([\s\S]+)\)$/);
+    const lm = w.match(
+      /^\((?:(?:i32|i64|f32|f64)\.load\S*|call \$__arr_at)(?:\s+offset=(\d+))?\s+([\s\S]+)\)$/,
+    );
     if (!lm || !parenDepthNeverNegative(lm[2])) return undefined;
     const off = Number(lm[1] ?? 0) + (f.nullFlagOffset - f.offset);
     return `(i32.load offset=${off} ${lm[2].trim()})`;
@@ -19060,10 +19479,28 @@ ${prefixed}
     if (arr2DLetMatch) {
       const info = this.arrayVars.get(arr2DLetMatch[1]);
       if (info?.is2D && info.rows) {
-        return this.emitDynArray2DInit(arr2DLetMatch[1], {
+        const init = this.emitDynArray2DInit(arr2DLetMatch[1], {
           elemType: info.elemType,
           rows: info.rows,
         }, locals);
+        // sw258: a row that is an array of its own, `[x, [1, 2]]`: the empty array and its pushes
+        const exprs = rowExprsOf(arr2DLetMatch[2]!);
+        if (!exprs) return init;
+        const spread = exprs.find((e) => e.startsWith("..."));
+        if (spread) {
+          this.diagnostics.push(
+            `unsupported: '${spread}' in the 2D array '${
+              arr2DLetMatch[1]
+            }'; add its rows with push`,
+          );
+          return "";
+        }
+        return [
+          init,
+          ...exprs.map((e) =>
+            this.emitStatement(`${arr2DLetMatch[1]}.push(${e});`, locals, funcResult)
+          ),
+        ].join("\n      ");
       }
       // Phase 18 fix: Array.from({ length: N }, () => []) — runtime 2D array initialization
       if (info?.is2D && info.arrayFromExpr) {
@@ -19987,7 +20424,7 @@ ${prefixed}
         : null;
       if (fa && ref) {
         const method = fa[3]!, argsStr = fa[4]!.trim();
-        const arr = `(i32.load ${ref.slot})`;
+        const arr = ref.load;
         if (method === "pop" || method === "shift") {
           if (ref.isStr) {
             this.diagnostics.push(
@@ -20402,7 +20839,7 @@ ${prefixed}
         const field = svW.def.fields[fieldIdx];
         if (field) {
           const storeOp = memStoreOp(field.type);
-          const baseWat = svW.ptr === -1
+          const baseWat = svW.ptr < 0
             ? `(local.get $${arrWriteMatch[1]})`
             : `(i32.const ${svW.ptr})`;
           const valWat = this.emitExpr(arrWriteMatch[3], locals, field.type);
@@ -20439,7 +20876,7 @@ ${prefixed}
           return `(${storeOp2D} (i32.add (i32.add ${rowPtrWat} (i32.const 8)) (i32.shl ${colIdxWat} (i32.const ${shift2D}))) ${valWat2D})`;
         }
         // String array element write: arr[idx] = "str" — store ptr+len at 8-byte slot
-        if (arrInfo.isStringArr || arrInfo.elemType === "string") {
+        if (!arrInfo.is2D && (arrInfo.isStringArr || arrInfo.elemType === "string")) {
           const idxWat = this.emitArrayIndex(arrWriteMatch[2], locals);
           const baseWat = (arrInfo.ptr === -1 || arrInfo.ptr === -2 || arrInfo.dynamic)
             ? this.arrGetWat(arrWriteMatch[1])
@@ -20461,8 +20898,10 @@ ${prefixed}
           }
           return this.emitStringFieldStore(elemAddrWat, 0, rhsS, locals);
         }
-        const storeOp = memStoreOp(arrInfo.elemType);
-        const shift = (arrInfo.elemType === "f64" || arrInfo.elemType === "i64") ? 3 : 2;
+        // a whole row, `m[1] = x`, is a pointer whatever the elements are (sw258)
+        const slotT: WatType = arrInfo.is2D ? "i32" : arrInfo.elemType;
+        const storeOp = memStoreOp(slotT);
+        const shift = (slotT === "f64" || slotT === "i64") ? 3 : 2;
         const idxWat = this.emitArrayIndex(arrWriteMatch[2], locals);
         // Phase 19: struct literal RHS — allocate in static data section and store its pointer
         let valWat: string;
@@ -20473,7 +20912,11 @@ ${prefixed}
             ? `(i32.const ${structPtr})`
             : this.emitExpr(valStr3, locals, arrInfo.elemType);
         } else {
-          valWat = this.emitExpr(arrWriteMatch[3], locals, arrInfo.elemType);
+          valWat = this.emitExpr(
+            arrWriteMatch[3],
+            locals,
+            arrInfo.is2D && !valStr3.startsWith("[") ? "i32" : arrInfo.elemType,
+          );
         }
         const baseWat = (arrInfo.ptr === -1 || arrInfo.ptr === -2 || arrInfo.dynamic)
           ? this.arrGetWat(arrWriteMatch[1])
@@ -20863,7 +21306,7 @@ ${prefixed}
           const cd = this.classDefs.get(this.currentMethodClass);
           const f = cd?.struct.fields.find((fi) => fi.name === fn);
           if (f) {
-            const loadOp = memLoadOp(f.type);
+            const loadOp = this.fieldLoadOp(f);
             return {
               type: f.type,
               watLoad: `(${loadOp} (i32.add (local.get $__self) (i32.const ${f.offset})))`,
@@ -20908,7 +21351,7 @@ ${prefixed}
                     watLoadLen: `(i32.load offset=${innerField.offset + 4} ${outerPtrWat})`,
                   };
                 }
-                const innerLoadOp = memLoadOp(innerField.type);
+                const innerLoadOp = this.fieldLoadOp(innerField);
                 return {
                   type: innerField.type,
                   watLoad:
@@ -20944,7 +21387,7 @@ ${prefixed}
                   watLoadLen: `(i32.load offset=${field.offset + 4} ${ptrWat})`,
                 };
               }
-              const loadOp = memLoadOp(field.type);
+              const loadOp = this.fieldLoadOp(field);
               return {
                 type: field.type,
                 watLoad: `(${loadOp} (i32.add ${ptrWat} (i32.const ${field.offset})))`,
@@ -20967,7 +21410,7 @@ ${prefixed}
                 watLoadLen: `(i32.load offset=${f.offset + 4} ${baseWat})`,
               };
             }
-            const loadOp = memLoadOp(f.type);
+            const loadOp = this.fieldLoadOp(f);
             const baseWat = cv.ptr < 0 ? `(local.get $${vn})` : `(i32.const ${cv.ptr})`;
             return {
               type: f.type,
@@ -21027,7 +21470,7 @@ ${prefixed}
             watLoadLen: `(i32.load offset=${f.offset + 4} ${baseWat})`,
           };
         }
-        const loadOp = memLoadOp(f.type);
+        const loadOp = this.fieldLoadOp(f);
         const baseWat = sv.ptr < 0 ? `(local.get $${vn})` : `(i32.const ${sv.ptr})`;
         return {
           type: f.type,
@@ -21453,7 +21896,7 @@ ${prefixed}
           const cd = this.classDefs.get(this.currentMethodClass);
           const f = cd?.struct.fields.find((fi) => fi.name === fn);
           if (f) {
-            const loadOp = memLoadOp(f.type);
+            const loadOp = this.fieldLoadOp(f);
             return {
               type: f.type,
               watLoad: `(${loadOp} (i32.add (local.get $__self) (i32.const ${f.offset})))`,
@@ -21498,7 +21941,7 @@ ${prefixed}
                     watLoadLen: `(i32.load offset=${innerField.offset + 4} ${outerPtrWat})`,
                   };
                 }
-                const innerLoadOp = memLoadOp(innerField.type);
+                const innerLoadOp = this.fieldLoadOp(innerField);
                 return {
                   type: innerField.type,
                   watLoad:
@@ -21533,7 +21976,7 @@ ${prefixed}
                   watLoadLen: `(i32.load offset=${field.offset + 4} ${ptrWat})`,
                 };
               }
-              const loadOp = memLoadOp(field.type);
+              const loadOp = this.fieldLoadOp(field);
               return {
                 type: field.type,
                 watLoad: `(${loadOp} (i32.add ${ptrWat} (i32.const ${field.offset})))`,
@@ -21556,7 +21999,7 @@ ${prefixed}
                 watLoadLen: `(i32.load offset=${f.offset + 4} ${baseWat})`,
               };
             }
-            const loadOp = memLoadOp(f.type);
+            const loadOp = this.fieldLoadOp(f);
             const baseWat = cv.ptr < 0 ? `(local.get $${vn})` : `(i32.const ${cv.ptr})`;
             return {
               type: f.type,
@@ -21616,7 +22059,7 @@ ${prefixed}
             watLoadLen: `(i32.load offset=${f.offset + 4} ${baseWat})`,
           };
         }
-        const loadOp = memLoadOp(f.type);
+        const loadOp = this.fieldLoadOp(f);
         const baseWat = sv.ptr < 0 ? `(local.get $${vn})` : `(i32.const ${sv.ptr})`;
         return {
           type: f.type,
@@ -23197,7 +23640,7 @@ ${prefixed}
             ? (() => {
               const sv2 = this.structVars.get(swDotM![1])!;
               return `(i32.load ${
-                sv2.ptr === -1 ? `(local.get $${swDotM![1]})` : `(i32.const ${sv2.ptr})`
+                sv2.ptr < 0 ? `(local.get $${swDotM![1]})` : `(i32.const ${sv2.ptr})`
               })`;
             })()
             : this.emitExpr(switchExpr, locals, switchType === "string" ? "i32" : switchType);
@@ -23740,12 +24183,21 @@ ${prefixed}
       parts.push(
         `  ;; Where an array is now: a block it moved out of holds its new address in the capacity word.
   (func $__arr_fwd (param $a i32) (result i32)
+    (if (i32.eqz (local.get $a)) (then (return (local.get $a)))) ;; null
     (loop $lp
       (if (i32.lt_s (i32.load offset=4 (local.get $a)) (i32.const 0))
         (then
           (local.set $a (i32.and (i32.load offset=4 (local.get $a)) (i32.const 0x7fffffff)))
           (br $lp))))
     (local.get $a)
+  )`,
+      );
+    }
+    if (this.needsArrAt) {
+      parts.push(
+        `  ;; The array a field or a row holds, where it is now.
+  (func $__arr_at (param $slot i32) (result i32)
+    (call $__arr_fwd (i32.load (local.get $slot)))
   )`,
       );
     }
@@ -25054,7 +25506,9 @@ ${sum}
     (block $outer_done
       (loop $outer_loop
         (br_if $outer_done (i32.ge_u (local.get $i) (local.get $outerLen)))
-        (local.set $inner (i32.load (i32.add (i32.add (local.get $arr) (i32.const 8)) (i32.shl (local.get $i) (i32.const 2)))))
+        (local.set $inner (${
+      this.sharedArrays.rows && this.needsArrAt ? "call $__arr_at" : "i32.load"
+    } (i32.add (i32.add (local.get $arr) (i32.const 8)) (i32.shl (local.get $i) (i32.const 2)))))
         (local.set $innerLen (i32.load (local.get $inner)))
         (i32.store8 (local.get $ptr) (i32.const 91))
         (local.set $ptr (i32.add (local.get $ptr) (i32.const 1)))
