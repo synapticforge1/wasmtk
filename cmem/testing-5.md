@@ -72,6 +72,13 @@ wasmtk wasic tests/wasi/wasm_wasi/MyTest.ts && wasmtk run tests/wasi/wasm_wasi/M
 
 ## Older pass counts (moved from testing-2.md)
 
+> **2026-12-22: letter H49 (headers on every own source, notices), on
+> `fix/h49-attribution-2026-12-22`: every run passed, in lanes (run-times.md).** wasi **545/545** ·
+> golden **604** / 0 (2 re-recorded: refusals naming a line, moved by 2) · cross-check 497 modules on
+> baseline · mod **65** (new: `vector2d_wat_mod`) · check-headers new, 840 files. **Found: the marker
+> readers looked at a file's first 10 or 40 lines**, so the header cut steps off 18j and 18f, and 18j
+> passed on an empty program (on main its last two steps never ran either). They read the whole file now.
+
 > **2026-12-15: step F (N5 the default; the typed runtime internal), full gate GREEN on
 > `feat/number-model-f-2026-12-15` (`04d6a50e`), through `bun scripts/gate.ts` (26 min, every run under its
 > usual time).** wasi **528/528** (30_ ×2 and 5h_ renamed and rewritten; 44 `@typed-runtime`

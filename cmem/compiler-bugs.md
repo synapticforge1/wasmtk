@@ -201,10 +201,33 @@ Owner: "fix sw257". All silent, all on main.
   sharing: with one name for all, a missed link is hidden by another), `9_TupleArraysAndLiteralArgs`.
   Mutants: 30, 29 killed; the last is the null check in `$__arr_fwd`, kept as a guard.
 
-## OPEN, SILENT: sw262 (found 2026-12-23, on main too)
+## FIXED sw262-sw264 (2026-12-23, same branch)
 
-`console.log(m)` of a 2D number array prints one line, `[ [ 1, … ], [ 2 ] ]`; Deno breaks a row of more
-than 6 numbers, and a wide array, over lines. The values are right, the layout is not.
+Owner: "fix sw262". All silent, all on main.
+- **sw262, wider than first noted:** a whole 2D array printed one line, whatever its size. It now goes
+  through the object writer (`inspWriterFor` of a `T[][]`; `$__print_2d_*` are gone), so columns, wide
+  arrays and the 100-row limit are Deno's. The same way: boolean, bigint and string rows and a 2D
+  array beside other arguments (were refused); `m[0]`, `m as T`, `[a, [3]]`, `c ? m : k`, a
+  function's or method's result, `o.rows` and `o.rows[0]` (`nestedArrayTarget`; most printed an address).
+- Refused, with the reason: the rows a 2D array's own method gives (`m.slice(1)`, sw266), a 2D array
+  of a string enum, a CLASS's 2D field (it has no `arrayElemType`, so a moved array is not followed).
+- sw263: an array literal RETURNED takes the declared element type. `return [[1, 2], [3]]` had 4-byte
+  rows; so had an arrow's or a method's `return [1, 2]`, `return c ? [1, 2] : [3]` and a class's
+  `this.rows = [[1, 2]]`. Found because printing a call's rows, refused before, showed them.
+- sw264: a module-level 2D array that functions read had an empty LOCAL of its name in `_start`, which
+  `f(g)`, `g = k`, `g.push(…)` and `g.splice(…)` used; and `for (const v of xs)` in a function ran no
+  times over a module-level array.
+- Tests: `9_Print2DArrays`, `9_Print2DResultRefused`, `9_ReturnedRowsAndModuleArrays`. Mutants: 18, all killed.
+
+## OPEN, SILENT: sw265-sw268 (found 2026-12-23 fixing sw262, on main too)
+
+- **sw265:** two arrays of one name in SIBLING blocks share the last one's literal: `if (c) { const k:
+  number[] = [5, 6]; … } for (…) { const k: number[] = [7]; … }` prints 7 for the first `k[0]`.
+- **sw266:** `m.slice(1)`, `m.reverse()` on a 2D array of numbers move 8-byte slots where a row is 4
+  bytes (`dynArrMethod` takes the elements' type, not the rows'): wrong rows, or a trap.
+- **sw267:** `const r: string[] = [s, "b"]` stores the TEXT "s", not the variable's value.
+- **sw268:** a `string[]` enum array, `const es: E[] = [E.A]`, prints the members' numbers, whole or
+  `es[0]`; `console.log([s.split(" ")])` prints an address.
 
 ## OPEN, loud (found 2026-12-22 / 23, on main too)
 
@@ -217,7 +240,8 @@ than 6 numbers, and a wide array, over lines. The values are right, the layout i
   `f(f(x)).length` in console.log.
 - `m.forEach((row: i32[]) => …)` on a 2D array traps ("function signature mismatch"); `m.pop()!` into
   a row is an invalid module; `const [r0, r1] = m`; `bs[1].items.push(v)`; `o.items[0] = v`;
-  `o.items.length` in a function when `o` is a top-level object; `for (const v of o.items)`.
+  `o.items.length` in a function when `o` is a top-level object; `for (const v of o.items)`;
+  an arrow declared `: number[]` as an argument, or as a one-line body inside a function.
 
 ## OPEN (found 2026-12-15, with audit round 3)
 
