@@ -682,7 +682,7 @@ function hoistCallingArgs(segments: LogSegment[]): { segments: LogSegment[]; pre
     pre.push(`(local.set ${name} ${w})`);
     return `(local.get ${name})`;
   };
-  const out = segments.map((s): LogSegment => {
+  const out = segments.map((s, at): LogSegment => {
     // An expression whose top operator is `>>>` is JavaScript's UNSIGNED 32-bit value (0 … 2³²−1):
     // printed as the number it is, not as the signed i32 it is held in (`(-1) >>> 0` printed -1;
     // review B5, 2026-11-20). A variable DECLARED i32 keeps the declared type's semantics.
@@ -698,8 +698,20 @@ function hoistCallingArgs(segments: LogSegment[]): { segments: LogSegment[]; pre
         return { ...s, wat: tmp("i64", s.wat) };
       case "f64expr":
         return { ...s, wat: tmp("f64", s.wat) };
-      case "joinarr":
-        return { ...s, arrWat: tmp("i32", s.arrWat) };
+      case "joinarr": {
+        // The text is `join`'s NOW, but it is written after every argument has run: when a later
+        // one can change the array, a copy is joined (`console.log(y.join(), f(y))`, sw255)
+        const wide = /^(?:string|f64|i64)$/.test(s.elemType);
+        const later = segments.slice(at + 1).some((x) => wats(x).some((w) => USER_CALL.test(w)));
+        const copy = later && (wide || /^(?:i32|bool)$/.test(s.elemType));
+        return {
+          ...s,
+          arrWat: tmp(
+            "i32",
+            copy ? `(call $__arr_copy ${s.arrWat} (i32.const ${wide ? 3 : 2}))` : s.arrWat,
+          ),
+        };
+      }
       case "strcall":
         pre.push(s.callWat);
         return {
@@ -2341,7 +2353,10 @@ function parseSingleArg(
     const arrInfo = arrayLookup?.(lenName);
     if (arrInfo) {
       const getOp = arrInfo.isGlobal ? `(global.get $${lenName})` : `(local.get $${lenName})`;
-      const wat = arrInfo.dynamic ? `(i32.load ${getOp})` : `(i32.const ${arrInfo.length})`;
+      // an array PARAMETER (ptr < 0) has no compile-time length: it printed 0 (sw253)
+      const wat = arrInfo.dynamic || arrInfo.ptr < 0
+        ? `(i32.load ${getOp})`
+        : `(i32.const ${arrInfo.length})`;
       return [{ kind: "i32expr", wat }];
     }
     // String .length (UTF-8 byte length): local string, module string const, or string global.
@@ -3133,7 +3148,7 @@ function exprToWat(
     const ai = arrayLookup?.(dotLenM[1]);
     if (ai) {
       const getOp2 = ai.isGlobal ? `(global.get $${dotLenM[1]})` : `(local.get $${dotLenM[1]})`;
-      return ai.dynamic ? `(i32.load ${getOp2})` : `(i32.const ${ai.length})`;
+      return ai.dynamic || ai.ptr < 0 ? `(i32.load ${getOp2})` : `(i32.const ${ai.length})`; // sw253
     }
     // String .length (UTF-8 byte length): local string, module string const, or string global.
     // Without this, a string `.length` used as a comparison/arithmetic operand (it reaches exprToWat,

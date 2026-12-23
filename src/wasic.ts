@@ -1561,6 +1561,8 @@ interface FuncDef {
   bodyLines: string[];
   /** Names of outer-scope variables captured as hidden extra parameters (closure capture). */
   closureCaptures?: string[];
+  /** The function a lifted arrow with captures stands in (sw251). */
+  enclosingFn?: string;
   /** sw250: a lifted arrow's enclosing functions' own names, captured or not (a string is not, yet):
    *  never the module's variable of that name. */
   enclosingNames?: Set<string>;
@@ -2454,6 +2456,14 @@ function topLevelNames(lines: string[]): Set<string> {
   return names;
 }
 
+/** sw251: which arrays are shared between variables and changed in length through one of them. */
+interface SharedArrays {
+  /** Names per function (`""`: the top level) that need the heap layout. */
+  dynamic: Map<string, Set<string>>;
+  /** Names per function whose array may have MOVED since they last saw it: read through $__arr_fwd. */
+  moved: Map<string, Set<string>>;
+}
+
 /** Every name that is the function's own and not the module's (sw250): its parameters, what it
  *  captures, what its enclosing functions declare, and `let` / `const` / `var` anywhere in its body,
  *  destructured names included (text in strings and comments does not count). */
@@ -3027,6 +3037,10 @@ class WasicTranspiler {
   // Tracks which dynamic-array WAT helper functions are needed for this module.
   // Key format: "push_i32", "pop_f64", "shift_i32", "unshift_f64", etc.
   private dynArrHelpers: Set<string> = new Set();
+  /** sw251: arrays held by more than one variable whose length changes (planSharedArrays). */
+  private sharedArrays: SharedArrays = { dynamic: new Map(), moved: new Map() };
+  private needsArrFwd = false;
+  private needsArrCopy = false; // sw255: console_log's $__arr_copy
 
   // Tracks variables assigned from arr.find() calls so console.log can print "undefined"
   // (matching TypeScript semantics) when the not-found sentinel is returned.
@@ -4775,6 +4789,7 @@ class WasicTranspiler {
       if (captures.length > 0 || returnObj || returnedLocal) {
         // Inject captures as extra params on the anon (inner) function
         anonDef.closureCaptures = captures;
+        anonDef.enclosingFn = enclosingFn.name;
         for (const cap of captures) {
           anonDef.params.push(this.captureParam(enclosingFn, cap, outerScope.get(cap)!));
         }
@@ -4910,8 +4925,8 @@ class WasicTranspiler {
           // Check if continuation (else clause) follows — if so, don't split here
           let peek = i + 1;
           while (peek < inner.length && inner[peek] === " ") peek++;
-          const next7 = inner.slice(peek, peek + 4);
-          if (!next7.startsWith("else")) {
+          const next5 = inner.slice(peek, peek + 5);
+          if (!/^else(?![\w$])/.test(next5)) {
             const part = inner.slice(start, i + 1).trim();
             if (part) parts.push(part);
             start = i + 1;
@@ -4961,7 +4976,7 @@ class WasicTranspiler {
       const inner = s.slice(1, close).trim();
       out.push(...(inner ? WasicTranspiler.splitStmts(inner) : []));
       let rest = s.slice(close + 1).trim();
-      if (!rest.startsWith("else")) {
+      if (!/^else(?![\w$])/.test(rest)) {
         // Brace chain complete. Close it, then re-emit any trailing statements
         // (e.g. `if (c) { return 1; } return 2;`) as siblings after the if-block
         // so they are not silently dropped.
@@ -4975,7 +4990,7 @@ class WasicTranspiler {
         s = rest; // loop processes the final else block, then closes with "}"
         continue;
       }
-      if (rest.startsWith("if")) {
+      if (/^if(?![\w$])/.test(rest)) {
         const condStart = rest.indexOf("(");
         let pd = 0, condEnd = -1;
         for (let j = condStart; j < rest.length; j++) {
@@ -6355,8 +6370,18 @@ class WasicTranspiler {
         );
         if (mgNullInner !== null) {
           const isNullInit = initExpr === "null" || initExpr === "undefined";
+          // sw252: a nullable STRING is a (ptr, len) pair of globals, (0, 0) when null: it was
+          // declared as one global of no WAT type, an invalid module
+          const strLit = /^(["'])((?:\\.|(?!\1).)*)\1$/.exec(initExpr);
+          if (mgNullInner === "string" && mgReferencedInFn && (isNullInit || strLit)) {
+            const [ptr, len] = strLit ? this.allocString(strLit[2]!) : [0, 0];
+            this.moduleStringGlobals.set(name, { ptr, len });
+            this.moduleNullableGlobals.set(name, { inner: "string", initiallyNull: isNullInit });
+            continue;
+          }
           if (
-            watBaseType(mgNullInner) !== undefined && mgReferencedInFn &&
+            mgNullInner !== "string" && watBaseType(mgNullInner) !== undefined &&
+            mgReferencedInFn &&
             (isNullInit || /^-?\d+(\.\d+)?n?$/.test(initExpr))
           ) {
             this.moduleGlobals.set(name, {
@@ -6510,6 +6535,234 @@ class WasicTranspiler {
     return this.structDefs.has(synName) ? synName : undefined;
   }
 
+  /** sw251: `push` on an array PARAMETER moved the array when it was full (or, being static, at once)
+   *  and only the callee's variable followed; the caller read the old block, or a length fixed at
+   *  compile time. An array is one object in JavaScript, whoever holds it. This groups the
+   *  variables that can hold one array (an argument and its parameter, a capture, `b = a`, a
+   *  returned array) and finds the groups whose length changes. Those variables use the heap
+   *  layout, and where the array can move, the old block forwards to the new one (its capacity
+   *  word: the sign bit and the address) and each read follows it. Other programs are unchanged. */
+  private planSharedArrays(): SharedArrays {
+    const plan: SharedArrays = { dynamic: new Map(), moved: new Map() };
+    type Scope = { key: string; lines: string[]; own: Set<string> | null; arrays: Set<string> };
+    const arrType = /(?:[\w.]+(?:\[\])+|Array<.+>)/;
+    const declRe = new RegExp(
+      `\\b(?:const|let|var)\\s+(\\w+)\\s*(?::\\s*${arrType.source}\\s*(?:\\|[^=]*)?=|=\\s*\\[)`,
+    );
+    const scopeOf = (key: string, lines: string[], fn: FuncDef | null): Scope => {
+      const arrays = new Set<string>(fn?.params.filter((p) => p.arrayElemType).map((p) => p.name));
+      for (const l of lines) {
+        const d = l.match(declRe);
+        if (d) arrays.add(d[1]!);
+      }
+      return { key, lines, own: fn ? ownNames(fn) : null, arrays };
+    };
+    const top = scopeOf("", this.startBodyLines, null);
+    const scopes = [top];
+    for (const f of this.functions) {
+      if (!f.isPhase18Import && !f.wasmathWat) scopes.push(scopeOf(f.name, f.bodyLines, f));
+    }
+    if (scopes.every((s) => s.arrays.size === 0)) return plan;
+
+    const parent = new Map<string, string>();
+    const find = (x: string): string => {
+      let r = x;
+      while (parent.has(r)) r = parent.get(r)!;
+      return r;
+    };
+    const union = (a: string, b: string) => {
+      const [ra, rb] = [find(a), find(b)];
+      if (ra !== rb) parent.set(ra, rb);
+    };
+    /** The node of an array variable read in `s`, or null when the name is no array. */
+    const nodeOf = (s: Scope, name: string): string | null =>
+      s.arrays.has(name)
+        ? `${s.key}|${name}`
+        : s.own?.has(name) !== true && top.arrays.has(name)
+        ? `|${name}`
+        : null;
+    const RET = "()"; // the node of a function's returned array
+    const resized = new Set<string>(); // nodes whose length changes
+    const resizedBy: [string, string][] = []; // ...and the function that does it
+    const grown = new Set<string>(); // ...and that can move
+    const byName = new Map(this.functions.map((f) => [f.name, f]));
+    const asValue = this.functions.filter((f) => f.params.some((p) => p.arrayElemType));
+    const passed: [string, string, string][] = []; // an argument, its function, the parameter
+    const returned: [string, string][] = []; // a returned array's node and its function
+    const pathArgs: { fn: FuncDef; param: string; arg: string }[] = [];
+    /** The node an expression's array has: a variable, or a call of a function returning one. */
+    const nodeOfExpr = (s: Scope, e: string): string | null => {
+      const t = e.trim();
+      if (/^\w+$/.test(t)) return nodeOf(s, t);
+      const c = t.match(/^(\w+)\s*\([\s\S]*\)$/);
+      return c && byName.has(c[1]!) ? `${c[1]}|${RET}` : null;
+    };
+    for (const s of scopes) {
+      for (const raw of s.lines) {
+        const line = raw.trim();
+        const code = maskCode(line);
+        for (const m of code.matchAll(/(?<![\w$.])(\w+)\.(push|unshift|splice|pop|shift)\s*\(/g)) {
+          const n = nodeOf(s, m[1]!);
+          if (!n) continue;
+          resized.add(n);
+          resizedBy.push([n, s.key]);
+          if (m[2] !== "pop" && m[2] !== "shift") grown.add(n);
+        }
+        for (const m of code.matchAll(/(?<![\w$.])(\w+)\.length\s*=(?!=)/g)) {
+          const n = nodeOf(s, m[1]!);
+          if (n) {
+            resized.add(n);
+            resizedBy.push([n, s.key]);
+          }
+        }
+        const alias = line.match(
+          /^(?:(?:const|let|var)\s+)?(\w+)\s*(?::[^=]+)?=(?!=)\s*([\s\S]+?)\s*;?$/,
+        );
+        if (alias) {
+          const [a, b] = [nodeOf(s, alias[1]!), nodeOfExpr(s, alias[2]!)];
+          if (a && b) union(a, b);
+        }
+        const ret = line.match(/(?:^|[\s){;])return\s+([^;]+?)\s*;?\s*\}?$/);
+        if (ret && s.key !== "") {
+          const n = nodeOfExpr(s, ret[1]!);
+          if (n) returned.push([n, s.key]);
+        }
+        for (const m of code.matchAll(/(\.\s*)?(?<![\w$])([A-Za-z_$][\w$]*)\s*\(/g)) {
+          const open = m.index! + m[0].length - 1;
+          let depth = 0, end = open;
+          for (; end < code.length; end++) {
+            if ("([{".includes(code[end]!)) depth++;
+            else if (")]}".includes(code[end]!) && --depth === 0) break;
+          }
+          const args = this.splitArgs(line.slice(open + 1, end));
+          if (args.length === 0) continue;
+          const name = m[2]!;
+          // a method by its name alone, whatever the class; a function VALUE may be any function
+          const callees = m[1]
+            ? this.functions.filter((f) => f.className && f.name.endsWith(`_${name}`))
+            : /\bnew\s*$/.test(code.slice(0, m.index!))
+            ? this.functions.filter((f) => f.name === `${name}_constructor`)
+            : byName.has(name)
+            ? [byName.get(name)!]
+            : s.own?.has(name)
+            ? asValue
+            : [];
+          for (const fn of callees) {
+            const params = fn.params.filter((p) =>
+              p.name !== "__self" && p.name !== "__closure_ptr"
+            );
+            args.forEach((arg, i) => {
+              const p = params[i];
+              if (!p?.arrayElemType || p.isRest) return;
+              const n = nodeOfExpr(s, arg);
+              if (n) passed.push([n, s.key, `${fn.name}|${p.name}`]);
+              else if (/^[\w$]+(?:\.\w+|\[[^\]]*\])+$/.test(arg) && !/\.length$/.test(arg)) {
+                pathArgs.push({ fn, param: p.name, arg });
+              }
+            });
+          }
+        }
+      }
+    }
+    // a capture is the enclosing function's variable (a hidden parameter of the same name)
+    for (const f of this.functions) {
+      for (const cap of f.closureCaptures ?? []) {
+        if (!f.params.some((p) => p.name === cap && p.arrayElemType)) continue;
+        for (const s of scopes) {
+          const encloses = f.enclosingFn === s.key || (s.key === "" && f.enclosingFn === "_start");
+          if (s.key !== f.name && s.arrays.has(cap) && encloses) {
+            union(`${f.name}|${cap}`, `${s.key}|${cap}`);
+          }
+        }
+      }
+    }
+
+    let groups = new Map<string, string[]>();
+    const regroup = () => {
+      groups = new Map();
+      for (const s of scopes) {
+        for (const a of [...s.arrays, RET]) {
+          const n = `${s.key}|${a}`;
+          groups.set(find(n), [...(groups.get(find(n)) ?? []), n]);
+        }
+      }
+    };
+    regroup();
+    // An argument is shared only if the callee changes its length, or some other function can while
+    // the callee runs (it holds the array too): a function that only reads it gets a current
+    // pointer. A returned array is shared only if something outside the function still holds it: a
+    // local's own array is handed over, so `const r = []; …; return r` is no sharing.
+    for (let more = true; more;) {
+      more = false;
+      const by = new Map<string, Set<string>>(); // a group -> the functions that resize its array
+      for (const [n, key] of resizedBy) by.set(find(n), (by.get(find(n)) ?? new Set()).add(key));
+      for (const [arg, key, param] of passed) {
+        const [a, p] = [find(arg), find(param)];
+        const [ba, bp] = [by.get(a), by.get(p)];
+        if (a === p || (!bp && ![...ba ?? []].some((k) => k !== key))) continue;
+        union(a, p);
+        by.set(find(a), new Set([...ba ?? [], ...bp ?? []]));
+        more = true;
+      }
+      regroup();
+      for (const [n, key] of returned) {
+        if (find(n) === find(`${key}|${RET}`)) continue;
+        const params = new Set(byName.get(key)?.params.map((p) => p.name));
+        const outside = (groups.get(find(n)) ?? []).some((m) => {
+          const [k, name] = m.split("|") as [string, string];
+          return k !== key || params.has(name);
+        });
+        if (!outside) continue;
+        union(n, `${key}|${RET}`);
+        more = true;
+      }
+    }
+    regroup();
+    const roots = (nodes: Set<string>) => new Set([...nodes].map(find));
+    const [resizedRoots, grownRoots] = [roots(resized), roots(grown)];
+    const add = (m: Map<string, Set<string>>, node: string) => {
+      const [key, name] = node.split("|") as [string, string];
+      m.set(key, (m.get(key) ?? new Set()).add(name));
+    };
+    for (const [root, nodes] of groups) {
+      if (!resizedRoots.has(root)) continue;
+      const members = nodes.filter((n) => !n.endsWith(`|${RET}`));
+      for (const n of members) add(plan.dynamic, n);
+      if (members.length > 1 && grownRoots.has(root)) {
+        for (const n of members) add(plan.moved, n);
+      }
+    }
+    // a field or an element has no variable to follow the array with: refused, not wrong
+    for (const { fn, param, arg } of pathArgs) {
+      if (!grownRoots.has(find(`${fn.name}|${param}`))) continue;
+      this.diagnostics.push(
+        `'${arg}' is passed to '${fn.name}', which adds elements to '${param}': '${arg}' would not ` +
+          `see them. Pass a variable and assign it back, or return the array.`,
+      );
+    }
+    return plan;
+  }
+
+  /** sw251: `wat` with each read of an array that may have moved going through $__arr_fwd. */
+  private followMoved(wat: string, key: string): string {
+    if (wat.includes("(call $__arr_copy ")) this.needsArrCopy = true;
+    const own = this.sharedArrays.moved.get(key);
+    const top = this.sharedArrays.moved.get("");
+    if (!own && !top) return wat;
+    // A new block is not followed while its header is written: until then its capacity word holds
+    // whatever was in that memory, and a leftover sign bit sent the header elsewhere.
+    const header =
+      /\((local|global)\.set \$(\w+) \(call \$__malloc [^\n]*\n\s*\(i32\.store \(\1\.get \$\2\)[^\n]*\n\s*\(i32\.store offset=4 \(\1\.get \$\2\)/g;
+    const fresh = (m: string) => m.replace(/\.get \$/g, ".get  $");
+    wat = wat.replace(header, fresh);
+    return wat.replace(/\((local|global)\.get \$(\w+)\)/g, (all, kind: string, name: string) => {
+      const set = kind === "global" ? top : own;
+      if (!set?.has(name)) return all;
+      this.needsArrFwd = true;
+      return `(call $__arr_fwd ${all})`;
+    }).replace(/\.get {2}\$/g, ".get $");
+  }
+
   private detectModuleArrayGlobals(): void {
     // Collect all array names used as method receivers in any function body,
     // and whether they need dynamic (heap) layout (push/pop used in functions).
@@ -6540,6 +6793,7 @@ class WasicTranspiler {
     }
     // Also mark arrays as dynamic if startBodyLines uses push/pop on them.
     for (const name of this.findDynamicArrays(this.startBodyLines)) needsDynamic.add(name);
+    for (const name of this.sharedArrays.dynamic.get("") ?? []) needsDynamic.add(name); // sw251
 
     // Scan startBodyLines for array declarations whose names appear in function bodies. Depth 0
     // only: an array declared inside a top-level block is not a module variable (sw104).
@@ -13889,6 +14143,9 @@ ${prefixed}
       if (strNull && locals.get(strNull[1]!) === "string") {
         return `(i32.eqz (local.get $${strNull[1]}_ptr))`;
       }
+      if (strNull && this.moduleNullableGlobals.has(strNull[1]!)) { // sw252
+        return `(i32.eqz (global.get $${strNull[1]}_ptr))`;
+      }
     }
     // `.length` of a string-valued CALL (`s.toUpperCase().length`): the string's len, through the
     // shared $__str_op pair. It was refused here, and in console.log a sum with it printed `2` for
@@ -17351,6 +17608,11 @@ ${prefixed}
       this.needsStringExtHelpers = true;
       return `(call $__str_is_nullish (local.get $${e}_ptr) (local.get $${e}_len))`;
     }
+    if (this.moduleNullableGlobals.get(e)?.inner === "string" && !locals.has(e)) { // sw252
+      this.needsStrNullish = true;
+      this.needsStringExtHelpers = true;
+      return `(call $__str_is_nullish (global.get $${e}_ptr) (global.get $${e}_len))`;
+    }
     if (/^\w+$/.test(e) && this.nullableVarInnerType.has(e)) {
       return locals.has(e) || !this.moduleNullableGlobals.has(e)
         ? `(local.get $${e}__null)`
@@ -17490,6 +17752,9 @@ ${prefixed}
     // "undefined" text is not null here, it prints as itself
     if (t === "string" && /^\w+$/.test(e) && locals.get(e) === "string") {
       return `(i32.eqz (local.get $${e}_ptr))`;
+    }
+    if (t === "string" && !locals.has(e) && this.moduleNullableGlobals.has(e)) { // sw252
+      return `(i32.eqz (global.get $${e}_ptr))`;
     }
     // a `string | null` FIELD prints `null` too (sw120: its null is the 0 pointer, printed "")
     const nullableStrField = t === "string" && !/^\w+$/.test(e) &&
@@ -18249,7 +18514,7 @@ ${prefixed}
     }
 
     // return expr;
-    if (line.startsWith("return")) {
+    if (/^return(?![\w$])/.test(line)) { // not `returned();`, which ended the function (sw256)
       const expr = line.replace(/^return\s*/, "").replace(/;$/, "").trim();
       if (!expr || funcResult === null) return "(return)";
       // `return c ? [a, b] : [b, a]` from a TUPLE-returning function: each branch is a tuple, so
@@ -19888,7 +20153,9 @@ ${prefixed}
                   this.emitExpr(argsStr, locals, outerElem);
             }
           } else {
-            valWat = this.emitExpr(argsStr, locals, outerElem);
+            // a row, `m.push([5, 6])`, holds the array's ELEMENT type (its slots were 4 bytes, sw254)
+            const isRow = effectiveInfo.is2D && litStr.startsWith("[");
+            valWat = this.emitExpr(argsStr, locals, isRow ? effectiveInfo.elemType : outerElem);
           }
           if (isGlobalArr) {
             return `(global.set $${arrName} (call ${helperName} ${getExpr} ${valWat}))`;
@@ -20248,7 +20515,8 @@ ${prefixed}
     const assignMatch = line.match(/^(\w+)\s*=\s*(.+?);?$/);
     if (
       assignMatch &&
-      (locals.has(assignMatch[1]) || this.currentClosureCaptureLayout.has(assignMatch[1]))
+      (locals.has(assignMatch[1]) || this.currentClosureCaptureLayout.has(assignMatch[1]) ||
+        this.moduleNullableGlobals.has(assignMatch[1]))
     ) {
       const varName = assignMatch[1];
       if (locals.get(varName) === "string") {
@@ -20258,8 +20526,10 @@ ${prefixed}
       const nlReassignInner = this.nullableVarInnerType.get(varName);
       if (nlReassignInner) {
         const rhs = assignMatch[2].trim();
+        // sw252: a module-level nullable's value and flag are WASM globals (only the value was set)
+        const setOp = locals.has(varName) ? "local.set" : "global.set";
         if (rhs === "null" || rhs === "undefined") {
-          return `(local.set $${varName}__null (i32.const ${rhs === "undefined" ? 2 : 1}))`; // sw123
+          return `(${setOp} $${varName}__null (i32.const ${rhs === "undefined" ? 2 : 1}))`; // sw123
         }
         const nlFnCallM = rhs.match(/^(\w+)\s*\(/);
         const nlCalledFn = nlFnCallM ? this.functions.find((f) => f.name === nlFnCallM[1]) : null;
@@ -20267,11 +20537,11 @@ ${prefixed}
         const valWat = nlPop ?? this.emitExpr(rhs, locals, nlReassignInner);
         const nlIsFindR = /^\w+\.find\s*\([\s\S]*\)$/.test(rhs) || nlPop !== null; // sw90, ld48
         if ((nlCalledFn && this.nullableFuncReturnType.has(nlCalledFn.name)) || nlIsFindR) {
-          return `(local.set $${varName} ${valWat})\n      (local.set $${varName}__null ${
+          return `(${setOp} $${varName} ${valWat})\n      (${setOp} $${varName}__null ${
             this.retFlagKind(nlIsFindR ? 2 : this.nullableFuncReturnKind.get(nlCalledFn!.name) ?? 1)
           })`;
         }
-        return `(local.set $${varName} ${valWat})\n      (local.set $${varName}__null ${
+        return `(${setOp} $${varName} ${valWat})\n      (${setOp} $${varName}__null ${
           this.nullFlagOf(rhs, locals)
         })`;
       }
@@ -20454,7 +20724,9 @@ ${prefixed}
       // string: it prints its text through nullPrintRewrite (it printed the pointer, ld64).
       if (
         this.nullableVarInnerType.has(logSingleArg) &&
-        this.nullableVarInnerType.get(logSingleArg) !== "string"
+        this.nullableVarInnerType.get(logSingleArg) !== "string" &&
+        // a module-level one takes the general path: this one read a local (sw252)
+        (locals.has(logSingleArg) || !this.moduleNullableGlobals.has(logSingleArg))
       ) {
         const nlInner = this.nullableVarInnerType.get(logSingleArg)!;
         this.needsNumericHelpers = true;
@@ -23464,6 +23736,36 @@ ${prefixed}
       );
     }
     if (this.dynArrHelpers.size > 0) parts.push(this.emitDynArrHelpers());
+    if (this.needsArrFwd) {
+      parts.push(
+        `  ;; Where an array is now: a block it moved out of holds its new address in the capacity word.
+  (func $__arr_fwd (param $a i32) (result i32)
+    (loop $lp
+      (if (i32.lt_s (i32.load offset=4 (local.get $a)) (i32.const 0))
+        (then
+          (local.set $a (i32.and (i32.load offset=4 (local.get $a)) (i32.const 0x7fffffff)))
+          (br $lp))))
+    (local.get $a)
+  )`,
+      );
+    }
+    if (this.needsArrCopy) {
+      parts.push(
+        `  ;; A copy of an array (2^$shift-byte slots), for a value printed after the array changes.
+  (func $__arr_copy (param $a i32) (param $shift i32) (result i32)
+    (local $p i32)
+    (local $n i32)
+    (local.set $n (i32.add (i32.const 8) (i32.shl (i32.load (local.get $a)) (local.get $shift))))
+    (local.set $p (call $__malloc (local.get $n)))
+    (loop $lp
+      (local.set $n (i32.sub (local.get $n) (i32.const 4)))
+      (i32.store (i32.add (local.get $p) (local.get $n)) (i32.load (i32.add (local.get $a) (local.get $n))))
+      (br_if $lp (local.get $n)))
+    (i32.store offset=4 (local.get $p) (i32.load (local.get $a)))
+    (local.get $p)
+  )`,
+      );
+    }
     if (this.typedArrHelpers.size > 0) parts.push(this.emitTypedArrHelpers());
     if (this.needsMatrix2DPrintHelper) parts.push(this.emitMatrix2DPrintHelper());
     if (this.needsMatrix2DPrintHelperF64) parts.push(this.emitMatrix2DPrintHelper("f64"));
@@ -26030,6 +26332,23 @@ ${sum}
       }
     }
     for (const rewrite of closureHelpers) rewrite();
+    if (this.needsArrFwd) {
+      // sw251: a grown array's old block says where the array went, and a helper given a stale
+      // pointer follows it first (its other arguments may have moved the array)
+      for (let i = 0; i < parts.length; i++) {
+        parts[i] = parts[i]!.replace(
+          /(\(func \$__dynarr_(?:grow|push|unshift|splice|pop|popn|shift|shiftn)_\w+ \(param \$arr i32\)[^\n]*(?:\n\s*\(local [^\n]*)*)/g,
+          "$1\n    (local.set $arr (call $__arr_fwd (local.get $arr)))",
+        );
+        if (/\(func \$__dynarr_grow_/.test(parts[i]!)) {
+          parts[i] = parts[i]!.replace(
+            /\n {4}\(local\.get \$newptr\)\n {2}\)/,
+            "\n    (i32.store offset=4 (local.get $arr) (i32.or (local.get $newptr) (i32.const 0x80000000)))" +
+              "\n    (local.get $newptr)\n  )",
+          );
+        }
+      }
+    }
     return parts.join("\n\n");
   }
 
@@ -26999,7 +27318,7 @@ ${sum}
     this.moduleStringGlobals = without(saved[3]);
     this.moduleArrayVars = without(saved[4]);
     try {
-      return this.emitFunctionScoped(fn);
+      return this.followMoved(this.emitFunctionScoped(fn), fn.name);
     } finally {
       [
         this.moduleGlobals,
@@ -27129,7 +27448,8 @@ ${sum}
             elemType: p.arrayElemType,
             ptr: -1,
             length: 0,
-            dynamic: isStrArr,
+            // or one whose length changes: `push` stored 4-byte slots into an f64 array (sw251)
+            dynamic: isStrArr || this.sharedArrays.dynamic.get(fn.name)?.has(p.name) === true,
             isStringArr: isStrArr,
             structTypeName: p.arrayStructElemType,
             ...(p.funcArrSig ? { isFuncPtrArr: p.funcArrSig } : {}),
@@ -27183,6 +27503,7 @@ ${sum}
 
     // Phase 10b: identify arrays that need dynamic (heap) layout because push/pop/shift/unshift are called.
     const dynamicArrayNames = this.findDynamicArrays(fn.bodyLines);
+    for (const n of this.sharedArrays.dynamic.get(fn.name) ?? []) dynamicArrayNames.add(n); // sw251
 
     // Pre-scan body for var/let/const declarations to emit WAT locals.
     // String variables expand to two i32 locals: $name_ptr and $name_len.
@@ -28790,6 +29111,7 @@ ${sum}
 
       if (captures.length > 0) {
         af.closureCaptures = captures;
+        af.enclosingFn = outer.name;
         for (const cap of captures) {
           af.params.push(this.captureParam(outer, cap, outerScope.get(cap)!));
         }
@@ -29504,6 +29826,8 @@ ${sum}
     // before their factory parents can still resolve closure pointer call sites.
     this.prePopulateClosureTypedVars();
 
+    this.sharedArrays = this.planSharedArrays();
+
     // Detect module-level arrays used inside functions and register them as WASM globals.
     // Must run before emitFunction so arrayVars seeding in emitFunction picks them up.
     this.detectModuleArrayGlobals();
@@ -29560,6 +29884,7 @@ ${sum}
       }
       this.currentFuncIsNullableReturn = false;
       const startDynArrayNames = this.findDynamicArrays(this.startBodyLines);
+      for (const n of this.sharedArrays.dynamic.get("") ?? []) startDynArrayNames.add(n); // sw251
       const startLocals = new Map<string, WatType>();
       const startDeclaredLocals: [string, WatType][] = [];
       for (const line of this.startBodyLines) {
@@ -30486,6 +30811,8 @@ ${sum}
       startBody = `\n    (call $proc_exit (i32.const 0))`;
     }
 
+    startBody = this.followMoved(startBody, "");
+
     // Emit imports after all body emission so fd_write/helpers flags are set
     const imports = this.emitWasiImports();
     const classNew = this.emitClassNewWrappers();
@@ -30518,7 +30845,8 @@ ${sum}
     );
     // Phase 24: companion null-flag global for each module-level `T | null` global
     // (1 = is-null, 0 = has-value) — the global-scope counterpart of the `$x__null` local.
-    for (const [name, { initiallyNull, initiallyUndefined }] of this.moduleNullableGlobals) {
+    for (const [name, { inner, initiallyNull, initiallyUndefined }] of this.moduleNullableGlobals) {
+      if (inner === "string") continue; // its pointer says so
       moduleGlobalDecls.push(
         `  (global $${name}__null (mut i32) (i32.const ${
           initiallyUndefined ? 2 : initiallyNull ? 1 : 0

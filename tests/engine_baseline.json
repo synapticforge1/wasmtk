@@ -1819,6 +1819,26 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "24_ModuleNullables": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "5e_KeywordLikeNames": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_ReturnedSharedArray": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_SharedArrays": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "5e_ShadowedModuleNames": {
     "wasmtime": "match",
     "wasmer": "match",
