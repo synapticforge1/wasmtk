@@ -216,7 +216,8 @@ Owner-directed exceptions (the workspace's `working-rules.md` § Git: logged in 
   workspace commit too").
 - 2026-12-23 (owner: "write a letter to binaryang requesting a fix and showing how to produce the
   issues"): this session WROTE `letters/C74.md` in the workspace (sw276), its index line and the
-  workspace's log line. Not committed there: the owner has not asked.
+  workspace's log line. Then (owner: "yes, commit and push both") one workspace commit holding only
+  those three things, pushed; the other uncommitted workspace files were not touched or staged.
 
 ## Related files outside cmem
 

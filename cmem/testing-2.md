@@ -7,7 +7,13 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 
 ## Current pass counts (2026-11-20, binaryang **4.1.1**; latest release v3.0.0)
 
-> **2026-12-23, latest: sw275, sw270, sw273, sw276 (element stores append; tuple strings; print
+> **2026-12-23, latest: holes are `undefined` (owner: "Full A"; sw277, sw278), same branch:
+> every run passed, in lanes.** wasi **571/571** (+1) · golden **630** / 0 (106 re-recorded,
+> read by shape; 1 new) · cross-check **519** modules, 1548 (+3) · 11 / 11 mutants killed. The first
+> run failed two ways, both real: `4q_` printed `-0` as `0`, and wazero rejected the new program
+> (`new Array(n)` throws). An earlier golden pass caught a program newly refused (`9_Rows2DMethods`).
+
+> **2026-12-23: sw275, sw270, sw273, sw276 (element stores append; tuple strings; print
 > after the arguments; a string field returned in a branch), same branch.** wasi
 > **570/570** (+4) · golden **629** / 0 (40 re-recorded, read by shape and 8 line by line; 4 new) ·
 > cross-check **518** modules, 1545 (+12) · 10 / 13 mutants killed (3 redundant, compiler-bugs-1c.md).
@@ -41,15 +47,6 @@ Continues [testing.md](testing.md) (split by size on 2026-11-20, letter H38). Se
 > (+5) · golden **611** / 0 (2 re-recorded, read whole; the harness now strips its temp folder, which
 > an assembly error names) · cross-check **502** modules, 1497 (+12) · 22 / 22 mutants killed. Once,
 > unexplained: golden `main_gchybrid` differed in one run under load, never in 6 repeats.
-
-> **2026-12-15: the stale capability bytes re-embedded, the typed runtime traps (owner,
-> "Trap, no throw"), on `fix/caps-bytes-2026-12-15`, full gate (g10), then wasi and golden again
-> (g11): every run passed.** New suite `caps_bytes_tests.ts` **19** (3 / 3 mutants killed) · wasi
-> **545/545** (g10 failed 1: `18zz_LibraryRangeErrorCaught` was `@typed-runtime`, so it trapped;
-> rewritten as a user's N5 library with a bigint check, BG1's same throw path, data-less) · golden
-> **604** / 0 (51 pipe entries re-recorded, every line read: throw → `unreachable` in the typed
-> runtime; the sw119 checks in the 3 programs on the embedded bytes; 18zz) · dync_cross_runtime 3/3
-> (wazero runs dync again; 0/3 with the throwing bytes) · every other suite at its count.
 
 > **2026-12-15: items 4 and 5 (sw238-sw249; H12 round 3's silent rows sw143-sw193 and
 > ld115-ld117), on `fix/compiler-bugs-sw238-2026-12-15`, `bun scripts/gate.ts` (g8), then the

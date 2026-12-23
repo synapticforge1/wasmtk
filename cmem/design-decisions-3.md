@@ -183,7 +183,8 @@ Continues [design-decisions.md](design-decisions.md) (split by size on 2026-11-2
   with `i == a.length` appends, as JavaScript does. With `i > a.length` (or negative) JavaScript
   leaves holes that read `undefined`; a wasic array has no hole, so the store writes a message to
   stderr and TRAPS. Loud, not a silent zero fill, which would print `0` where Deno prints
-  `undefined`. Put to the owner 2026-12-23, who asked what matches JavaScript: open. The in-range store stays inline (a helper call for every
+  `undefined`. The owner then chose "Full A" (2026-12-23): a gap in a NUMBER array fills with `undefined`, and every
+  number array's reads honour it (compiler-bugs-1c.md). Other arrays and a negative index still trap. The in-range store stays inline (a helper call for every
   store was 3.3 times slower).
 - **Brace-less single-line control flow** (`if`/`while`/`for…of`/`for(;;)` with `stmt;` and no braces)
   is handled in `emitBlock` by capturing the inline tail and `splitStmts`-ing it as the body. The

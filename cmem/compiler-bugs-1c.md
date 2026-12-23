@@ -3,6 +3,37 @@
 > Continues [compiler-bugs.md](compiler-bugs.md) (split by size on 2026-12-23): the FIXED sections
 > sw251-sw276; the open ones are there. Newest first; last verified 2026-12-23.
 
+## FIXED: holes are `undefined` (sw275's gap, sw277, sw278; 2026-12-23, same branch)
+
+Owner: "A", then "Full A" (a gap store fills with `undefined`, as JavaScript reads a hole). Full gate
+GREEN (2026-12-23, counts: testing-2.md).
+- **Every number array can hold `undefined`** (the N3 tag), not only one whose NAME was declared so:
+  `arrOobTestWat`, `isUndefElemRead` and `forOfUndefItem` no longer ask `undefElemArrays`. So
+  `a[i] === undefined`, `??`, `typeof`, a print, a template and a `for…of` item are right through
+  an alias, a parameter and a row (`m[r][c]`, new in `arrOobTestWat`). This is sw277.
+- **The gap:** `$__dynarr_set_f64` pushes the tag until the length reaches the index, then the
+  value. A negative index, and a gap in any other array, still trap (`GAP_MSG`, reworded).
+- **sw278:** an arrow's `v: number | undefined` parameter was a plain f64, so `v !== undefined`
+  compared two NaNs (always true): it is an `undefTag` parameter now, as a function's is.
+  `join` writes nothing for the tag (`$__dynarr_join_to_scratch_f64`; it wrote `NaN`).
+- **A computed number stays a number:** arithmetic on a hole is NaN, but the NaN keeps the tag's
+  payload (number-model-n3.md), so stored it would read `undefined`. An element store
+  (`elemSetStmt`, inline) and a push / unshift (`storedNumber`, `$__f64_untag`) clear it, except
+  for a constant, a copied element (a load) and an integer converted
+  (`NEVER_A_COMPUTED_TAG`). `untagArgs` is on whenever the source has an element store.
+- Tried and dropped: testing a plain `number` NAME's bits against `undefined`. It made
+  `const y: number = o[3] + 1; y === undefined` true (the payload again).
+- Speed: an array-heavy loop (stores, reads, `for…of`, 40 million elements) 690 ms against 670 ms.
+- Found by the golden review, not by the probes: `m.push([5, 6])` as a VALUE on a 2D array became
+  an invalid module (`rowValueType` says f64 for a row literal whose helper is the i32 one).
+- Found by the first gate run: a `for…of` item over a number array is a flagged local now, and
+  `console.log(x)` of one printed `-0` as `0` (`4q_NumberToStringIntegers`). That printer was
+  already wrong for any `number | undefined` name: both the single-argument path (`console: true`
+  on its segment) and `nullPrintRewrite` keep the sign now.
+- A corpus program with `new Array(n)` loses wazero (its length check throws): none in the new one.
+- Tests: `9_ArrayHolesAreUndefined` (new), three cases added to `9_ElementStoreAppends`.
+  Mutants: 11 of 11 killed. What still differs from JavaScript: compiler-bugs.md.
+
 ## FIXED sw275, sw270, sw273, sw276 (2026-12-23, same branch; gate green)
 
 Owner: "commit then fix sw275, sw270 and sw273". All silent, all on main.

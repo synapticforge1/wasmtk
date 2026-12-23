@@ -64,6 +64,13 @@ Here the tag lives in MEMORY: an array has no flag word per element.
 - Test `4u_UndefinedArrays.ts` (vs Deno, switch on and off); 6/6 mutants killed.
 - **Still open:** an uninitialised `let x: number | undefined;` is refused.
 
+## Every number array, 2026-12-23 (owner: "Full A")
+
+The arrays above were NAME-based: an alias or a parameter declared `number[]` read the tag as NaN
+(sw277). Now every f64 array's element tests honour the tag, and a store past the end fills the
+gap with it (sw275). The barrier moved with it: a computed number stored or pushed into a number
+array is untagged. Record: compiler-bugs-1c.md, first section; left different: compiler-bugs.md.
+
 ## Option result built 2026-12-14 (`08938ef0`, merged `9b14f67e`; owner: "proceed")
 
 - An EXPORTED function whose result is a nullable `number` (`number | undefined`, or `| null`:

@@ -72,6 +72,15 @@ wasmtk wasic tests/wasi/wasm_wasi/MyTest.ts && wasmtk run tests/wasi/wasm_wasi/M
 
 ## Older pass counts (moved from testing-2.md)
 
+> **2026-12-15: the stale capability bytes re-embedded, the typed runtime traps (owner,
+> "Trap, no throw"), on `fix/caps-bytes-2026-12-15`, full gate (g10), then wasi and golden again
+> (g11): every run passed.** New suite `caps_bytes_tests.ts` **19** (3 / 3 mutants killed) · wasi
+> **545/545** (g10 failed 1: `18zz_LibraryRangeErrorCaught` was `@typed-runtime`, so it trapped;
+> rewritten as a user's N5 library with a bigint check, BG1's same throw path, data-less) · golden
+> **604** / 0 (51 pipe entries re-recorded, every line read: throw → `unreachable` in the typed
+> runtime; the sw119 checks in the 3 programs on the embedded bytes; 18zz) · dync_cross_runtime 3/3
+> (wazero runs dync again; 0/3 with the throwing bytes) · every other suite at its count.
+
 > **2026-12-22/23: sw250 and the compatibility self-test, on
 > `fix/compat-gate-shadow-2026-12-22`: every run passed, in lanes.** wasi **547/547** (+2
 > `5e_Shadowed*`) · golden **606** / 0 (5 re-recorded, read whole: 4 a renamed block variable; in

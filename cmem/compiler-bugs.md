@@ -180,6 +180,20 @@ wasmtk works around it (compiler-bugs-1c.md); the fix belongs in binaryang: lett
 wasic still leaves pairs on the stack elsewhere (constants, locals, call results): none found
 wrong, none proven right.
 
+## Holes in a number array: what still differs from JavaScript (2026-12-23, after sw277 / sw278)
+
+Fixed: compiler-bugs-1c.md, first section. Known differences left, none of them new:
+- A whole holey array prints its holes as `undefined` (Deno: `<2 empty items>`); `forEach`, `map`,
+  `indexOf` see a hole as an element (JavaScript skips holes). As `new Array(n)` since N3.
+- A hole copied into a PLAIN `number` variable is a number: `const x: number = o[2]` prints `NaN` and
+  `x === undefined` is false (number-model-n3.md: the declared type decides). Declare it
+  `number | undefined`.
+- A gap store on any other array (string, boolean, bigint, object) and a negative index TRAP with a
+  message: there is no `undefined` for those elements.
+- NOT CHECKED: a computed value into `unshift`, `fill`, `splice` or an array literal (`[o[1] + 1]`)
+  is not guarded as a store and a push are; a `number | undefined` local stored into an element;
+  typed arrays.
+
 Loud, found with these three (2026-12-23), open: `u[0] = u[2] + "!"` and `u[1] = !u[1]` on a tuple;
 `const [s, ok]: [string, boolean] = b` (an invalid module: `$s_ptr`); a tuple or a string field in an
 object literal laid out at compile time (`{ pair: ["k", true] }`); a class field holding a tuple with

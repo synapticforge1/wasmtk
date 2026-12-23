@@ -1,7 +1,7 @@
 # STATE: wasmtk
 
-Updated: 2026-12-23 (owner: "commit"). sw251-sw269, sw271, sw272, sw274,
-sw275, sw270, sw273, sw276 committed on `fix/compiler-bugs-sw251-2026-12-23`: gate green, not pushed, not merged
+Updated: 2026-12-23 (owner: "yes, commit and push both", then paused). sw251-sw278 and holes as `undefined` ("Full A") are
+committed and PUSHED on `fix/compiler-bugs-sw251-2026-12-23`: full gate green, NOT merged (compiler-bugs-1c.md)
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
@@ -43,7 +43,7 @@ sw275, sw270, sw273, sw276 committed on `fix/compiler-bugs-sw251-2026-12-23`: ga
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. Owner to choose: a gap store (`o[5] = 1`) traps today; JavaScript leaves holes (design-decisions-3.md). Then ld118, c93
+2. "merge to main" is the owner's word; binaryang's answer to C74 (sw276). Then ld118, c93, the differences left (compiler-bugs.md)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    the H38 pass; `--self-check` on linux-x64 (WSL)
 
