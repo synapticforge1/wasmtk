@@ -1,11 +1,11 @@
 # STATE: wasmtk
 
-Updated: 2026-12-23 (owner: "yes, commit and push both", then paused). sw251-sw278 and holes as `undefined` ("Full A") are
-committed and PUSHED on `fix/compiler-bugs-sw251-2026-12-23`: full gate green, NOT merged (compiler-bugs-1c.md)
+Updated: 2026-12-23 (owner: "merge to main"). sw251-sw278 and holes as `undefined` ("Full A") are MERGED to main and
+pushed (full gate green on the branch head; compiler-bugs-1c.md); the work branch is deleted. Not released
 
 ## Version
 - Released: 3.0.0 on 2026-10-24 (JSR `@jrmarcum/wasmtk`, provenance)
-- Branch: `main`; steps B–F, BG1, N3, the compiler-bug fixes, the capability bytes, H49, sw250 merged; not released
+- Branch: `main`; steps B–F, BG1, N3, the compiler-bug fixes, the capability bytes, H49, sw250, sw251-sw278 merged; not released
   (4.0.0 waits on a "review"). `feat/number-model-f-2026-12-15` is in main, kept on GitHub (not asked to delete)
 - `wip/feat/number-model-2026-11-20` on GitHub: an older copy of the number model's branch (step A), kept as a record
 - Licence: MIT OR Apache-2.0; notices name "Jon Marcum" (letter C59, 2026-12-10)
@@ -14,8 +14,8 @@ committed and PUSHED on `fix/compiler-bugs-sw251-2026-12-23`: full gate green, N
 ## Now
 - sw250: a function's own names hide the module's (compiler-bugs.md). `api-surface.json` was stale, so
   any `bump` would have refused: re-baselined, and `api-surface --check` is in the gate
-- sw251-sw269, sw271, sw272, sw274, silent on main (compiler-bugs-1c.md): shared arrays, 2D / string / enum
-  arrays, fresh literals, element stores, tuple strings. sw276 is binaryang's: worked around, letter C74
+- sw251-sw278 fixed, on main (compiler-bugs-1c.md): shared arrays, 2D / string / enum arrays, fresh literals,
+  element stores, tuple strings, holes as `undefined`. sw276 is binaryang's: worked around, letter C74
 - H49: a copyright + SPDX header on every own source file (`check-headers`, in the gate),
   `THIRD-PARTY-NOTICES.md`, two `PROVENANCE.md`; AssemblyScript's 4 built files removed, replaced by
   `vector2d_wat_mod`. H12 answered: NOT converged, Phase 1 still gated
@@ -36,14 +36,15 @@ committed and PUSHED on `fix/compiler-bugs-sw251-2026-12-23`: full gate green, N
 - Run for: the next release ("review", five classes)
 - `Review complete: bc1e0c9e` (2026-12-10, every re-review empty, full gate GREEN, win-x64)
 - Since then, not yet re-reviewed: sw218 (`2508ad31`), steps B–F, BG1, N3 (arrays, option result),
-  the compiler-bug merges (`51c9d4b5`, `af720736`) the capability bytes (`5e0bc798`, owner's trap rule), H49 (`48c6c06c`), sw250 (`67065f12`)
+  the compiler-bug merges (`51c9d4b5`, `af720736`) the capability bytes (`5e0bc798`, owner's trap rule), H49 (`48c6c06c`), sw250 (`67065f12`),
+  sw251-sw278 with holes as `undefined` (branch head `0c3df004` for the code)
 - Baseline before step B: corpus_matrix + pncheck + benchmarks on `bc1e0c9e`, raw in
   `cmem/local/baseline-2026-12-10/`; a re-measure needs a worktree at the commit (git needs
   `safe.directory` for a scratch path: GIT_CONFIG_COUNT / KEY_0 / VALUE_0, never global)
 
 ## Next
 1. "review" (steps B–F and the compiler-bug fixes); 4.0.0 is the owner's release
-2. "merge to main" is the owner's word; binaryang's answer to C74 (sw276). Then ld118, c93, the differences left (compiler-bugs.md)
+2. binaryang's answer to C74 (sw276: then drop the workaround). Then ld118, c93, the differences left (compiler-bugs.md)
 3. H48: the ceiling run, then the answer (memory-model-design.md); P1 (deno-exit-plan.md);
    the H38 pass; `--self-check` on linux-x64 (WSL)
 
