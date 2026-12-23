@@ -1829,6 +1829,16 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "9_Print2DArrays": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_ReturnedRowsAndModuleArrays": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "9_ReturnedSharedArray": {
     "wasmtime": "match",
     "wasmer": "match",
