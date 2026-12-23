@@ -656,6 +656,31 @@ function closesAtEnd(token: string, open: number): boolean {
 const USER_CALL =
   /\(call \$(?!__)|\(call_indirect\b|\(call \$__(?:dynarr_(?:pop|shift|push|unshift|splice|sort|reverse|fill|copywithin)|ta_(?:fill|set))/i;
 
+/** The text of a whole object or array, as `inspectSegment` builds it (it ends by keeping the
+ *  length). */
+const INSPECT_TEXT =
+  /^\(block \(result i32\) .*\(call \$__insp_.*\(local\.set \$__str_op_len\)\)$/s;
+
+/** Each inspect writer's first argument, the object it prints, replaced by `f` of it. A constant
+ *  address stays; `$__insp_put` and `$__insp_list` take the table of an array literal instead. */
+function mapInspectTargets(wat: string, f: (target: string) => string): string {
+  let out = "", from = 0;
+  for (const m of wat.matchAll(/\(call \$__insp_(?!put\b|list\b)[\w$]+ /g)) {
+    const open = m.index + m[0].length;
+    if (open < from || wat[open] !== "(") continue;
+    let depth = 0, end = open;
+    for (; end < wat.length; end++) {
+      if (wat[end] === "(") depth++;
+      else if (wat[end] === ")" && --depth === 0) break;
+    }
+    const target = wat.slice(open, end + 1);
+    if (/^\(i32\.const -?\d+\)$/.test(target)) continue;
+    out += wat.slice(from, open) + f(target);
+    from = end + 1;
+  }
+  return out + wat.slice(from);
+}
+
 /**
  * sw68: when an argument calls a user function, every expression argument is evaluated, in order,
  * into a `$__clt_<type>_<n>` temporary BEFORE the line is built (`pre`), and its segment reads the
@@ -719,8 +744,16 @@ function hoistCallingArgs(segments: LogSegment[]): { segments: LogSegment[]; pre
           ptrWat: tmp("i32", "(global.get $__str_ret_ptr)"),
           lenWat: tmp("i32", "(global.get $__str_ret_len)"),
         };
-      case "strexpr":
+      case "strexpr": {
+        // sw273: an object's text (`$__insp_…`) is what the object holds when the line is written,
+        // after every argument has run. When a later argument calls, only the object's POINTER
+        // is taken now, and the text is built in the line (`console.log(p, bump(p))`).
+        const later = segments.slice(at + 1).some((x) => wats(x).some((w) => USER_CALL.test(w)));
+        if (later && INSPECT_TEXT.test(s.ptrWat)) {
+          return { ...s, ptrWat: mapInspectTargets(s.ptrWat, (w) => tmp("i32", w)) };
+        }
         return { kind: "strexpr", ptrWat: tmp("i32", s.ptrWat), lenWat: tmp("i32", s.lenWat) };
+      }
       default:
         return s;
     }
@@ -1122,6 +1155,9 @@ function isConcatString(
   // a string field, `p.s` / `ps[0].s` (sw161: `p.s + 1` added 1 to its pointer)
   const fm = t.match(/^(\w+(?:\[[^\]]*\])?)\.(\w+)$/);
   if (fm && structLookup?.(fm[1]!, fm[2]!)?.type === "string") return true;
+  // a tuple's string element, `t[1]` (sw270: `v[0] + v[1]` added the two pointers)
+  const tm = t.match(/^(\w+)\[(\d+)\]$/);
+  if (tm && structLookup?.(tm[1]!, `_${tm[2]}`)?.type === "string") return true;
   // a string-returning METHOD, `c.tag()` (ld115: `c.tag() + a` was an f64.add of it, invalid)
   const om = t.match(/^(?:this|\w+)\.\w+\s*\(/);
   if (om && closesAtEnd(t, om[0].length - 1) && _isStringPred?.(t, locals)) return true;
@@ -2237,6 +2273,8 @@ function parseSingleArg(
         ? "f64expr" as const
         : fi.type === "i64"
         ? "i64expr" as const
+        : fi.type === "bool"
+        ? "boolexpr" as const // `true`, not 1 (sw270)
         : "i32expr" as const;
       return [{ kind, wat: promoteF32(fi.watLoad, fi.type) }];
     }

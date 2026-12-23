@@ -2369,6 +2369,26 @@
     "wasmer": "match",
     "wazero": "match"
   },
+  "9_ElementStoreAppends": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_TupleStringLayout": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_PrintAfterArguments": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
+  "9_StringReturnInBranch": {
+    "wasmtime": "match",
+    "wasmer": "match",
+    "wazero": "match"
+  },
   "9_LocalArrayShadowsModule": {
     "wasmtime": "match",
     "wasmer": "match",

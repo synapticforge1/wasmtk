@@ -6922,6 +6922,20 @@ class WasicTranspiler {
           resize(operand(m.index!), m[1] !== "pop" && m[1] !== "shift");
         }
         for (const m of code.matchAll(/\.length\s*=(?![=>])/g)) resize(operand(m.index!), false);
+        // sw275: an element store at the array's length appends, so the array can move
+        for (
+          const m of code.matchAll(
+            /\]\s*(?:(?:[-+*\/%&|^]|\*\*|<<|>>>?|&&|\|\||\?\?)?=(?![=>])|\+\+|--)/g,
+          )
+        ) {
+          let d = 0, open = m.index!;
+          for (; open >= 0; open--) {
+            if (code[open] === "]") d++;
+            else if (code[open] === "[" && --d === 0) break;
+          }
+          if (open > 0) resize(operand(open), true);
+        }
+        for (const m of code.matchAll(/(?:\+\+|--)\s*([\w.]+)\s*\[/g)) resize(m[1]!, true);
         // `b = a`, `o.items = a`, `m[i] = a`
         for (const m of code.matchAll(/(?<![=!<>+\-*\/%^])=(?![=>])/g)) {
           const left = code.slice(0, m.index!).replace(/(?:\?\?|\|\||&&)$/, "").trimEnd();
@@ -7113,11 +7127,36 @@ class WasicTranspiler {
 
   /** sw251: `wat` with each read of an array that may have moved going through $__arr_fwd. */
   private followMoved(wat: string, key: string): string {
+    // an element store's own read of its array (elemSetStmt) is not followed; its old block must
+    // still say where the array went
+    const stores = [...wat.matchAll(/\((?:local|global)\.get {2}\$(\w+)\)|\(i32\.load {2}\(/g)];
+    if (stores.length > 0) {
+      const moved = [this.sharedArrays.moved.get(key), this.sharedArrays.moved.get("")];
+      if (
+        this.sharedArrays.rows !== null || this.sharedArrays.fields.size > 0 ||
+        stores.some((m) => moved.some((set) => m[1] !== undefined && set?.has(m[1])))
+      ) this.needsArrFwd = true;
+    }
+    return this.followMovedReads(wat, key).replace(/\.get {2}\$/g, ".get $")
+      .replace(/\(i32\.load {2}\(/g, "(i32.load (");
+  }
+
+  private followMovedReads(wat: string, key: string): string {
     if (wat.includes("(call $__arr_copy ")) this.needsArrCopy = true;
     wat = this.followRows(wat, key);
-    const own = this.sharedArrays.moved.get(key);
+    let own = this.sharedArrays.moved.get(key);
     const top = this.sharedArrays.moved.get("");
     if (!own && !top && this.sharedArrays.fields.size === 0) return wat;
+    // A body that calls nothing which could move an array (no function, callback or array helper:
+    // only the helpers named here) runs alone: its parameters and locals arrived current and stay
+    // so. Not a closure's, whose captures were copied when it was made. (With sw275 an element
+    // store counts as growth, so far more arrays are followed: a read-only loop pays nothing.)
+    const others =
+      /\((?:call_indirect|return_call|call \$(?!__(?:arr_fwd|arr_at|malloc|lit_\d+|fd_write_all|cbuf_\w+|[fi](?:32|64)_to_str\w*|str_\w+)[\s)]))/;
+    if (
+      own && key !== "" && !others.test(wat) &&
+      !this.functions.find((f) => f.name === key)?.closureCaptures?.length
+    ) own = undefined;
     // A new block is not followed while its header is written: until then its capacity word holds
     // whatever was in that memory, and a leftover sign bit sent the header elsewhere.
     const header =
@@ -7185,6 +7224,14 @@ class WasicTranspiler {
         for (
           const m of line.matchAll(/\b(\w+)\.(push|pop|shift|unshift|splice)\s*\(/g)
         ) if (!own.has(m[1])) needsDynamic.add(m[1]);
+        // an element store may append (sw275)
+        for (
+          const m of line.matchAll(
+            /(?<![\w$.])(\w+)\s*\[[^=]*\]\s*(?:(?:[-+*\/%&|^]|\*\*|<<|>>>?|&&|\|\||\?\?)?=(?![=>])|\+\+|--)/g,
+          )
+        ) {
+          if (!own.has(m[1]!)) needsDynamic.add(m[1]!);
+        }
         // ANY mention of the name counts as a use: a bare `g` (`"g=" + g`, `${g}`, `f(g)`) was
         // missed, so a top-level array used that way inside a function was never registered as a
         // module global and was read as a nonexistent local (found with sw09, 2026-10-09). Only
@@ -8471,8 +8518,12 @@ class WasicTranspiler {
         }
       }
       const type = mapType(elem) as WatType;
-      const size = (type === "f64" || type === "i64") ? 8 : 4;
-      if (offset % size !== 0) offset = Math.ceil(offset / size) * size;
+      // a string is a (ptr, len) pair, 8 bytes aligned to 4. It had 4: `[number, string]` was 12
+      // bytes with its length word outside the block, and `[string, boolean]` put the boolean on
+      // the length (sw270)
+      const size = (type === "f64" || type === "i64" || type === "string") ? 8 : 4;
+      const align = type === "string" ? 4 : size;
+      if (offset % align !== 0) offset = Math.ceil(offset / align) * align;
       const nullable = isNullableTypeText(elem) || undefined;
       fields.push({ name: `_${i}`, type, offset, size, nullable, ...arrayFieldInfo(elem) });
       offset += size;
@@ -11433,6 +11484,13 @@ ${arms.join("\n")}
       // Phase 6d: subscript method call: matrix[i].push(...) — outer array must be dynamic
       const subM = line.match(/\b(\w+)\[.+?\]\.(push|pop|shift|unshift)\s*\(/);
       if (subM) dynamic.add(subM[1]);
+      // sw275: `xs[i] = v` (any assignment, `++`, `--`) may append: a constant block cannot grow
+      for (
+        const w of line.matchAll(
+          /(?<![\w$.])(\w+)\s*\[[^=]*\]\s*(?:(?:[-+*\/%&|^]|\*\*|<<|>>>?|&&|\|\||\?\?)?=(?![=>])|\+\+|--)/g,
+        )
+      ) dynamic.add(w[1]!);
+      for (const w of line.matchAll(/(?:\+\+|--)\s*(\w+)\s*\[/g)) dynamic.add(w[1]!);
       // sw271: `xs = […]` / `xs = f()`: a static array's reads go to the literal's own address
       const re = line.match(/^(\w+)\s*=(?!=)/) ??
         line.match(/(?:[;{)]|\belse|\bdo)\s*(\w+)\s*=(?!=)/);
@@ -11888,7 +11946,10 @@ ${arms.join("\n")}
     initExpr: string,
     locals: Map<string, WatType>,
   ): string {
-    const inner = this.emitStringAssignInner(varName, initExpr, locals);
+    const inner = WasicTranspiler.pairIntoLocals(
+      this.emitStringAssignInner(varName, initExpr, locals),
+      varName,
+    );
     // If the assignment TARGET is a mutable module-level string global, rewrite its ptr/len
     // local.set/local.get into global.set/global.get so the write persists across function calls.
     if (this.moduleStringGlobals.has(varName)) {
@@ -11903,6 +11964,37 @@ ${arms.join("\n")}
         );
     }
     return inner;
+  }
+
+  /**
+   * sw276: a (ptr, len) pair read from memory, `s = p.b`, is stored one value at a time, not
+   * left on the stack for two `local.set`s. With the pair on the stack, the backend's size levels
+   * dropped or swapped a value: `s = p.b; return s.length;` returned the pointer, and
+   * `if (k > 0) return this.b;` a pointer of 5 and a length of 265 (its binary writer's
+   * local-to-stack step; found 2026-12-23, open in binaryang). Only a pair of two single
+   * values, one of them a load or a sum; constants and locals keep the form they had.
+   */
+  private static pairIntoLocals(wat: string, name: string): string {
+    const m = wat.match(
+      /^(\s*)([\s\S]*?)\s*\(local\.set \$([\w$]+)_len\)\s*\(local\.set \$([\w$]+)_ptr\)\s*$/,
+    );
+    if (!m || m[3] !== name || m[4] !== name) return wat;
+    const pair = m[2]!;
+    let depth = 0, cut = -1;
+    for (let i = 0; i < pair.length; i++) {
+      if (pair[i] === "(") depth++;
+      else if (pair[i] === ")" && --depth === 0 && i < pair.length - 1) {
+        if (cut >= 0) return wat; // more than two values or statements
+        cut = i + 1;
+      }
+    }
+    if (cut < 0 || depth !== 0) return wat;
+    const p = pair.slice(0, cut).trim(), l = pair.slice(cut).trim();
+    const one = /^\((?:i32\.(?:load|add|sub|const)\b|local\.get |global\.get )/;
+    const plain = /^\((?:i32\.const -?\d+|local\.get \$[\w$]+)\)$/;
+    if (!one.test(p) || !one.test(l) || (plain.test(p) && plain.test(l))) return wat;
+    if (l.includes(`$${name}_ptr`)) return wat; // the length reads the old pointer
+    return `${m[1]}(local.set $${name}_ptr ${p})\n      (local.set $${name}_len ${l})`;
   }
 
   private emitStringAssignInner(
@@ -15768,6 +15860,12 @@ ${prefixed}
         } (i32.add ${base} (i32.const ${tupField.offset}))))`;
         return defaultType === "f64" ? `(f64.convert_i32_s ${len})` : len;
       }
+      // a tuple's string element, `t[1].length`: the pair's length word (sw270: it read 0)
+      if (tup && tupField?.type === "string" && !arrInfo) {
+        const base = tup.ptr < 0 ? `(local.get $${arrName})` : `(i32.const ${tup.ptr})`;
+        const len = `(i32.load offset=${tupField.offset + 4} ${base})`;
+        return defaultType === "f64" ? `(f64.convert_i32_s ${len})` : len;
+      }
       const idxWat = this.emitArrayIndex(idxLenMatch[2], locals);
       // String array element .length: arr[i].length → len field of the 8-byte ptr+len pair. Of a
       // 2D string array `arr[i]` is a ROW: its length, below (ld94).
@@ -19521,6 +19619,104 @@ ${prefixed}
     return [this.emitStringAssign("__str_op", r, locals), ...stores].join("\n      ");
   }
 
+  /** The statements that leave a string expression's text in `$__str_op_ptr` / `$__str_op_len`. */
+  private stringIntoOpPair(rhs: string, locals: Map<string, WatType>): string {
+    const r = rhs.trim();
+    locals.set("__str_op_ptr", "i32");
+    locals.set("__str_op_len", "i32");
+    if (r === "null" || r === "undefined") {
+      return "(local.set $__str_op_ptr (i32.const 0))\n      (local.set $__str_op_len (i32.const 0))";
+    }
+    const pl = this.quietEmit(() => this.emitStringPtrLen(r, locals));
+    if (pl !== "(i32.const 0) (i32.const 0)" || r === '""' || r === "''") {
+      return [pl, "(local.set $__str_op_len)", "(local.set $__str_op_ptr)"].join("\n      ");
+    }
+    return this.emitStringAssign("__str_op", r, locals);
+  }
+
+  /** What a `$__dynarr_set_*` helper writes to stderr before it traps (sw275). */
+  private static readonly GAP_MSG =
+    "wasic: an array element was written past the end of its array (index > length), which " +
+    "would leave a gap; not supported\n";
+
+  /**
+   * sw275 (2026-12-23): the statement `arr[idx] = val`. In range, the store, inline. An index equal
+   * to the length APPENDS, as in JavaScript, through `$__dynarr_set_<T>` (the array may move, as
+   * after a push; `put` stores its pointer back). A greater or a negative index, which would leave a
+   * gap, traps with a message. The store was unchecked: `const o: number[] = []; o[0] = 1;` left
+   * `o.length` 0 and wrote past the block, into whatever followed it.
+   * `vals`: the value, or a string's two words. The temporaries are console.log's, declared by
+   * their names (`$__clt_<type>_<n>`).
+   */
+  private elemSetStmt(
+    t: WatType,
+    arrWat: string,
+    put: (arr: string) => string,
+    idxWat: string,
+    vals: string[],
+  ): string {
+    const key = t === "string" || t === "f64" || t === "i64" || t === "f32" ? t : "i32";
+    this.dynArrHelpers.add(`set_${key}`);
+    this.dynArrHelpers.add(`push_${key}`);
+    if (this.mode !== "library") {
+      this.allocStringDecoded(WasicTranspiler.GAP_MSG);
+      this.hasConsoleLog = true;
+    }
+    const call = (a: string, i: string, v: string[]) =>
+      `(call $__dynarr_set_${key} ${a} ${i} ${v.join(" ")})`;
+    if (key === "f32") return put(call(arrWat, idxWat, vals)); // (no temporary of its type)
+    const pre: string[] = [];
+    const once = (w: string, type: string, n: number) => {
+      if (/^\((?:local\.get \$\w+|(?:i32|i64|f64)\.const [^()\s]+)\)$/.test(w.trim())) {
+        return w.trim();
+      }
+      pre.push(`(local.set $__clt_${type}_${n} ${w})`);
+      return `(local.get $__clt_${type}_${n})`;
+    };
+    const i = once(idxWat, "i32", 900);
+    const v = vals.map((w, k) => once(w, key === "string" ? "i32" : key, 901 + k));
+    // Read after the value: evaluating it may have moved the array. Not followed (the doubled
+    // space, see followMoved): a block the array has left has length 0, so the store takes the
+    // helper, which follows it.
+    const unfollowed = arrWat.replace(/^\((local\.get|global\.get|i32\.load) /, "($1  ");
+    pre.push(`(local.set $__clt_i32_903 ${unfollowed})`);
+    const a = "(local.get $__clt_i32_903)";
+    const at = `(i32.add (i32.add ${a} (i32.const 8)) (i32.shl ${i} (i32.const ${
+      key === "i32" ? 2 : 3
+    })))`;
+    const store = key === "string"
+      ? `(i32.store ${at} ${v[0]}) (i32.store offset=4 ${at} ${v[1]})`
+      : `(${key}.store ${at} ${v[0]})`;
+    return [
+      ...pre,
+      `(if (i32.lt_u ${i} (i32.load ${a}))`,
+      `  (then ${store})`,
+      `  (else ${put(call(a, i, v))}))`,
+    ].join("\n      ");
+  }
+
+  /** sw275: `m[row][col] = val`: the row, and after an append its slot. */
+  private rowElemSetStmt(
+    name: string,
+    rowRaw: string,
+    t: WatType,
+    colWat: string,
+    vals: string[],
+    locals: Map<string, WatType>,
+  ): string {
+    let row = this.emitArrayIndex(rowRaw.trim(), locals);
+    let pre = "";
+    if (!/^\((?:local\.get \$\w+|i32\.const \d+)\)$/.test(row)) {
+      pre = `(local.set $__clt_i32_904 ${row})\n      `;
+      row = "(local.get $__clt_i32_904)";
+    }
+    const slot = `(i32.add (i32.add ${
+      this.arrGetWat(name)
+    } (i32.const 8)) (i32.shl ${row} (i32.const 2)))`;
+    return pre +
+      this.elemSetStmt(t, `(i32.load ${slot})`, (w) => `(i32.store ${slot} ${w})`, colWat, vals);
+  }
+
   private emitStatementCore(
     line: string,
     locals: Map<string, WatType>,
@@ -21638,6 +21834,16 @@ ${prefixed}
         }
       }
       const arrInfo = this.arrayVars.get(arrWriteMatch[1]);
+      if (arrInfo && arrInfo.ptr >= 0 && !arrInfo.dynamic) {
+        // (findDynamicArrays gives a written array the heap layout: a constant block cannot grow)
+        this.diagnostics.push(
+          `unsupported: a store into an element of '${
+            arrWriteMatch[1]
+          }', an array laid out as a constant`,
+        );
+        return "";
+      }
+      const putArr = (w: string) => this.arrSetWat(arrWriteMatch[1], w);
       if (arrInfo) {
         // Phase 6d: 2D array write — twoD[row][col] = val (index captured as "row][col" by regex)
         if (arrInfo.is2D && arrWriteMatch[2].includes("][") && arrInfo.elemType === "string") {
@@ -21647,7 +21853,9 @@ ${prefixed}
           const pl2 = this.quietEmit(() => this.emitStringPtrLen(rhs2, locals));
           if (a2 && pl2 !== "(i32.const 0) (i32.const 0)") {
             const [p2, l2] = splitTwoWatExprs(pl2);
-            return `(i32.store ${a2} ${p2})\n      (i32.store offset=4 ${a2} ${l2})`;
+            const [r2, c2] = arrWriteMatch[2].split("][");
+            const col2 = this.emitArrayIndex(c2!.trim(), locals);
+            return this.rowElemSetStmt(arrWriteMatch[1], r2!, "string", col2, [p2!, l2!], locals);
           }
           this.diagnostics.push(
             `unsupported: a string[][] element store of '${rhs2.slice(0, 40)}'`,
@@ -21656,15 +21864,10 @@ ${prefixed}
         }
         if (arrInfo.is2D && arrWriteMatch[2].includes("][")) {
           const [rowRaw, colRaw] = arrWriteMatch[2].split("][");
-          const rowIdxWat = this.emitArrayIndex(rowRaw, locals);
           const colIdxWat = this.emitArrayIndex(colRaw, locals);
-          const storeOp2D = memStoreOp(arrInfo.elemType);
-          const shift2D = (arrInfo.elemType === "f64" || arrInfo.elemType === "i64") ? 3 : 2;
-          const rowPtrWat = `(i32.load (i32.add (i32.add ${
-            this.arrGetWat(arrWriteMatch[1])
-          } (i32.const 8)) (i32.shl ${rowIdxWat} (i32.const 2))))`;
           const valWat2D = this.emitExpr(arrWriteMatch[3], locals, arrInfo.elemType);
-          return `(${storeOp2D} (i32.add (i32.add ${rowPtrWat} (i32.const 8)) (i32.shl ${colIdxWat} (i32.const ${shift2D}))) ${valWat2D})`;
+          const t2D = arrInfo.elemType;
+          return this.rowElemSetStmt(arrWriteMatch[1], rowRaw, t2D, colIdxWat, [valWat2D], locals);
         }
         // String array element write: arr[idx] = "str" — store ptr+len at 8-byte slot
         if (!arrInfo.is2D && (arrInfo.isStringArr || arrInfo.elemType === "string")) {
@@ -21672,8 +21875,6 @@ ${prefixed}
           const baseWat = (arrInfo.ptr === -1 || arrInfo.ptr === -2 || arrInfo.dynamic)
             ? this.arrGetWat(arrWriteMatch[1])
             : `(i32.const ${arrInfo.ptr})`;
-          const elemAddrWat =
-            `(i32.add (i32.add ${baseWat} (i32.const 8)) (i32.shl ${idxWat} (i32.const 3)))`;
           // Two plain words store directly. Anything else goes through the $__str_op pair, as a string
           // field store does: a concatenation or a template was refused, and a call returning both
           // words was split as text (`ss[1] = ss[1] + "!"`, `ss[i] += "!"`; found with ld72, 2026-10-22)
@@ -21685,14 +21886,14 @@ ${prefixed}
             lenWat &&
             splitTwoWatExprs(lenWat)[1] === ""
           ) {
-            return `(i32.store ${elemAddrWat} ${ptrWat})\n      (i32.store offset=4 ${elemAddrWat} ${lenWat})`;
+            return this.elemSetStmt("string", baseWat, putArr, idxWat, [ptrWat!, lenWat]);
           }
-          return this.emitStringFieldStore(elemAddrWat, 0, rhsS, locals);
+          const pair = ["(local.get $__str_op_ptr)", "(local.get $__str_op_len)"];
+          return this.stringIntoOpPair(rhsS, locals) + "\n      " +
+            this.elemSetStmt("string", baseWat, putArr, idxWat, pair);
         }
         // a whole row, `m[1] = x`, is a pointer whatever the elements are (sw258)
         const slotT: WatType = arrInfo.is2D ? "i32" : arrInfo.elemType;
-        const storeOp = memStoreOp(slotT);
-        const shift = (slotT === "f64" || slotT === "i64") ? 3 : 2;
         const idxWat = this.emitArrayIndex(arrWriteMatch[2], locals);
         // Phase 19: struct literal RHS — allocate in static data section and store its pointer
         let valWat: string;
@@ -21712,8 +21913,7 @@ ${prefixed}
         const baseWat = (arrInfo.ptr === -1 || arrInfo.ptr === -2 || arrInfo.dynamic)
           ? this.arrGetWat(arrWriteMatch[1])
           : `(i32.const ${arrInfo.ptr})`;
-        const dataBase = `(i32.add ${baseWat} (i32.const 8))`;
-        return `(${storeOp} (i32.add ${dataBase} (i32.shl ${idxWat} (i32.const ${shift}))) ${valWat})`;
+        return this.elemSetStmt(slotT, baseWat, putArr, idxWat, [valWat]);
       }
       // Phase 31: TypedArray element write: arr[idx] = val
       const taInfoW = this.typedArrayVars.get(arrWriteMatch[1]);
@@ -26381,7 +26581,45 @@ ${sum}
         });
       }
 
-      if (method === "push" && key !== "push_string") {
+      if (method === "set") {
+        // sw275: an element store that appends at the end and traps past it (elemSetWat)
+        const str = elemType === "string";
+        const wide = str || isF64 || isI64;
+        const at =
+          `(i32.add (i32.add (local.get $arr) (i32.const 8)) (i32.shl (local.get $idx) (i32.const ${
+            wide ? 3 : 2
+          })))`;
+        const args = str ? "(local.get $ptr) (local.get $len)" : "(local.get $val)";
+        let trap = "(unreachable)";
+        if (this.mode !== "library") {
+          const [p, l] = this.allocStringDecoded(WasicTranspiler.GAP_MSG);
+          trap = `(local.set $m (call $__malloc (i32.const 12)))
+            (i32.store (local.get $m) (i32.const ${p}))
+            (i32.store offset=4 (local.get $m) (i32.const ${l}))
+            (call $__fd_write_all (i32.const 2) (local.get $m) (i32.const 1) (i32.add (local.get $m) (i32.const 8)))
+            (unreachable)`;
+        }
+        parts.push(
+          `  ;; Dynamic array set_${elemType}: store val at idx; idx = length appends; past it traps.
+  (func ${name} (param $arr i32) (param $idx i32) ${
+            str ? "(param $ptr i32) (param $len i32)" : `(param $val ${valType})`
+          } (result i32)
+    (local $m i32)
+    (if (i32.ge_u (local.get $idx) (i32.load (local.get $arr)))
+      (then
+        (if (i32.ne (local.get $idx) (i32.load (local.get $arr)))
+          (then
+            ${trap}))
+        (return (call $__dynarr_push_${elemType} (local.get $arr) ${args}))))
+    ${
+            str
+              ? `(i32.store ${at} (local.get $ptr))\n    (i32.store offset=4 ${at} (local.get $len))`
+              : `(${storeOp} ${at} (local.get $val))`
+          }
+    (local.get $arr)
+  )`,
+        );
+      } else if (method === "push" && key !== "push_string") {
         parts.push(
           `  ;; Dynamic array push_${elemType}: grow if full, store val at end, increment length, return new arr ptr.
   (func ${name} (param $arr i32) (param $val ${valType}) (result i32)
@@ -27543,13 +27781,15 @@ ${sum}
       // pointer follows it first (its other arguments may have moved the array)
       for (let i = 0; i < parts.length; i++) {
         parts[i] = parts[i]!.replace(
-          /(\(func \$__dynarr_(?:grow|push|unshift|splice|pop|popn|shift|shiftn)_\w+ \(param \$arr i32\)[^\n]*(?:\n\s*\(local [^\n]*)*)/g,
+          /(\(func \$__dynarr_(?:grow|push|set|unshift|splice|pop|popn|shift|shiftn)_\w+ \(param \$arr i32\)[^\n]*(?:\n\s*\(local [^\n]*)*)/g,
           "$1\n    (local.set $arr (call $__arr_fwd (local.get $arr)))",
         );
         if (/\(func \$__dynarr_grow_/.test(parts[i]!)) {
           parts[i] = parts[i]!.replace(
             /\n {4}\(local\.get \$newptr\)\n {2}\)/,
             "\n    (i32.store offset=4 (local.get $arr) (i32.or (local.get $newptr) (i32.const 0x80000000)))" +
+              // ...and holds nothing: an element store through a stale pointer takes its helper (sw275)
+              "\n    (i32.store (local.get $arr) (i32.const 0))" +
               "\n    (local.get $newptr)\n  )",
           );
         }
